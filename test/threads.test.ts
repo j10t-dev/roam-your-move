@@ -13,7 +13,7 @@ function thread(name: string, state: Thread["state"], minutesAgo: number, more: 
 function question(session: string, minutesAgo: number): Asked {
 	const at = epochOf(NOW - minutesAgo * 60_000);
 	const request = `${session}?` as RequestId;
-	return { request, session: session as SessionId, asker: session, text: "Which?", at };
+	return { request, session: session as SessionId, asker: session, text: "Which?", at, message: undefined };
 }
 
 /** The parts by name alone. */

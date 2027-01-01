@@ -20,6 +20,7 @@ import {
 	askFromPluginCode,
 	asking,
 	hideFromAbove,
+	modelAnswering,
 	pluginFolders,
 	say,
 	settleAll,
@@ -89,6 +90,102 @@ describe("a question from a thread", () => {
 		assert.equal(await browser.evaluate("document.documentElement.scrollWidth"), PHONE.width);
 		await browser.click(`${row(at.open)} button`);
 		await browser.wait(`document.querySelector("${QUESTION}")?.textContent.includes("Second?")`);
+	});
+});
+
+describe("the way from a question to its chat", () => {
+	for (const { from, viewport } of [
+		{ from: "the coordinator's chat", viewport: DESKTOP },
+		{ from: "the very chat that asked", viewport: DESKTOP },
+		{ from: "the coordinator's chat, on a phone", viewport: PHONE },
+	])
+		it(`GIVEN the list beside ${from} WHEN Open in chat is pressed THEN the chat shows the question lit up, and Back returns to the list`, async () => {
+			await browser.size(viewport);
+			const at = await workshop(world, [], [asking("Ship it?"), LONG_ANSWER]);
+			await addYourMove(world, at.place);
+			await say(world, at.done, "Do it", LONG_ANSWER_END);
+			const start = from.startsWith("the very") ? at.done : at.coordinator;
+			await openChat(start);
+			await number(1);
+			await browser.click(CHIP);
+
+			await browser.click(OPEN_IN_CHAT);
+
+			await litUp(at.done, "Ship it?");
+			await browser.evaluate("history.back()");
+			await browser.wait(`location.pathname.includes("/${start}")`);
+			await summary("1 question · 1 finished");
+			await browser.wait(`document.querySelector("[data-your-move]").checkVisibility()`);
+		});
+
+	it("GIVEN a question of a settled thread's WHEN Open in chat is pressed THEN its chat shows the question lit up", async () => {
+		const at = await workshop(world, [], [asking("Ship it?"), "I asked."]);
+		await addYourMove(world, at.place);
+		await say(world, at.done, "Do it", "I asked.");
+		await settleAll(world, [at.done]);
+		await openChat(at.coordinator);
+		await browser.click(CHIP);
+
+		await browser.click(OPEN_IN_CHAT);
+
+		await litUp(at.done, "Ship it?");
+	});
+
+	it("GIVEN a question of a subagent's WHEN Open in chat is pressed THEN the subagent's own chat shows it lit up", async () => {
+		const model = await modelAnswering(world, [asking("Ship it?"), "I asked."]);
+		const helper = { name: "helper", task: "Ask.", model };
+		const code = `return await tools.pi__subagents__tools__spawn(${JSON.stringify(helper)});`;
+		const at = await workshop(world, [], [callAnswer("codemode", { code }), "My helper asks.", "It asked."]);
+		await addYourMove(world, at.place);
+		await say(world, at.done, "Do it", "My helper asks.");
+		await openChat(at.coordinator);
+		await number(1);
+		await browser.click(CHIP);
+
+		await browser.click(OPEN_IN_CHAT);
+
+		await litUp(at.done, "Ship it?");
+	});
+
+	it("GIVEN a question that stands in no chat WHEN the way to its chat is pressed THEN it said so before, and the chat opens", async () => {
+		const at = await workshop(world, []);
+		await addYourMove(world, at.place);
+		await askFromPluginCode(world, at.done, "Renew the licence?");
+		await openChat(at.coordinator);
+		await browser.click(CHIP);
+		await browser.wait(
+			`document.querySelector("${QUESTION}")?.textContent.includes("The question itself isn't in it")`,
+		);
+
+		await browser.click(OPEN_IN_CHAT);
+
+		await browser.wait(`location.pathname.endsWith("/${at.done}")`);
+	});
+
+	it("GIVEN a question whose row is closed WHEN the sign at its end is pressed THEN its chat shows it, without opening it in the list first", async () => {
+		const at = await workshop(world, [], [asking("First?"), "I asked."], [asking("Second?"), "I asked too."]);
+		await addYourMove(world, at.place);
+		await say(world, at.done, "Do it", "I asked.");
+		await say(world, at.open, "Do it", "I asked too.");
+		await openChat(at.coordinator);
+		await number(2);
+		await browser.click(CHIP);
+
+		await browser.click(`${row(at.open)} [aria-label="Open in chat: Second?"]`);
+
+		await litUp(at.open, "Second?");
+	});
+
+	it("GIVEN a thread at rest WHEN its row is pressed THEN its chat opens", async () => {
+		const at = await workshop(world, [], ["All done."]);
+		await addYourMove(world, at.place);
+		await say(world, at.done, "Do it", "All done.");
+		await openChat(at.coordinator);
+		await browser.click(CHIP);
+
+		await browser.click(`${row(at.done)} a`);
+
+		await browser.wait(`location.pathname.endsWith("/${at.done}")`);
 	});
 });
 
@@ -194,6 +291,22 @@ const OPENS_YOUR_MOVE = callAnswer("codemode", {
 		"return await tools.pi__things__workspace__open({ thing: list[0].thing });",
 	].join("\n"),
 });
+
+/** Long enough that the question above it is out of sight at the chat's end. */
+const LONG_ANSWER_END = "That was all.";
+const LONG_ANSWER = `${"I have asked, and here is much more about it.\n\n".repeat(60)}${LONG_ANSWER_END}`;
+const OPEN_IN_CHAT = "[data-your-move-question] [data-your-move-to-chat]";
+
+/** Waits until `session`'s chat shows its message with `words`, in sight and lit up. */
+async function litUp(session: SessionId, words: string): Promise<void> {
+	await browser.wait(`location.pathname.includes("/${session}")`);
+	await browser.wait(`(() => {
+		const lit = document.querySelector("[data-reveal-entry]");
+		if (!lit?.textContent.includes(${JSON.stringify(words)})) return false;
+		const { top, bottom } = lit.getBoundingClientRect();
+		return bottom > 0 && top < innerHeight;
+	})()`);
+}
 
 const CHIP = "[data-your-move-chip]";
 const QUESTION = "[data-your-move-question]";

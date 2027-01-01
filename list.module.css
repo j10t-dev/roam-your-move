@@ -105,8 +105,13 @@
 	gap: var(--semantic-dimension-space-gap-medium);
 }
 
-.toThread {
-	align-self: flex-start;
+.asker {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
 }
 
 .empty {

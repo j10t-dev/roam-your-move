@@ -29,6 +29,9 @@ and a picture.
 Every thread that isn't settled is in one of these. The number counts what is yours. If the questions can't be read, it says
 so instead of showing nothing.
 
+**Open in chat**, on a question and at the end of its row, leads to the chat that asked, at the question itself, and Back
+returns to the list. The other rows lead to their chats.
+
 Each thread has a small character: who it is by shape and colour, how it stands by its pose. A thread that begins to ask
 waves, one at work breathes, the others are still. Nothing moves if your system asks for less motion.
 

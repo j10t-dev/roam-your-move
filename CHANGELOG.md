@@ -1,3 +1,10 @@
+## [0.1.3]
+
+### Added
+
+- **Open in chat** on every question, and a sign at the end of its row: the chat that asked opens at the question itself,
+  lit up, a subagent's too. Back returns to the list. Where the question isn't in the chat, the list says so.
+
 ## [0.1.2]
 
 ### Fixed

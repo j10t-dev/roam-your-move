@@ -20,6 +20,7 @@ import { type YourMoveId, YourMoveKind } from "./contract.ts";
 import { CoordinatorKind } from "./coordinator-contract/contract.ts";
 import { isSettled, settle } from "./settled.ts";
 import { type Asked, needsYou, type Parts, partsOf, type Thread } from "./threads.ts";
+import { askedAt } from "./to-chat.tsx";
 import { useAsked } from "./use-asked.ts";
 import { WorkingSince } from "./working-since.ts";
 
@@ -154,6 +155,7 @@ function askedOf(view: RequestView, names: ReadonlyMap<WorkspaceId, string>): As
 		asker: (session && names.get(session)) ?? view.asker,
 		text: view.description.trim().split("\n", 1)[0]!,
 		at: view.raisedAt,
+		message: askedAt(view),
 	};
 }
 

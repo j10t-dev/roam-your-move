@@ -3,6 +3,7 @@
 // else in the one of its state. One that asked and then failed stands in both.
 
 import type { EpochMs, RequestId, SessionId } from "@earendil-works/pi-roam/v1";
+import type { AskedAt } from "./to-chat.tsx";
 
 /** A session of the workspace, as the reader sees it. */
 export type Thread = {
@@ -24,6 +25,8 @@ export type Asked = {
 	/** Who asks: a thread, or the coordinator itself; `undefined`: nothing with a chat the reader may open. */
 	readonly session: SessionId | undefined;
 	readonly asker: string;
+	/** Its own message in that chat; `undefined`: none the reader can be brought to. */
+	readonly message: AskedAt | undefined;
 	readonly text: string;
 	readonly at: EpochMs;
 };

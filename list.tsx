@@ -5,6 +5,7 @@
 import { Button, ButtonLink } from "@earendil-works/elanor-react";
 import type { EpochMs, RequestId, SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
+	ChatBubbleIcon,
 	ErrorLine,
 	NotAvailable,
 	RequestSheet,
@@ -22,6 +23,7 @@ import { Fella, type Pose } from "./fella.tsx";
 import styles from "./list.module.css";
 import { messages } from "./messages.ts";
 import { type Asked, needsYou, type Parts, type Thread } from "./threads.ts";
+import { ToChat } from "./to-chat.tsx";
 import { type PartsHold, type PlaceHold, useParts, usePlace, usePlaceOf } from "./use-parts.ts";
 
 /** The view beside the chat `session`. */
@@ -105,9 +107,26 @@ function Ready({ parts, error, retry, settle }: Extract<PartsHold, { readonly ki
 			<ErrorLine text={action.error} />
 			{needsYou(parts) === 0 ? null : (
 				<section data-your-move-part="yours">
-					{asked.map(({ request, session, asker, text, at }) => (
+					{asked.map(({ request, session, asker, text, at, message }) => (
 						<Row
 							at={at}
+							end={
+								session && (
+									<ToChat at={message} session={session}>
+										{(href) => (
+											<ButtonLink
+												aria-label={t("openInChatNamed", text)}
+												density="compact"
+												hierarchy="tertiary"
+												href={href}
+												title={t("openInChat")}
+											>
+												<ChatBubbleIcon />
+											</ButtonLink>
+										)}
+									</ToChat>
+								)
+							}
 							key={request}
 							line={text}
 							mine
@@ -284,23 +303,32 @@ function ThreadRow({
 	);
 }
 
-/** The question whole, in Roam's own form, answered right there, and the way to its thread. */
-function OpenQuestion({ asked: { request, session } }: { readonly asked: Asked }) {
+/** The question whole, in Roam's own form, answered right there; above it who asks, and the way to their chat. */
+function OpenQuestion({ asked: { request, session, asker, message } }: { readonly asked: Asked }) {
 	const { t } = useMessages(messages);
-	const links = useLinks();
 	const state = useRequest(request);
 	return (
 		<div className={styles.question} data-your-move-question={request}>
-			<RequestSheet state={state} />
-			{session === undefined ? null : (
-				<ButtonLink
-					className={styles.toThread}
-					hierarchy="tertiary"
-					href={links.href({ kind: "workspace", workspace: session })}
-				>
-					{t("openThread")}
-				</ButtonLink>
-			)}
+			<RequestSheet
+				requester={
+					<div className={styles.asker}>
+						<span>{t("asks", asker)}</span>
+						{session === undefined ? null : (
+							<ToChat at={message} session={session}>
+								{(href, exact) => (
+									<>
+										<ButtonLink data-your-move-to-chat="" density="compact" hierarchy="secondary" href={href}>
+											{t("openInChat")}
+										</ButtonLink>
+										{exact ? null : <span>{t("notInChat")}</span>}
+									</>
+								)}
+							</ToChat>
+						)}
+					</div>
+				}
+				state={state}
+			/>
 		</div>
 	);
 }

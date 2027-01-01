@@ -213,7 +213,8 @@ function piOf({ server }: World): Promise<WorkspaceId> {
 	return server.host.root(async (ctx) => (await ctx.get(Things, {})).pi({}, ctx), context);
 }
 
-async function modelAnswering({ server, owner }: World, answers: readonly string[]): Promise<ModelChoice> {
+/** A model at the top of Roam that answers `answers` in turn. */
+export async function modelAnswering({ server, owner }: World, answers: readonly string[]): Promise<ModelChoice> {
 	const pi = await piOf({ server, owner });
 	const provider = await testModelProvider(server, { workspace: pi, by: owner, script: answers }, context);
 	return { provider, model: ids.model("faux-1"), thinking: "off" };
