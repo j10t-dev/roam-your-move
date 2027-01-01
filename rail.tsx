@@ -1,13 +1,14 @@
-// What we add to Roam's sidebar: each workspace's creature, its main chat first, and a "!" where a chat needs the reader.
-// This part draws nothing itself: it puts rules for the rows on the page while the sidebar is there. Who needs the reader
-// comes from where the list's rows come from.
+// What we add to Roam's sidebar: each workspace's creature with a child for each thread at work, one row for a workspace
+// and its main chat, and a "!" where a chat needs the reader. This part draws nothing itself: it puts rules for the rows on
+// the page while the sidebar is there. Who needs the reader comes from where the list's rows come from.
 
-import { idOf, reportError, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { idOf, reportError, type SessionId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import { useMessages, useSelection, useWorkspace } from "@earendil-works/pi-roam/v1/web";
-import { Component, type ReactNode, useLayoutEffect } from "react";
+import { useLinks, useMessages, useSelection, useWorkspace } from "@earendil-works/pi-roam/v1/web";
+import { Component, type ReactNode, useEffect, useLayoutEffect } from "react";
 import { YourMoveKind, YourMoveLists } from "./contract.ts";
-import type { Pose } from "./creature.ts";
+import { isDoing } from "./creature.ts";
+import { kidsOf } from "./kids.ts";
 import { messages } from "./messages.ts";
 import type { Place } from "./place.ts";
 import { callRules, creatureRules, foldedRules, mainChatRules } from "./rail-rules.ts";
@@ -28,7 +29,7 @@ export function RailSigns({ root }: { readonly root: WorkspaceId }) {
 const SCREEN = { screen: "j10t.your-move.rail" };
 const CHILDREN = ["children"] as const;
 
-/** A creature for each workspace the sidebar begins with, those further in keep Roam's icon; a "!" for each list. */
+/** For each workspace the sidebar begins with a creature, those further in keep Roam's icon; for each list its "!"s. */
 function EveryPlace({ root }: { readonly root: WorkspaceId }) {
 	const children = useWorkspace(root, CHILDREN);
 	const lists = useSelection(YourMoveLists, { workspace: root, ...SCREEN });
@@ -53,36 +54,70 @@ function EveryPlace({ root }: { readonly root: WorkspaceId }) {
 				.filter((workspace) => !listed.has(workspace))
 				.map((workspace) => (
 					<Contained key={workspace}>
-						<Creature place={workspace} pose="finished" />
+						<WorkspaceRow atWork={NONE} isCalling={false} place={workspace} />
 					</Contained>
 				))}
 			{places.map((place) => (
 				<Contained key={place.list}>
-					<PlaceRows asked={asked} hasCreature={workspaces.includes(place.place)} place={place} />
+					<PlaceRows asked={asked} isTop={workspaces.includes(place.place)} place={place} />
 				</Contained>
 			))}
 		</>
 	);
 }
 
-/** The creature of `place`: at its main chat, or where it has none or is folded, at its own row. */
-function Creature({ place, pose }: { readonly place: WorkspaceId; readonly pose: Pose }) {
+const NONE: readonly SessionId[] = [];
+
+/** The row of `place`: its creature, a child for each thread `atWork`, and its main chat, which may be the one calling. */
+function WorkspaceRow({
+	place,
+	atWork,
+	isCalling,
+}: {
+	readonly place: WorkspaceId;
+	readonly atWork: readonly SessionId[];
+	readonly isCalling: boolean;
+}) {
 	const main = useCoordinator(place);
 	return (
 		<>
-			<Rules rules={creatureRules(place, main !== undefined)} />
-			{main === undefined ? null : <Rules rules={mainChatRules(main, place, pose)} />}
+			<Rules rules={creatureRules(place, kidsOf(place, atWork))} />
+			{main === undefined ? null : (
+				<>
+					<Rules rules={mainChatRules(place, main, isCalling)} />
+					<PressOpens main={main} place={place} />
+				</>
+			)}
 		</>
 	);
 }
 
+/** A plain press on the row of `place`, or Enter, opens its `main` chat; with a key held it stays the browser's. */
+function PressOpens({ place, main }: { readonly place: WorkspaceId; readonly main: SessionId }) {
+	const links = useLinks();
+	useEffect(() => {
+		const press = (event: MouseEvent) => {
+			const hasKey = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+			if (event.button !== 0 || hasKey || !(event.target instanceof Element)) return;
+			if (event.target.closest(`[data-coding-rail] a[data-coding-row="${place}"]`) === null) return;
+			// Before Roam's own link takes it to the workspace.
+			event.preventDefault();
+			event.stopPropagation();
+			links.open({ kind: "workspace", workspace: main });
+		};
+		document.addEventListener("click", press, { capture: true });
+		return () => document.removeEventListener("click", press, { capture: true });
+	}, [links, place, main]);
+	return null;
+}
+
 function PlaceRows({
 	asked,
-	hasCreature,
+	isTop,
 	place,
 }: {
 	readonly asked: AskedHold;
-	readonly hasCreature: boolean;
+	readonly isTop: boolean;
 	readonly place: Place;
 }) {
 	const { t } = useMessages(messages);
@@ -90,17 +125,25 @@ function PlaceRows({
 	const hold = usePartsWith(asked, place);
 	const count = countOf(hold);
 	// Where the questions can't be read, nothing is said rather than something wrong: the signs are Roam's own.
-	const stands = hold.kind === "ready" && typeof count === "number" ? hold.stands : undefined;
+	const stands = [...(hold.kind === "ready" && typeof count === "number" ? hold.stands : [])];
 	const main = hold.kind === "ready" ? hold.chief : undefined;
+	const atWork = stands.flatMap(([session, { pose }]) => (session !== main && isDoing(pose) ? [session] : []));
+	// A failed one has Roam's own red sign.
+	const calling = stands.flatMap(([session, { calls }]) =>
+		calls === undefined || calls === "failed" ? [] : [{ session, needs: words.call(calls) }],
+	);
 	return (
 		<>
-			{hasCreature ? <Creature place={place.place} pose={(main && stands?.get(main)?.pose) ?? "finished"} /> : null}
-			{[...(stands ?? [])].map(([session, { calls }]) =>
-				// A failed one has Roam's own red sign.
-				calls === undefined || calls === "failed" ? null : (
-					<Rules key={session} rules={callRules(session, words.call(calls))} />
-				),
-			)}
+			{isTop ? (
+				<WorkspaceRow
+					atWork={atWork}
+					isCalling={calling.some(({ session }) => session === main)}
+					place={place.place}
+				/>
+			) : null}
+			{calling.map(({ session, needs }) => (
+				<Rules key={session} rules={callRules(session, needs)} />
+			))}
 			{typeof count !== "number" || count === 0 ? null : (
 				<Rules rules={foldedRules(place.place, t("needYou", count))} />
 			)}

@@ -1,3 +1,11 @@
+## [0.5.0]
+
+### Changed
+
+- A workspace and its main chat are one row in the sidebar. A press opens the chat, and the arrow beside the name folds the
+  threads.
+- A child stands beside the workspace's creature for each thread at work: up to four, else three and a number.
+
 ## [0.4.0]
 
 ### Changed

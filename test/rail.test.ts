@@ -6,6 +6,7 @@ import { after, afterEach, before, describe, it } from "node:test";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import {
 	type Browser,
+	callAnswer,
 	DESKTOP,
 	type OpenedPage,
 	openPage,
@@ -13,7 +14,17 @@ import {
 	PHONE,
 	TEST_MODEL_PROVIDER,
 } from "@earendil-works/pi-roam/v1/testing";
-import { addYourMove, asking, pluginFolders, say, settleAll, type World, workshop } from "./world.ts";
+import {
+	addYourMove,
+	asking,
+	pluginFolders,
+	say,
+	settleAll,
+	startWork,
+	threadsIn,
+	type World,
+	workshop,
+} from "./world.ts";
 
 let folders: string[];
 let page: OpenedPage;
@@ -91,65 +102,92 @@ describe("a chat's row in the sidebar", () => {
 });
 
 describe("a workspace's row in the sidebar", () => {
-	it("GIVEN a main chat that wasn't active last WHEN the sidebar shows THEN it stands first, with the creature, and the workspace has it only folded", async () => {
-		const at = await workshop(world, [], ["Done."]);
-		await addYourMove(world, at.place);
-		await say(world, at.done, "Do it", "Done.");
-		await openChat(at.open);
-
-		await browser.wait(HAS_CREATURE(at.coordinator));
-		const top = (id: string) => `${rowOf(id)}.getBoundingClientRect().top`;
-		assert.equal(await browser.evaluate(`${top(at.coordinator)} < Math.min(${top(at.done)}, ${top(at.open)})`), true);
-		assert.equal(await browser.evaluate(HAS_CREATURE(at.place)), false);
-		assert.equal(await browser.evaluate(`${HEIGHT(at.coordinator)} > ${HEIGHT(at.done)}`), true);
-		assert.equal(await browser.evaluate(`${rowOf(at.coordinator)}.textContent`), "Coordinator");
-
-		await browser.click(`[data-coding-fold="${at.place}"]`);
-
-		await browser.wait(HAS_CREATURE(at.place));
-	});
-
-	it("GIVEN the main chat WHEN the keyboard goes through the sidebar THEN it is met, and Enter opens it", async () => {
+	it("GIVEN a main chat WHEN the workspace's row is pressed, open or folded THEN the main chat opens, and has no second row", async () => {
 		const at = await workshop(world, []);
 		await addYourMove(world, at.place);
 		await openChat(at.open);
-		await browser.wait(HAS_CREATURE(at.coordinator));
-		await browser.evaluate(`document.querySelector('[data-coding-fold="${at.place}"]').focus()`);
-		const isMet = `document.activeElement === ${rowOf(at.coordinator)}`;
+		await browser.wait(HAS_CREATURE(at.place));
+		await browser.wait(`getComputedStyle(${rowOf(at.coordinator)}).visibility === "hidden"`);
 
-		for (let presses = 0; presses < 20 && !(await browser.evaluate(isMet)); presses++) await press("Tab", 9);
-		assert.equal(await browser.evaluate(isMet), true);
+		await browser.click(`[data-coding-row="${at.place}"]`);
+
+		await browser.wait(`location.pathname.includes("/${at.coordinator}")`);
+		// It lies under the workspace's row, which so has its highlight.
+		const top = (id: string) => `${rowOf(id)}.parentElement.getBoundingClientRect().top`;
+		assert.equal(await browser.evaluate(`${top(at.coordinator)} === ${top(at.place)}`), true);
+
+		await openChat(at.open);
+		await browser.wait(HAS_CREATURE(at.place));
+		await browser.click(`[data-coding-fold="${at.place}"]`);
+		await browser.wait(`${rowOf(at.open)} === null`);
+		await browser.click(`[data-coding-row="${at.place}"]`);
+
+		await browser.wait(`location.pathname.includes("/${at.coordinator}")`);
+	});
+
+	it("GIVEN a main chat WHEN the keyboard goes on from the workspace's row THEN Enter there opens it, and the chat isn't met again", async () => {
+		const at = await workshop(world, []);
+		await addYourMove(world, at.place);
+		await openChat(at.open);
+		await browser.wait(`getComputedStyle(${rowOf(at.coordinator)}).visibility === "hidden"`);
+		await browser.evaluate(`${rowOf(at.place)}.focus()`);
+
+		const met: string[] = [];
+		for (let presses = 0; presses < 8; presses++) {
+			await press("Tab", 9);
+			met.push(await browser.evaluate<string>(`document.activeElement?.getAttribute("data-coding-row") ?? ""`));
+		}
+		assert.deepEqual([met.includes(at.open), met.includes(at.coordinator)], [true, false]);
+		await browser.evaluate(`${rowOf(at.place)}.focus()`);
 		await press("Enter", 13, "\r");
 
 		await browser.wait(`location.pathname.includes("/${at.coordinator}")`);
 	});
 
-	it("GIVEN the main chat WHEN it is renamed in the sidebar THEN the box stands beside the creature, in the same row", async () => {
-		const at = await workshop(world, []);
+	it('GIVEN a main chat that asks WHEN the workspace is open and then folded THEN its row has the "!" both ways', async () => {
+		const at = await workshop(world, [asking("Which first?"), "I asked."]);
 		await addYourMove(world, at.place);
-		await openChat(at.coordinator);
-		await browser.wait(HAS_CREATURE(at.coordinator));
+		await say(world, at.coordinator, "Begin", "I asked.");
+		await openChat(at.open);
 
-		await browser.evaluate(
-			`${rowOf(at.coordinator)}.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 200, clientY: 200, button: 2 }))`,
+		await calls(at.coordinator);
+		const middle = (element: string) =>
+			`(() => { const { top, height } = ${element}.getBoundingClientRect(); return Math.round(top + height / 2); })()`;
+		assert.equal(
+			await browser.evaluate(middle(signOf(at.coordinator))),
+			await browser.evaluate(middle(`${rowOf(at.place)}.parentElement`)),
 		);
-		await browser.click('[data-coding-context-menu] [data-coding-action="pi.coding.rename"]');
 
-		await browser.wait(`document.querySelector("[data-coding-rename]") !== null`);
-		const box = await browser.box("[data-coding-rename]");
-		const row = await browser.evaluate<{ top: number; bottom: number; left: number }>(
-			`(() => { const { top, bottom, left } = ${rowOf(at.coordinator)}.parentElement.getBoundingClientRect(); return { top, bottom, left }; })()`,
-		);
-		assert.equal(box.y >= row.top && box.y + box.height <= row.bottom, true, JSON.stringify({ box, row }));
-		assert.equal(box.x >= row.left + 60 && box.width > 60, true, JSON.stringify({ box, row }));
+		await browser.click(`[data-coding-fold="${at.place}"]`);
+
+		await browser.wait(FOLDED_CALLS(at.place));
 	});
 
-	it("GIVEN a settled thread WHEN Settled is unfolded THEN it is only there, and the main chat is still first", async () => {
+	it("GIVEN threads at work WHEN the workspace is open THEN its creature has a child for each, and folded none", async () => {
+		const at = await workshop(world, []);
+		await addYourMove(world, at.place);
+		const busy = { answers: [callAnswer("bash", { command: "sleep 60" })] };
+		const threads = await threadsIn(world, at.place, [
+			{ name: "First", ...busy },
+			{ name: "Second", ...busy },
+		]);
+		for (const thread of threads) await startWork(world, thread, "Do it");
+		await openChat(at.open);
+
+		const kids = `(decodeURIComponent(getComputedStyle(${rowOf(at.place)}.parentElement, "::after").backgroundImage).match(/class="kid"/g) ?? []).length`;
+		await browser.wait(`${kids} === 2`);
+
+		await browser.click(`[data-coding-fold="${at.place}"]`);
+
+		await browser.wait(`${kids} === 0`);
+	});
+
+	it("GIVEN a settled thread WHEN Settled is unfolded THEN it is only there", async () => {
 		const at = await workshop(world, []);
 		await addYourMove(world, at.place);
 		await settleAll(world, [at.done]);
 		await openChat(at.coordinator);
-		await browser.wait(HAS_CREATURE(at.coordinator));
+		await browser.wait(HAS_CREATURE(at.place));
 		await browser.wait(`document.querySelector("[data-settled-fold]")?.textContent.includes("1")`);
 
 		await browser.click("[data-settled-fold]");
@@ -157,12 +195,6 @@ describe("a workspace's row in the sidebar", () => {
 		await browser.wait(`document.querySelector('[data-settled] [data-coding-row="${at.done}"]') !== null`);
 		const inTree = `[...document.querySelectorAll('[data-coding-places] [data-coding-row="${at.done}"]')].some((row) => row.checkVisibility())`;
 		assert.equal(await browser.evaluate(inTree), false);
-		assert.equal(
-			await browser.evaluate(
-				`${rowOf(at.coordinator)}.getBoundingClientRect().top < ${rowOf(at.open)}.getBoundingClientRect().top`,
-			),
-			true,
-		);
 	});
 
 	it('GIVEN a question in it WHEN the workspace is folded THEN its row has the "!", and open it doesn\'t', async () => {
@@ -178,13 +210,13 @@ describe("a workspace's row in the sidebar", () => {
 		await browser.wait(FOLDED_CALLS(at.place));
 	});
 
-	it("GIVEN a workspace without Your move WHEN a chat there asks THEN its main chat has the creature, and the other Roam's own row", async () => {
+	it("GIVEN a workspace without Your move WHEN a chat there asks THEN the workspace has its creature, and the chat Roam's own row", async () => {
 		const at = await workshop(world, [], [asking("Ship it?"), "I asked."]);
 		await say(world, at.done, "Do it", "I asked.");
 
 		await openChat(at.done);
 
-		await browser.wait(HAS_CREATURE(at.coordinator));
+		await browser.wait(HAS_CREATURE(at.place));
 		await browser.wait(`document.body.innerText.includes("Ship it?")`);
 		assert.equal(await browser.evaluate(CALLS(at.done)), false);
 	});
@@ -195,7 +227,7 @@ it('GIVEN a phone WHEN the drawer opens THEN the chat that asks has its "!", the
 	const at = await workshop(world, [], [asking("Ship it?"), "I asked."]);
 	await addYourMove(world, at.place);
 	await say(world, at.done, "Do it", "I asked.");
-	await openChat(at.coordinator);
+	await openChat(at.open);
 
 	await browser.click("[data-coding-rail-open]");
 
@@ -207,14 +239,18 @@ it('GIVEN a phone WHEN the drawer opens THEN the chat that asks has its "!", the
 	await browser.click(`[data-coding-fold="${at.place}"]`);
 
 	await browser.wait(IS_MARK(`${rowOf(at.place)}?.parentElement.lastElementChild`, "::before"));
+
+	await browser.click(`[data-coding-row="${at.place}"]`);
+
+	await browser.wait(`location.pathname.includes("/${at.coordinator}")`);
+	await browser.wait(`!(${rowOf(at.place)}?.checkVisibility() ?? false)`);
 });
 
 const rowOf = (id: string) => `document.querySelector('[data-coding-row="${id}"]')`;
 const signOf = (id: string) => `${rowOf(id)}?.parentElement.querySelector("[data-coding-status]")`;
 const HEIGHT = (id: string) => `${rowOf(id)}.parentElement.getBoundingClientRect().height`;
-/** Whether anything before the name of row `id` is a creature. */
 const HAS_CREATURE = (id: string) =>
-	`[${rowOf(id)}?.parentElement ?? document.body, ...(${rowOf(id)}?.parentElement.querySelectorAll(":scope > :first-child, :scope > [data-coding-fold] > span") ?? [])].some((part) => getComputedStyle(part, "::before").backgroundImage.startsWith('url("data:image/svg'))`;
+	`getComputedStyle(${rowOf(id)}?.parentElement ?? document.body, "::before").backgroundImage.startsWith('url("data:image/svg')`;
 const IS_MARK = (element: string, part: string) =>
 	`getComputedStyle(${element} ?? document.body, "${part}").backgroundImage.startsWith("linear-gradient")`;
 const CALLS = (id: string) => IS_MARK(signOf(id), "::after");

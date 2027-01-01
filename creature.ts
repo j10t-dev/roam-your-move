@@ -90,11 +90,13 @@ export function creatureSvg(owner: Owner, pose: Pose, moves: boolean): string {
 	].join("");
 }
 
-function isDoing(pose: Pose): pose is Doing {
+/** Whether `pose` is one at work. */
+export function isDoing(pose: Pose): pose is Doing {
 	return (DOINGS as readonly string[]).includes(pose);
 }
 
-type Paint = { readonly main: string; readonly deep: string; readonly light: string };
+/** A creature's shades: its body, its darker parts, its eyes. */
+export type Paint = { readonly main: string; readonly deep: string; readonly light: string };
 const paint = (lightness: number, chroma: number, hue: number): Paint => {
 	const at = (l: number, c: number) => `oklch(${l}% ${c} ${hue})`;
 	return { main: at(lightness, chroma), deep: at(lightness - 20, chroma), light: at(lightness + 12, chroma / 2) };
@@ -111,7 +113,13 @@ const COLOURS: readonly Paint[] = [
 ];
 const RED: Paint = { main: "#ff5a52", deep: "#c2332f", light: "#ff8f88" };
 const AMBER = "#ffab14";
-const SCREEN = "#14171b";
+/** What a creature has for a face. */
+export const SCREEN = "#14171b";
+
+/** The shades of colour `index` (`looksOf`). */
+export function paintOf(index: number): Paint {
+	return COLOURS[index]!;
+}
 
 // Cells ---------------------------------------------------------------------------------------------------------------
 

@@ -41,15 +41,16 @@ returns to the list. The other rows lead to their chats.
 
 ## The sidebar
 
-![The sidebar before, with names and Roam's own signs, and after, with the workspace's creature at its main chat and a "!" at each chat that needs you](docs/sidebar.png)
+![The sidebar before, with names and Roam's own signs, and after, with one row for the workspace and its main chat, its creature with a child for each thread at work, and a "!" at each chat that needs you](docs/sidebar.png)
 
 - **A "!"** stands at the end of a chat's row when it asks you something, or has been at one job for 90 minutes. It takes the
   place of Roam's own sign, so a row never has two. A folded workspace has it when anything in it needs you, a failed run
   too. All other signs are Roam's: a red dot for a failed run, a blue one for news, the swirl for work.
-- **Each workspace has one creature.** It stands at the main chat, which Coordinator makes, and that chat is always the first
-  row. In a workspace without one, or a folded one, it stands where the icon was. It shows what the main chat does: lines of
-  squares grow (writing), a light runs over them (reading), sparks fly (at something else), or two small rings stand beside
-  it (others work for it).
+- **Each workspace has one creature,** in the place of its icon. Beside it, while the workspace is open, stands a child for
+  each thread at work, half its size. Above four it is three and a number. Folded, nothing moves.
+- **A workspace and its main chat,** which Coordinator makes, are one row. Press it to open the chat; the arrow beside the
+  name folds the threads. The chat's own sign or time stands at the row's end. With Ctrl held, a press opens Coordinator's own
+  screen in a new tab.
 
 In the list each thread has a creature of its own: who it is by body and colour, how it stands by the same squares, an
 amber ring when it asks, red when it failed.
@@ -74,9 +75,10 @@ they are. What a thread is doing is told from the tools its agent calls, and kep
 - **A Roam update can take the signs and creatures away.** They find Roam's rows by its data attributes. Should those change,
   the sidebar is Roam's own again and nothing else is lost. Run the tests after an update: `test/rail.test.ts` checks this in
   a real page.
-- The main chat is first to the eye only. The Tab key meets it where Roam has it, by time.
-- Its name stays for a screen reader, but can't be seen.
-- After a restart, and until its first tool call, a thread at work shows sparks and the list says "Working". One that starts
+- The main chat has no menu of its own in the sidebar: the row's ⋯ is the workspace's. Nor are its things listed there while
+  all things are shown; its own header lists them.
+- A screen reader still says that the row opens in Coordinator.
+- After a restart, and until its first tool call, a thread at work shows sparks in the list, which says "Working". One that starts
   again shows what it did last until then.
 - Two workspaces can look alike: body and colour come from their ids.
 - Workspaces inside another keep Roam's icon, and chats in them have no "!", as they aren't in the list either.

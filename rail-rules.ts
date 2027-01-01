@@ -3,50 +3,68 @@
 // sidebar is Roam's own again. A row stays one line with at most one sign at its end, and only a main chat's is higher.
 
 import type { SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { BODY_SIZE, bodyUrl, CREATURE_SIZE, creatureUrl, type Pose } from "./creature.ts";
+import { BODY_SIZE, bodyUrl } from "./creature.ts";
+import type { Kids } from "./kids.ts";
 
 /**
- * The rules for a workspace's row: its creature stands where Roam has its icon. `onlyFolded`: unfolded, it stands at the
- * main chat.
+ * The rules for a workspace's row: its creature before the name, where Roam has its icon, and Roam's arrow for folding
+ * after it. `kids`: a child for each thread at work, while the workspace is open.
  */
-export function creatureRules(place: WorkspaceId, onlyFolded: boolean): string {
-	const row = `${rowOf(place)}${onlyFolded ? FOLDED : ""}`;
-	// Roam's icon stands in the fold, or alone before the name.
-	const lead = (then: string) =>
-		`${row} > [data-coding-fold] > span:not([aria-hidden])${then},${row} > span:first-child${then}`;
+export function creatureRules(place: WorkspaceId, kids: Kids | undefined): string {
+	const row = rowOf(place);
+	const fold = `${row} > [data-coding-fold]`;
 	return [
-		`${lead("")}{position:relative}`,
-		`${lead(" > svg")}{visibility:hidden}`,
+		`${row}{grid-template-columns:${ICON} minmax(0,max-content) ${ICON} minmax(0,1fr) fit-content(40%)}`,
 		// Wider than the icon: it ends where that does, so that the name stays where it is.
-		`${lead("::before")}{content:"";position:absolute;inset-block-start:50%;inset-inline-end:0;translate:0 -50%;inline-size:${BODY_SIZE.width}px;block-size:${BODY_SIZE.height}px;background:url("${bodyUrl(place)}") center/contain no-repeat}`,
+		`${row}::before{content:"";justify-self:end;inline-size:${BODY_SIZE.width}px;block-size:${BODY_SIZE.height}px;background:url("${bodyUrl(place)}") center/contain no-repeat}`,
+		`${fold}{order:1}${row}::after{content:"";order:2}${row} > :last-child{order:3}`,
+		`${fold} > span:not([aria-hidden]){display:none}${fold} > span[aria-hidden]{display:inline-flex}`,
+		// At rest the arrow is only where something is unfolded, or where nothing can point at the row.
+		`@media (hover:hover){${row}${FOLDED}:not(:hover):not(:has(:focus-visible)) > [data-coding-fold]{opacity:0}}`,
+		kids === undefined ? "" : kidsRules(`${row}:not(${FOLDED})`, kids),
+	].join("");
+}
+
+function kidsRules(row: string, kids: Kids): string {
+	const more = kids.more === 0 ? "" : `+${kids.more}`;
+	return [
+		`${row}::after{content:${text(more)};justify-self:start;max-inline-size:100%;overflow:hidden;box-sizing:border-box;block-size:${kids.height}px;padding-inline-start:${kids.width + (more === "" ? 0 : 4)}px;white-space:nowrap;font:var(--semantic-typography-ui-tertiary);line-height:${kids.height}px;color:var(--semantic-color-text-secondary);background:url("${kids.picture(false)}") left center/${kids.width}px ${kids.height}px no-repeat}`,
+		`@media (prefers-reduced-motion:no-preference){${row}::after{background-image:url("${kids.picture(true)}")}}`,
 	].join("");
 }
 
 /**
- * The rules for the row of a workspace's main chat: first below the workspace whenever it was last active, with the
- * workspace's creature, larger than in any other row, in the place of its name.
+ * The rules that make one row of a workspace and its `main` chat: the creature stands larger while it is open, and the
+ * chat's own row lies under the workspace's with only its sign or time, and its highlight, to be seen. What is pressed is
+ * the workspace's row (`useMainChatPress`).
  */
-export function mainChatRules(chat: SessionId, place: WorkspaceId, pose: Pose): string {
-	const row = rowOf(chat);
-	const width = CREATURE_SIZE.width * MAIN_SCALE;
-	const height = CREATURE_SIZE.height * MAIN_SCALE;
-	// That it asks is said by the "!" alone, and at rest it is still the first one to talk to.
-	const shown = pose === "asks" || pose === "resting" ? "finished" : pose;
-	const picture = (moves: boolean) => `url("${creatureUrl(place, shown, moves)}")`;
+export function mainChatRules(place: WorkspaceId, main: SessionId, isCalling: boolean): string {
+	const open = `${rowOf(place)}:not(${FOLDED})`;
+	const item = `[data-coding-rail] [data-coding-item="${place}"]`;
+	const chat = `${item} [data-coding-item="${main}"]`;
+	const sign = `${chat} [data-coding-status]`;
 	return [
-		// Roam sorts chats by time, and a pin would take it out of its workspace. The Tab key still meets it where Roam has it.
-		`[data-coding-rail] [data-coding-item="${chat}"]{order:-1}`,
-		`${row}{grid-template-columns:${width}px minmax(0,1fr) fit-content(40%)}`,
-		// With things shown, a session has a fold before its name.
-		`${row}:has(> [data-coding-fold]){grid-template-columns:${width}px ${ICON} minmax(0,1fr) fit-content(40%)}`,
-		`${row}::before{content:"";inline-size:${width}px;block-size:${height}px;background:${picture(false)} center/contain no-repeat}`,
-		`@media (prefers-reduced-motion:no-preference){${row}::before{background-image:${picture(true)}}}`,
-		// Left for a screen reader.
-		`${row} [data-coding-row-name]{font-size:0;line-height:0}`,
+		`${open}{min-block-size:${MAIN_HEIGHT}px}`,
+		`${open}::before{inline-size:${BODY_SIZE.width * 1.5}px;block-size:${BODY_SIZE.height * 1.5}px;margin-inline-end:-4px}`,
+		// It opens the chat now, and no longer Coordinator's own screen.
+		`${rowOf(place)} > [data-coding-row] > :has([data-coding-opens-in]){display:none}`,
+		`${item}{position:relative;isolation:isolate}`,
+		`${chat}{position:absolute;inset-block-start:0;inset-inline:0;z-index:-1;pointer-events:none}`,
+		`${chat} > :has(> [data-coding-row]){min-block-size:${MAIN_HEIGHT}px}`,
+		// Neither seen nor met a second time by the keyboard or a screen reader.
+		`${chat} > :not(:has(> [data-coding-row])){display:none}`,
+		`${chat} :is([data-coding-row],[data-coding-fold],[data-coding-more]){visibility:hidden}`,
+		`${chat} > * > :last-child > :not(:has([data-coding-status])){visibility:hidden}`,
+		`${item}:has([data-coding-row="${main}"][data-active]) > * > [data-coding-row="${place}"] [data-coding-row-name]{font-weight:var(--semantic-font-weight-ui-selected)}`,
+		// The ⋯ of the workspace's row takes the sign's place, as Roam's does, or stands beside the "!".
+		isCalling
+			? `${open} > :last-child > span > :has(> [data-coding-more]){margin-inline-end:${ICON}}`
+			: `@media (hover:hover){${item}:has(> :hover > [data-coding-row="${place}"]) :is(${sign},${sign} + *){opacity:0}}`,
 	].join("");
 }
 
-const MAIN_SCALE = 1.5;
+/** What a workspace with a main chat is high while it is open. */
+const MAIN_HEIGHT = 46;
 
 /** The rules for a workspace's row while it is folded and something in it needs the person, which is read out as `needs`. */
 export function foldedRules(place: WorkspaceId, needs: string): string {
