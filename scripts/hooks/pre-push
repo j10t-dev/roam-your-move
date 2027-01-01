@@ -1,0 +1,9 @@
+#!/bin/sh
+# Nothing leaves this folder that fails: what is pushed here is what gets installed.
+set -e
+if [ -n "$(git status --porcelain)" ]; then
+	echo "pre-push: commit or put aside your changes first, so that what is tested is what is pushed." >&2
+	exit 1
+fi
+npm run check
+npm test

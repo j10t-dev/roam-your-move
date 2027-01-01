@@ -38,7 +38,8 @@ const ASK = agentTool(Workspace.name, "ask");
 export default defineFacet((_host, self) => {
 	thingTools(self, YourMoveKind, { description: DESCRIPTION, tools: ({ here }) => [makeTool(here)] });
 	thingHarness(self, YourMoveKind, (added, { here }) => {
-		const nearest = added.at(-1);
+		// As on the page: a list in the chat itself (`depth` 0), which an earlier version let in, is beside no chats.
+		const nearest = added.findLast(({ depth }) => depth > 0);
 		if (nearest === undefined) return {};
 		return {
 			description: DESCRIPTION,
@@ -129,8 +130,8 @@ function makeTool(here: SessionObjects["here"]) {
 	return defineTool({
 		name: "make",
 		description:
-			`Adds Your move to a place (${WORKSPACE_FROM}; needs Admin there), for every chat at and below it. One per ` +
-			`place. Only when the person asked for it. Answers \`{ list }\`. ${MAKER_NOTE}`,
+			`Adds Your move to a place (${WORKSPACE_FROM}; needs Admin there), for every chat below it: a workspace, never a ` +
+			`chat. One per place. Only when the person asked for it. Answers \`{ list }\`. ${MAKER_NOTE}`,
 		parameters: obj({ workspace: WorkspaceId }),
 		structuredOutputSchema: obj({ list: YourMoveId }),
 		scope: "main",

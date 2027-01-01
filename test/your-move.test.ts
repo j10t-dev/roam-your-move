@@ -27,6 +27,8 @@ import {
 	pluginFolders,
 	say,
 	settleAll,
+	startWork,
+	threadsIn,
 	type World,
 	withWork,
 	workshop,
@@ -268,6 +270,32 @@ describe("a thread at rest", () => {
 const GOOD = ["It's good\nThen: it is settled and done.", "Something's not right\nThen: it goes back to work."];
 
 describe("the work", () => {
+	it("GIVEN open work of a chat at work, one at rest and one that failed WHEN agents look from a thread and from the coordinator's chat THEN both are told how each stands", async () => {
+		const LOOK = callAnswer("codemode", {
+			code: "return (await tools.j10t__your_move__list__look({})).map(({ id, now }) => id + ' is ' + now).join(', ');",
+		});
+		const at = await workshop(world, [LOOK, "Looked from the chat."], [LOOK, "Looked from the thread."]);
+		const list = await addYourMove(world, at.place);
+		const [busy, broken] = await threadsIn(world, at.place, [
+			{ name: "Busy", answers: [callAnswer("bash", { command: "sleep 30" })] },
+			{ name: "Broken", answers: "fails" },
+		]);
+		await withWork(world, { place: at.place, list }, async (plan, ctx) => {
+			await plan.change({ id: "busy", title: "Busy", chats: [busy!] }, ctx);
+			await plan.change({ id: "rests", title: "Rests", chats: [at.open] }, ctx);
+			await plan.change({ id: "broken", title: "Broken", chats: [broken!] }, ctx);
+		});
+		await say(world, broken!, "Do it", "no_model");
+		await startWork(world, busy!, "Do it");
+		await openChat(at.coordinator);
+		await browser.click(CHIP);
+		await browser.wait(`${workRow("busy")}?.textContent.includes("Being built")`);
+
+		const stands = "busy is being worked on, rests is nobody is on it, broken is failed";
+		await say(world, at.coordinator, "Look", stands);
+		await say(world, at.done, "Look", stands);
+	});
+
 	it("GIVEN work a thread asks about WHEN the person says it's good with no page open THEN the work is done by their word", async () => {
 		const at = await workshop(world, [], [asking("Try it: turn the shelf.", GOOD), "I asked.", "Good."]);
 		const list = await addYourMove(world, at.place);
@@ -376,13 +404,10 @@ describe("an agent opening the list for the person", () => {
 		await summary("Nothing needs you");
 	});
 
-	it("GIVEN one added to a single chat, which has no threads WHEN it is opened THEN it says where to add it", async () => {
+	it("GIVEN a single chat, which has no threads WHEN a list is added to it THEN that is refused, and says where to add it", async () => {
 		const at = await workshop(world, []);
-		const list = await addYourMove(world, at.done);
 
-		await page.open(`/at/w/${at.done}/t/${list}`);
-
-		await browser.wait(`document.body.innerText.includes("This chat's workspace has no Your move. Add it there")`);
+		await assert.rejects(addYourMove(world, at.done), /add it to its workspace/);
 	});
 });
 

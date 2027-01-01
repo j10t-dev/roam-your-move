@@ -1,3 +1,10 @@
+## [0.2.1]
+
+### Fixed
+
+- With a second list in a chat of its own, that chat's agent read and changed the second one, which nobody sees and which
+  has no chats beside it. Agents now use the workspace's list, as the page does, and a list can't be added to a chat.
+
 ## [0.2.0]
 
 ### Added

@@ -79,6 +79,7 @@ npm install --ignore-scripts
 npm run format
 npm run check
 npm test   # needs Chrome or Chromium, and git to fetch Settled and Coordinator
+git config core.hooksPath scripts/hooks   # once: a push then runs the check and the tests, and stops if one fails
 ```
 
 `coordinator-contract/` is by Mario Zechner, under the MIT licence beside it. The rest is MIT too.

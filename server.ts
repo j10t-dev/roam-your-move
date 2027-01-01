@@ -2,8 +2,9 @@
 
 // roam-test: keeps no state (the work is a stored value of its thing, and a mark is its person's and its session's)
 
-import { defineFacet, epochNow } from "@earendil-works/pi-roam/v1";
-import { ServerRuntime, serveMarks, thingServer } from "@earendil-works/pi-roam/v1/server";
+import { defineFacet, epochNow, invalid, until } from "@earendil-works/pi-roam/v1";
+import { ServerRuntime, serveMarks, thingServer, WorkspaceKindOf } from "@earendil-works/pi-roam/v1/server";
+import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { Answers, serveAnswers } from "./answers.ts";
 import { SettledAsFailed, YourMoveKind } from "./contract.ts";
 import { withChange, withoutWork, withQuestion } from "./work-list.ts";
@@ -15,6 +16,11 @@ export default defineFacet((host) => {
 	serveAnswers(host);
 	thingServer(host, YourMoveKind, {
 		values: [WorkValue],
+		making: async ({ workspace }, ctx) => {
+			const kind = await until((await ctx.get(WorkspaceKindOf, { workspace })).kind, (known) => known !== null, ctx);
+			if (kind === SessionWorkspace.name)
+				throw invalid("args", "your move: a single chat has no chats beside it: add it to its workspace instead");
+		},
 		implement: ({ thing, caller, self }) => {
 			const work = WorkValue.at(self, thing);
 			const runtime = self.registry(ServerRuntime);
