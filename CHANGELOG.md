@@ -1,3 +1,9 @@
+## [0.2.3]
+
+### Changed
+
+- Agents are told how a question's step names a chat or workspace, so that it opens with a press.
+
 ## [0.2.2]
 
 ### Changed
