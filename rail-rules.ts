@@ -30,23 +30,29 @@ export function creatureRules(place: WorkspaceId, { looks, isAsleep, kids }: Row
 		`${fold} > span:not([aria-hidden]){display:none}${fold} > span[aria-hidden]{display:inline-flex}`,
 		// At rest the arrow is only where something is unfolded, or where nothing can point at the row.
 		`@media (hover:hover){${row}${FOLDED}:not(:hover):not(:has(:focus-visible)) > [data-coding-fold]{opacity:0}}`,
-		// As high with children as without, so that nothing moves when a thread begins or ends its work.
-		`${row}:not(${FOLDED}){min-block-size:${OPEN_HEIGHT}px}`,
-		kids === undefined ? "" : kidsRules(`${row}:not(${FOLDED})`, kids),
+		// A heading among its chats, which may have the same name as another workspace.
+		`${row} [data-coding-row-name]{color:var(--semantic-color-text-primary);font-weight:600}`,
+		kids === undefined ? "" : kidsRules(place, kids),
 	].join("");
 }
 
-function kidsRules(row: string, kids: Kids): string {
+function kidsRules(place: WorkspaceId, kids: Kids): string {
+	const row = `${rowOf(place)}:not(${FOLDED})`;
 	const more = kids.more === 0 ? "" : `+${kids.more}`;
-	// Its feet and theirs stand on one line.
-	const foot = (OPEN_HEIGHT - BODY_SIZE.height) / 2 - FEET_DOWN;
 	return [
-		`${row}::before{align-self:end;margin-block-end:${foot}px}`,
-		`${row} > :is([data-coding-row],[data-coding-fold],:has(> [data-coding-rename])){align-self:start;margin-block-start:2px}`,
+		// The main chat's row, which lies under it, is as high (`mainChatRules`).
+		`[data-coding-rail] [data-coding-item="${place}"]{${HEIGHT}:${WITH_KIDS}px}`,
+		`@media (width<48rem){[data-coding-rail] [data-coding-item="${place}"]{${HEIGHT}:${WITH_KIDS + 8}px}}`,
+		`${row}{block-size:var(${HEIGHT})}`,
+		// Its feet and theirs stand on one line.
+		`${row}::before{align-self:end;margin-block-end:${FOOT}px}`,
+		`${row} > :is([data-coding-row],[data-coding-fold],:has(> [data-coding-rename])){align-self:start;margin-block-start:${NAME_TOP}px}`,
 		// Roam's button is higher than a line of text.
-		`${row} > [data-coding-fold]{margin-block-start:0}`,
+		`${row} > [data-coding-fold]{margin-block-start:${NAME_TOP - 2}px}`,
+		// On a phone all rows are higher by 8.
+		`@media (width<48rem){${row} > [data-coding-row]{margin-block-start:${NAME_TOP + 2}px}${row} > [data-coding-fold]{margin-block-start:${NAME_TOP}px}}`,
 		// Under the name: the row's own cell from there on is what its place is told from.
-		`${row}::after{content:${text(more)};position:absolute;grid-column:2/-1;inset-inline-start:${KIDS_LEFT}px;inset-block-end:${foot - (kids.height - KID_TALL)}px;block-size:${kids.height}px;padding-inline-start:${kids.width + (more === "" ? 0 : 4)}px;pointer-events:none;white-space:nowrap;font:var(--semantic-typography-ui-tertiary);line-height:${KID_TALL}px;color:var(--semantic-color-text-secondary);background:url("${kids.picture(false)}") left top/${kids.width}px ${kids.height}px no-repeat}`,
+		`${row}::after{content:${text(more)};position:absolute;grid-column:2/-1;inset-inline-start:${KIDS_LEFT}px;inset-block-end:${FOOT - (kids.height - KID_TALL)}px;block-size:${kids.height}px;padding-inline-start:${kids.width + (more === "" ? 0 : 4)}px;pointer-events:none;white-space:nowrap;font:var(--semantic-typography-ui-tertiary);line-height:${KID_TALL}px;color:var(--semantic-color-text-secondary);background:url("${kids.picture(false)}") left top/${kids.width}px ${kids.height}px no-repeat}`,
 		`@media (prefers-reduced-motion:no-preference){${row}::after{background-image:url("${kids.picture(true)}")}}`,
 	].join("");
 }
@@ -65,12 +71,11 @@ export function mainChatRules(place: WorkspaceId, main: SessionId, isCalling: bo
 		`${rowOf(place)} > [data-coding-row] > :has([data-coding-opens-in]){display:none}`,
 		`${item}{position:relative;isolation:isolate}`,
 		`${chat}{position:absolute;inset-block-start:0;inset-inline:0;z-index:-1;pointer-events:none}`,
-		`${chat} > :has(> [data-coding-row]){min-block-size:${OPEN_HEIGHT}px}`,
+		`${chat} > :has(> [data-coding-row]){block-size:var(${HEIGHT},auto)}`,
 		// Neither seen nor met a second time by the keyboard or a screen reader.
 		`${chat} > :not(:has(> [data-coding-row])){display:none}`,
 		`${chat} :is([data-coding-row],[data-coding-fold],[data-coding-more]){visibility:hidden}`,
 		`${chat} > * > :last-child > :not(:has([data-coding-status])){visibility:hidden}`,
-		`${item}:has([data-coding-row="${main}"][data-active]) > * > [data-coding-row="${place}"] [data-coding-row-name]{font-weight:var(--semantic-font-weight-ui-selected)}`,
 		// The ⋯ of the workspace's row takes the sign's place, as Roam's does, or stands beside the "!".
 		isCalling
 			? `${open} > :last-child > span > :has(> [data-coding-more]){margin-inline-end:${ICON}}`
@@ -78,10 +83,13 @@ export function mainChatRules(place: WorkspaceId, main: SessionId, isCalling: bo
 	].join("");
 }
 
-/** What a workspace's row is high while it is open. */
-const OPEN_HEIGHT = 42;
-/** How far the creature goes down to make room for its children's line. */
-const FEET_DOWN = 5;
+/** What an open workspace's row is high with children in it. Every other row is as high as Roam's. */
+const WITH_KIDS = 46;
+const HEIGHT = "--your-move-height";
+/** Where its name begins then: as far below the one above as all names are. */
+const NAME_TOP = 6;
+/** What is left below everyone's feet. */
+const FOOT = 5;
 /** The children begin this far before the name: two pixels from their parent. */
 const KIDS_LEFT = -6;
 /** A child's own height, without the row it bobs into. */

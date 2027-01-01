@@ -204,6 +204,29 @@ describe("a workspace's row in the sidebar", () => {
 		await browser.wait(`${kids} === 0`);
 	});
 
+	it("GIVEN threads at work WHEN the workspace is open THEN all names down to its own are the same step apart, and its sign is in the middle of its row", async () => {
+		const at = await workshop(world, [], [callAnswer("bash", { command: "sleep 60" })]);
+		await addYourMove(world, at.place);
+		const plain = await plainWorkspace(world, "A plain one");
+		await startWork(world, at.done, "Do it");
+		await openChat(at.open);
+		await browser.wait(`${HEIGHT(at.place)} > ${HEIGHT(plain)}`);
+
+		const middle = (element: string) =>
+			`(() => { const { top, height } = ${element}.getBoundingClientRect(); return top + height / 2; })()`;
+		const nameOf = (id: string) => `${rowOf(id)}.querySelector("[data-coding-row-name]")`;
+		const steps = await browser.evaluate<readonly number[]>(
+			`(() => { const rows = [...document.querySelectorAll("[data-coding-places] [data-coding-row-name]")].filter((name) => getComputedStyle(name).visibility === "visible").map((name) => { const { top, height } = name.getBoundingClientRect(); return top + height / 2; }); const own = rows.indexOf(${middle(nameOf(at.place))}); return rows.slice(0, own + 1).map((at, n, all) => at - all[n - 1]).slice(1); })()`,
+		);
+		assert.ok(steps.length > 0 && steps.every((step) => Math.abs(step - steps[0]!) <= 1), JSON.stringify(steps));
+		assert.equal(await browser.evaluate(`${HEIGHT(at.place)} === ${HEIGHT(at.coordinator)}`), true);
+		const signCell = `${signOf(at.coordinator)}.parentElement`;
+		const off = await browser.evaluate<number>(
+			`Math.abs(${middle(signCell)} - ${middle(`${rowOf(at.place)}.parentElement`)})`,
+		);
+		assert.ok(off <= 1, `${off}`);
+	});
+
 	it("GIVEN nothing at work in a workspace WHEN a thread begins THEN its creature wakes up", async () => {
 		const at = await workshop(world, [], [callAnswer("bash", { command: "sleep 60" })]);
 		await addYourMove(world, at.place);

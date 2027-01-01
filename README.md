@@ -52,6 +52,7 @@ returns to the list. The other rows lead to their chats.
   too. All other signs are Roam's: a red dot for a failed run, a blue one for news, the swirl for work.
 - **Each workspace has one creature,** in the place of its icon. It sleeps while nothing in the workspace works. In an open
   workspace a child stands at its side for each thread at work. Above four it is three and a number. Folded, nothing moves.
+- **Workspace names are headings,** white and bold. All names are the same step apart; only after one with children is it longer.
 - **A workspace and its main chat,** which Coordinator makes, are one row. Press it to open the chat; the arrow beside the
   name folds the threads. The chat's own sign or time stands at the row's end.
 - **On the "!" of a folded workspace** a press opens the chat that has waited longest for you, at its question; without a

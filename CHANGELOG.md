@@ -1,3 +1,10 @@
+## [0.9.1]
+
+### Changed
+
+- The sidebar's names are all the same step apart, and an open workspace's row is only higher while threads work in it.
+- Workspace names are white and bold, so that they can be told from chats.
+
 ## [0.9.0]
 
 ### Added
