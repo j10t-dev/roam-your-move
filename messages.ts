@@ -62,6 +62,7 @@ export const messages = yourMovePlugin.messages({
 		unknown: "Can't read your questions",
 		inboxRefused: "your Inbox isn't available here",
 		retry: "Try again",
+		countsInstead: "This list was added to a single chat, so it doesn't count. Below is the workspace's, which does.",
 		notHere: "This chat's workspace has no Your move. Add it there with + New.",
 	},
 });

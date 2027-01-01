@@ -1,3 +1,10 @@
+## [0.2.2]
+
+### Changed
+
+- **+ New** no longer offers Your move in a chat. A chat that has one of its own from before shows the workspace's list in
+  its place, and says so.
+
 ## [0.2.1]
 
 ### Fixed

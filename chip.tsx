@@ -6,7 +6,8 @@ import { TitleBarItem } from "@earendil-works/pi-roam/v1/web/chrome";
 import type { SideCommandsProps, SideTabNameProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useEffect } from "react";
 import { messages } from "./messages.ts";
-import { countOf, type Place, useParts, usePlace } from "./use-parts.ts";
+import type { Place } from "./place.ts";
+import { countOf, useParts, usePlace } from "./use-parts.ts";
 
 /**
  * The chip in the window's title bar; nothing where there is no Your move. Roam mounts a side view's `commands` with

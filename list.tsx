@@ -20,10 +20,11 @@ import type { Pose } from "./fella.tsx";
 import styles from "./list.module.css";
 import { messages } from "./messages.ts";
 import { OpenQuestion } from "./open-question.tsx";
+import type { Place } from "./place.ts";
 import { Row, ThreadRow } from "./rows.tsx";
 import type { Thread } from "./threads.ts";
 import { ToChat } from "./to-chat.tsx";
-import { type PartsHold, type Place, type PlaceHold, useParts, usePlace, usePlaceOf } from "./use-parts.ts";
+import { type PartsHold, type PlaceHold, useParts, usePlace, usePlaceOf } from "./use-parts.ts";
 import { AddWork, WorkRow } from "./work-row.tsx";
 
 /** The view beside the chat `session`. */
@@ -34,8 +35,15 @@ export function YourMoveList({ session }: SidePartProps<"list">) {
 
 /** The list as a page of its own or a tab: where an agent, a link or a card opens it by its id. */
 export function YourMovePage({ workspace, thing }: ThingViewProps<typeof YourMoveKind>) {
+	const { t } = useMessages(messages);
 	const hold = usePlaceOf(thing, workspace);
-	return hold.kind === "ready" ? <PlaceList place={hold} /> : <NoPlace hold={hold} />;
+	if (hold.kind !== "ready") return <NoPlace hold={hold} />;
+	return (
+		<>
+			{hold.instead ? <p className={styles.empty}>{t("countsInstead")}</p> : null}
+			<PlaceList place={hold} />
+		</>
+	);
 }
 
 /** Why there is no place whose threads could be listed. */

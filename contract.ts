@@ -104,7 +104,9 @@ export const YourMoveView = yourMovePlugin.view("page");
 export const YourMoveKind = yourMovePlugin.thing("list", {
 	// Version 1 held nothing. Nothing but this plugin holds the kind, so none is served to older holders.
 	version: 2,
+	// One in a place. It is beside the chats below that place, so a chat itself can't have one.
 	override: true,
+	appliesOnlyBelow: true,
 	make: { atLeast: { people: editor, agents: admin } },
 	state: {
 		/** The work in the order it is to be done, done work among it. */

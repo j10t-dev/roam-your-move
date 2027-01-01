@@ -164,6 +164,15 @@ export function answerQuestionOf(world: World, session: SessionId, text: string)
 	});
 }
 
+/** Whether "+ New" offers the owner a Your move at `workspace`. */
+export function offersYourMove(world: World, workspace: WorkspaceId): Promise<boolean> {
+	return asOwner(world, async (ctx) => {
+		const { makes } = await ctx.get(Workspace, { workspace });
+		const offered = await until(makes!, (kinds) => kinds.length > 0, within("what can be made", ctx));
+		return JSON.stringify(offered).includes(YourMoveKind.name);
+	});
+}
+
 /** Settles `sessions` for the owner. */
 export function settleAll(world: World, sessions: readonly SessionId[]): Promise<void> {
 	return asOwner(world, async (ctx) => {

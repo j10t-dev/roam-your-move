@@ -10,6 +10,7 @@ import {
 	type RequestView,
 	type SessionId,
 	sessionOf,
+	type ThingListRow,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
@@ -19,6 +20,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import { type Board, boardOf, needsYou } from "./board.ts";
 import { type YourMoveId, YourMoveKind } from "./contract.ts";
 import { CoordinatorKind } from "./coordinator-contract/contract.ts";
+import { listAt, listFor, type Place, type SeenList } from "./place.ts";
 import { isSettled, settle } from "./settled.ts";
 import type { Asked, Thread } from "./threads.ts";
 import { askedAt } from "./to-chat.tsx";
@@ -43,9 +45,6 @@ export type PartsHold =
 			readonly settle: ((thread: Thread, ctx: Context) => Promise<void>) | undefined;
 	  };
 
-/** A place with Your move, and its list. */
-export type Place = { readonly place: WorkspaceId; readonly list: YourMoveId };
-
 /** The list as someone who may change the work holds it. */
 export type Plan = Access<typeof YourMoveKind.contract, "plan">;
 
@@ -54,7 +53,8 @@ export type PlaceHold =
 	| { readonly kind: "off" }
 	| { readonly kind: "loading" | "unavailable" }
 	| { readonly kind: "failed"; readonly error: string }
-	| ({ readonly kind: "ready" } & Place);
+	/** `instead`: it stands in for a list that doesn't count. */
+	| ({ readonly kind: "ready"; readonly instead: boolean } & Place);
 
 const IN_EFFECT = { kind: YourMoveKind } as const;
 const COORDINATOR_HERE = { kind: CoordinatorKind, from: "here" } as const;
@@ -69,28 +69,30 @@ export function usePlace(session: SessionId): PlaceHold {
 	const things = useThings(session, IN_EFFECT);
 	return useMemo((): PlaceHold => {
 		if (things.kind !== "ready") return things;
-		// Nearest last. One added to a chat itself (`from: null`) has no threads beside it.
-		const row = things.rows.findLast(({ from }) => from !== null);
-		const list = row && idOf(YourMoveKind, row);
-		return row?.from && list ? { kind: "ready", place: row.from, list } : { kind: "off" };
+		const found = listFor(seenLists(things.rows));
+		return found === undefined ? { kind: "off" } : { kind: "ready", ...found, instead: false };
 	}, [things]);
 }
 
-/** The place whose threads the Your move `thing` lists, as seen from `workspace`: where it was added. */
+/** The place whose threads the Your move `thing` lists, as seen from `workspace`. */
 export function usePlaceOf(thing: YourMoveId, workspace: WorkspaceId): PlaceHold {
 	const things = useThings(workspace, IN_EFFECT);
 	const at = useWorkspace(workspace, INFO);
 	return useMemo((): PlaceHold => {
 		if (things.kind !== "ready") return things;
 		if (at.kind !== "ready") return at;
-		const row = things.rows.find((one) => one.thing === thing);
-		if (row === undefined) return { kind: "unavailable" };
-		if (row.from !== null) return { kind: "ready", place: row.from, list: thing };
-		// Added to a single chat, it has no threads beside it.
-		return at.held.data.info.kind === SessionWorkspace.name
-			? { kind: "off" }
-			: { kind: "ready", place: workspace, list: thing };
+		if (!things.rows.some((row) => row.thing === thing)) return { kind: "unavailable" };
+		const isChat = at.held.data.info.kind === SessionWorkspace.name;
+		const found = listAt(seenLists(things.rows), thing, { workspace, isChat });
+		return found === undefined ? { kind: "off" } : { kind: "ready", ...found };
 	}, [things, at, thing, workspace]);
+}
+
+function seenLists(rows: readonly ThingListRow[]): readonly SeenList[] {
+	return rows.flatMap((row) => {
+		const list = idOf(YourMoveKind, row);
+		return list === undefined ? [] : [{ list, from: row.from }];
+	});
 }
 
 /** When the threads' jobs began, for every list on this page. */

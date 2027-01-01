@@ -24,6 +24,7 @@ import {
 	asking,
 	hideFromAbove,
 	modelAnswering,
+	offersYourMove,
 	pluginFolders,
 	say,
 	settleAll,
@@ -404,10 +405,15 @@ describe("an agent opening the list for the person", () => {
 		await summary("Nothing needs you");
 	});
 
-	it("GIVEN a single chat, which has no threads WHEN a list is added to it THEN that is refused, and says where to add it", async () => {
+	it("GIVEN a workspace WHEN its owner looks under + New THEN Your move is offered there until it has one, never in a chat, and a second is refused in both", async () => {
 		const at = await workshop(world, []);
+		assert.deepEqual([await offersYourMove(world, at.place), await offersYourMove(world, at.done)], [true, false]);
 
-		await assert.rejects(addYourMove(world, at.done), /add it to its workspace/);
+		await addYourMove(world, at.place);
+
+		assert.deepEqual([await offersYourMove(world, at.place), await offersYourMove(world, at.done)], [false, false]);
+		await assert.rejects(addYourMove(world, at.place));
+		await assert.rejects(addYourMove(world, at.done));
 	});
 });
 
