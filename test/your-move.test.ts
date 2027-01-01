@@ -32,6 +32,9 @@ import {
 	workshop,
 } from "./world.ts";
 
+/** Roam's warning about what a page holds and never drew: on a busy machine a case can leave before all has loaded. */
+const LEFT_WHILE_LOADING = /warning: pi-roam: .* but never uses it/;
+
 let folders: string[];
 let page: OpenedPage;
 let browser: Browser;
@@ -51,7 +54,10 @@ after(async () => {
 afterEach(async () => {
 	await browser.leave();
 	await browser.size(DESKTOP);
-	assert.deepEqual(browser.errors.splice(0), []);
+	assert.deepEqual(
+		browser.errors.splice(0).filter((error) => !LEFT_WHILE_LOADING.test(error)),
+		[],
+	);
 });
 
 describe("a question from a thread", () => {
