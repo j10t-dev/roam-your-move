@@ -1,9 +1,9 @@
-// A chat's little creature as a picture: who it is by body and colour, how it stands by its outline and by the loose
-// squares round it. Pure. At rest it has sunk and is faint, failed it is red with squares fallen off, one that asks
-// stands in an amber ring. At work, lines of squares grow (writing), a light runs over them (reading) or sparks fly
+// The little creature of a chat or a workspace as a picture: who it is by body and colour, how it stands by its outline and
+// by the loose squares round it. Pure. At rest it has sunk and is faint, failed it is red with squares fallen off, one that
+// asks stands in an amber ring. At work, lines of squares grow (writing), a light runs over them (reading) or sparks fly
 // (running). Without any movement each of these still looks different.
 
-import type { SessionId } from "@earendil-works/pi-roam/v1";
+import type { SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { BODIES } from "./creature-bodies.ts";
 
 /** What a chat at work is doing. */
@@ -19,25 +19,39 @@ export const CREATURE_CELLS = { wide: 20, tall: 14 } as const;
 /** A creature's width and height in CSS pixels, 2 to a cell. */
 export const CREATURE_SIZE = { width: 40, height: 28 } as const;
 
-/** The picture of `session`'s creature, as an address. `moves`: with its movements. */
-export function creatureUrl(session: SessionId, pose: Pose, moves: boolean): string {
-	const key = `${session} ${pose} ${moves}`;
-	const made = URLS.get(key) ?? `data:image/svg+xml,${encodeURIComponent(creatureSvg(session, pose, moves))}`;
+/** Whose creature it is. */
+export type Owner = SessionId | WorkspaceId;
+
+/** The picture of `owner`'s creature, as an address. `moves`: with its movements. */
+export function creatureUrl(owner: Owner, pose: Pose, moves: boolean): string {
+	const key = `${owner} ${pose} ${moves}`;
+	const made = URLS.get(key) ?? `data:image/svg+xml,${encodeURIComponent(creatureSvg(owner, pose, moves))}`;
 	URLS.set(key, made);
 	return made;
 }
 const URLS = new Map<string, string>();
 
-/** The body and colour of `session`'s creature: the same wherever and whenever it is drawn. */
-export function looksOf(session: SessionId): { readonly body: number; readonly colour: number } {
+/** A body's width and height in CSS pixels, with nothing round it. */
+export const BODY_SIZE = { width: 24, height: 22 } as const;
+
+/** The picture of a workspace's creature, as an address: awake, still, and with nothing round it. */
+export function bodyUrl(place: WorkspaceId): string {
+	const [wide, tall] = [BODY_SIZE.width / 2, BODY_SIZE.height / 2];
+	// It stands one row above the foot of a chat's picture.
+	const room = `0 ${CREATURE_CELLS.tall - 1 - tall} ${wide} ${tall}`;
+	return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${room}" width="${wide * 6}" height="${tall * 6}" shape-rendering="crispEdges">${figureOf(place, "finished").figure}</svg>`)}`;
+}
+
+/** The body and colour of `owner`'s creature: the same wherever and whenever it is drawn. */
+export function looksOf(owner: Owner): { readonly body: number; readonly colour: number } {
 	// The id's last digits are random, its first ones the time it was made. Agents name a work's chats, so one may be no id.
-	const random = Number.parseInt(session.slice(-6), 16) || 0;
+	const random = Number.parseInt(owner.slice(-6), 16) || 0;
 	return { body: random % BODIES.length, colour: Math.floor(random / BODIES.length) % COLOURS.length };
 }
 
-/** See `creatureUrl`. */
-export function creatureSvg(session: SessionId, pose: Pose, moves: boolean): string {
-	const looks = looksOf(session);
+/** The creature itself, the cells it takes up, and its colour. */
+function figureOf(owner: Owner, pose: Pose) {
+	const looks = looksOf(owner);
 	const { rows, eyes, fold } = BODIES[looks.body]!;
 	const colour = COLOURS[looks.colour]!;
 	const paint = pose === "failed" ? RED : colour;
@@ -60,7 +74,12 @@ export function creatureSvg(session: SessionId, pose: Pose, moves: boolean): str
 		shape(ofPart("s"), SCREEN),
 		shape(eyesAt(eyeX, eyeY, pose), paint.light),
 	].join("");
-	const taken = new Set(cells.map(({ x, y }) => keyOf(x, y)));
+	return { figure, taken: new Set(cells.map(({ x, y }) => keyOf(x, y))), colour };
+}
+
+/** See `creatureUrl`. */
+export function creatureSvg(owner: Owner, pose: Pose, moves: boolean): string {
+	const { figure, taken, colour } = figureOf(owner, pose);
 	const { wide, tall } = CREATURE_CELLS;
 	return [
 		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${wide} ${tall}" width="${wide * 6}" height="${tall * 6}" shape-rendering="crispEdges">`,

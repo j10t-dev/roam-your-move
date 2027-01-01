@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { SessionId } from "@earendil-works/pi-roam/v1";
-import { creatureSvg, creatureUrl, DOINGS, looksOf, type Pose } from "../creature.ts";
+import type { SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { bodyUrl, creatureSvg, creatureUrl, DOINGS, looksOf, type Pose } from "../creature.ts";
 
 const session = (end: string) => `01a2d237-fd7c-733b-8f3e-713dca${end}` as SessionId;
 const POSES: readonly Pose[] = [...DOINGS, "asks", "failed", "finished", "resting"];
@@ -36,6 +36,20 @@ describe("a chat's creature", () => {
 			POSES.filter((pose) => creatureSvg(session("000001"), pose, true).includes(colour));
 
 		assert.deepEqual([having("#ff5a52"), having("#ffab14")], [["failed"], ["asks"]]);
+	});
+
+	it("GIVEN a workspace WHEN its creature is drawn THEN all of it is in the picture, without the colours of a call or a failure", () => {
+		for (const end of Array.from({ length: 8 }, (_, n) => n.toString(16).padStart(6, "0"))) {
+			const drawn = decodeURIComponent(bodyUrl(session(end) as string as WorkspaceId));
+			const [left, top, wide, tall] = /viewBox="([\d ]+)"/.exec(drawn)![1]!.split(" ").map(Number);
+			const corners = [...drawn.matchAll(/M(\d+) (\d+)/g)].map(([, x, y]) => ({ x: Number(x), y: Number(y) }));
+
+			assert.ok(
+				corners.every(({ x, y }) => x >= left! && x < left! + wide! && y >= top! && y < top! + tall!),
+				end,
+			);
+			assert.doesNotMatch(drawn, /#ffab14|#ff5a52/);
+		}
 	});
 
 	it("GIVEN a picture's address WHEN put into a style sheet between quotes THEN nothing in it ends the quotes", () => {

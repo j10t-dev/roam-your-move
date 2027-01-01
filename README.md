@@ -1,10 +1,10 @@
 # Your move
 
 One list beside the chat: what needs you in a workspace, the work there in its order, and what its threads are doing. You
-answer there, and a number at the top of every chat says how much waits. In the sidebar, each thread's small creature shows
-which one needs you.
+answer there, and a number at the top of every chat says how much waits. In the sidebar, a "!" stands at
+each chat that needs you.
 
-![The sidebar with a creature for each thread, a chat, and the list beside it: three questions, a failed thread, two at one job for long, and the others](docs/desktop.png)
+![The sidebar with a "!" at each chat that needs you, a chat, and the list beside it: questions, a failed thread and finished ones](docs/desktop.png)
 
 ## Install
 
@@ -41,25 +41,18 @@ returns to the list. The other rows lead to their chats.
 
 ## The sidebar
 
-![The sidebar before, with names and Roam's own signs, and after, with a creature, a word and a line for each thread that matters](docs/sidebar.png)
+![The sidebar before, with names and Roam's own signs, and after, with the workspace's creature at its main chat and a "!" at each chat that needs you](docs/sidebar.png)
 
-Each thread has a small creature, here and in the list: who it is by body and colour, how it stands by its outline and the
-loose squares round it.
+- **A "!"** stands at the end of a chat's row when it asks you something, or has been at one job for 90 minutes. It takes the
+  place of Roam's own sign, so a row never has two. A folded workspace has it when anything in it needs you, a failed run
+  too. All other signs are Roam's: a red dot for a failed run, a blue one for news, the swirl for work.
+- **Each workspace has one creature.** It stands at the main chat, which Coordinator makes, and that chat is always the first
+  row. In a workspace without one, or a folded one, it stands where the icon was. It shows what the main chat does: lines of
+  squares grow (writing), a light runs over them (reading), sparks fly (at something else), or two small rings stand beside
+  it (others work for it).
 
-| It | Stands for |
-| --- | --- |
-| stands in an amber ring beside a "!" | it asks you something: **Needs you**, and the question under its name |
-| is red and sunk, squares fallen off | its run failed: **Failed**, and why |
-| has lines of squares growing beside it | writing |
-| has a light running over such lines | reading |
-| has sparks round it | running a command, or at work at something else |
-| has two small rings beside it | it has helpers at work |
-| stands still, in full colour | it has an answer you haven't read |
-| is faint and low | read, or settled |
-
-**Stuck?** stands at a thread at one job for 90 minutes or more. Roam's own signs stay as they are. The coordinator's chat
-shows a larger creature in place of its name, with how many threads need you and how many work. A folded workspace says how
-many need you.
+In the list each thread has a creature of its own: who it is by body and colour, how it stands by the same squares, an
+amber ring when it asks, red when it failed.
 
 Nothing moves if your system asks for less motion.
 
@@ -78,14 +71,15 @@ they are. What a thread is doing is told from the tools its agent calls, and kep
 
 ## Limits
 
-- **A Roam update can take the creatures away.** They find Roam's rows by its data attributes. Should those change, the
-  sidebar is Roam's own again and nothing else is lost. Run the tests after an update: `test/rail.test.ts` checks this in a
-  real page.
-- After a restart, and until its first tool call, a thread at work shows sparks and says "Working". One that starts again
-  shows what it did last until then.
-- The coordinator's name stays for a screen reader, but can't be seen.
-- Threads in places inside the workspace have no creature, as they aren't in the list either.
-
+- **A Roam update can take the signs and creatures away.** They find Roam's rows by its data attributes. Should those change,
+  the sidebar is Roam's own again and nothing else is lost. Run the tests after an update: `test/rail.test.ts` checks this in
+  a real page.
+- The main chat is first to the eye only. The Tab key meets it where Roam has it, by time.
+- Its name stays for a screen reader, but can't be seen.
+- After a restart, and until its first tool call, a thread at work shows sparks and the list says "Working". One that starts
+  again shows what it did last until then.
+- Two workspaces can look alike: body and colour come from their ids.
+- Workspaces inside another keep Roam's icon, and chats in them have no "!", as they aren't in the list either.
 - Roam doesn't say whether a job is stuck or only long, nor when it began. The list goes by what the open page saw, else by
   the thread's last message. A thread you answered hours after it asked can look long once the page is loaded again.
 - Three "Try it" questions are asked at a time here. Roam's Inbox shows them all.

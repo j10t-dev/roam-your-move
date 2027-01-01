@@ -1,10 +1,10 @@
-// What is said of a chat, in words: the same in the sidebar and in the list.
+// What is said of a chat, in words.
 
 import { messages as sessionsMessages } from "@earendil-works/pi-roam/v1/sessions";
 import { useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { Doing } from "./creature.ts";
 import { messages } from "./messages.ts";
-import type { Line, Stand } from "./stands.ts";
+import type { Line } from "./stands.ts";
 
 /** Roam's own words for why a run failed, by its reason. */
 const FAILURES = {
@@ -26,10 +26,10 @@ const DOING_WORDS = {
 	helpers: "helpers",
 } as const satisfies Record<Doing, string>;
 
-/** The words for a chat's line and for why it needs the person. */
+/** The words for a chat's line, and for the sign that it needs the person. */
 export type StandWords = {
 	readonly line: (line: Line) => string;
-	readonly call: (calls: NonNullable<Stand["calls"]>) => string;
+	readonly call: (calls: keyof typeof CALL_WORDS) => string;
 };
 
 /** See `StandWords`. */
@@ -49,13 +49,6 @@ export function useStandWords(): StandWords {
 					return t("longSince", Math.floor((Date.now() - line.since) / HOUR));
 				case "doing":
 					return line.doing === undefined ? t("working") : t(DOING_WORDS[line.doing]);
-				case "crew":
-					return [
-						line.calls > 0 ? t("needYou", line.calls) : undefined,
-						line.working > 0 ? t("atWork", line.working) : undefined,
-					]
-						.filter((words) => words !== undefined)
-						.join(", ");
 			}
 		},
 		call: (calls) => t(CALL_WORDS[calls]),
@@ -63,4 +56,4 @@ export function useStandWords(): StandWords {
 }
 
 const HOUR = 60 * 60_000;
-const CALL_WORDS = { asks: "callAsks", failed: "callFailed", long: "callLong" } as const;
+const CALL_WORDS = { asks: "callAsks", long: "callLong" } as const;

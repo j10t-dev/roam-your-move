@@ -107,14 +107,10 @@ describe("how a chat stands", () => {
 describe("how the main chat stands", () => {
 	const others = [thread("a", "working"), thread("b", "resting"), thread("c", "failed")];
 
-	it("GIVEN it rests while others work WHEN read THEN it shows them, and says how many work and how much needs the person", () => {
+	it("GIVEN it rests while others work WHEN read THEN it shows them", () => {
 		const found = stands(others, { chief: thread("main", "resting") });
 
-		assert.deepEqual(found.main, {
-			pose: "helpers",
-			calls: undefined,
-			line: { kind: "crew", working: 1, calls: 1 },
-		});
+		assert.deepEqual(found.main, { pose: "helpers", calls: undefined, line: undefined });
 	});
 
 	it("GIVEN it asks itself WHEN read THEN its question comes before the others", () => {

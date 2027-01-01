@@ -1,3 +1,12 @@
+## [0.4.0]
+
+### Changed
+
+- The sidebar is calm: each row is one line, and a chat that needs you has a single yellow "!" at its end, in the place of
+  Roam's sign. No more creatures, words or lines at threads.
+- Each workspace has one creature. It stands at the main chat, which is now always the first row, and on the workspace's own
+  row where there is no main chat or it is folded.
+
 ## [0.3.0]
 
 ### Added

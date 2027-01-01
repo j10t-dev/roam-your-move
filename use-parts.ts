@@ -207,7 +207,7 @@ function stateOf(row: RowStatus): Thread["state"] {
 }
 
 /** The coordinator's own chat; `undefined` where `place` has none, or once Coordinator's contract has changed. */
-function useCoordinator(place: WorkspaceId): SessionId | undefined {
+export function useCoordinator(place: WorkspaceId): SessionId | undefined {
 	const things = useThings(place, COORDINATOR_HERE);
 	const id =
 		things.kind === "ready"

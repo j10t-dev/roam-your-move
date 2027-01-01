@@ -299,6 +299,21 @@ describe("the work", () => {
 		await say(world, at.done, "Look", stands);
 	});
 
+	it("GIVEN a chat without work of its own WHEN its agent reads THEN the list says so", async () => {
+		const reads = callAnswer("codemode", {
+			code: "await tools.pi__things__workspace__things({}); await new Promise(() => undefined);",
+		});
+		const at = await workshop(world, [], [reads]);
+		await addYourMove(world, at.place);
+		await openChat(at.coordinator);
+		await browser.click(CHIP);
+
+		await startWork(world, at.done, "Do it");
+
+		await browser.wait(`[...document.querySelectorAll('[data-pose="reading"]')].length === 1`);
+		await browser.wait(`document.body.innerText.includes("Reading")`);
+	});
+
 	it("GIVEN four things to try WHEN the list opens THEN three are asked, the fourth waits behind a button, and an answer lets it in", async () => {
 		const at = await workshop(world, []);
 		await addYourMove(world, at.place);

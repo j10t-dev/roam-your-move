@@ -1,5 +1,5 @@
-// How each chat of a place stands, as its creature, a word and a line say it: in the sidebar and in the list alike, so
-// that the two never differ. Pure: from the board, whose order it follows, and what the chats at work were last seen doing.
+// How each chat of a place stands, for the sidebar and the list alike, so that the two never differ. Pure: from the board,
+// whose order it follows, and what the chats at work were last seen doing.
 
 import type { EpochMs, SessionId } from "@earendil-works/pi-roam/v1";
 import type { Board } from "./board.ts";
@@ -22,9 +22,7 @@ export type Line =
 	/** At one job since then. */
 	| { readonly kind: "long"; readonly since: EpochMs }
 	/** `undefined`: at work, and nobody saw at what. */
-	| { readonly kind: "doing"; readonly doing: Doing | undefined }
-	/** The main chat's: how many of the others work, and how much needs the person. */
-	| { readonly kind: "crew"; readonly working: number; readonly calls: number };
+	| { readonly kind: "doing"; readonly doing: Doing | undefined };
 
 /** What `standsOf` goes by. */
 export type StandFacts = {
@@ -42,8 +40,7 @@ export function standsOf({ board, threads, chief, doings }: StandFacts): Readonl
 		if (asked.session !== undefined && !questions.has(asked.session)) questions.set(asked.session, asked.text);
 	const failed = new Set(board.failed.map(({ thread }) => thread.session));
 	const long = new Set(board.long.map(({ thread }) => thread.session));
-	const calls = board.asked.length + board.failed.length + board.long.length;
-	const working = threads.filter(({ state, settled }) => state === "working" && !settled).length;
+	const isAnyAtWork = threads.some(({ state, settled }) => state === "working" && !settled);
 
 	const standOf = (thread: Thread): Stand => {
 		const { session, state, reason, unread, settled } = thread;
@@ -66,13 +63,8 @@ export function standsOf({ board, threads, chief, doings }: StandFacts): Readonl
 	const stands = new Map(threads.map((thread) => [thread.session, standOf(thread)]));
 	if (chief !== undefined) {
 		const own = standOf(chief);
-		const crew = working + calls === 0 ? undefined : ({ kind: "crew", working, calls } as const);
-		stands.set(chief.session, {
-			...own,
-			// At rest itself while others work for it, it shows them.
-			pose: own.pose === "resting" && working > 0 ? "helpers" : own.pose,
-			line: own.calls === undefined ? crew : own.line,
-		});
+		// At rest itself while others work for it, it shows them.
+		stands.set(chief.session, own.pose === "resting" && isAnyAtWork ? { ...own, pose: "helpers" } : own);
 	}
 	return stands;
 }
