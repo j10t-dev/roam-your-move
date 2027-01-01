@@ -1,12 +1,12 @@
-// The page's part: the number at the top of a chat, the list beside it, and the kind's words.
+// The page's part: the number at the top of a chat, the list beside it and as a page of its own, and the kind's words.
 
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { type RouteShape, TaskAltIcon, thingPage } from "@earendil-works/pi-roam/v1/web";
 import { SessionParts, sidePart } from "@earendil-works/pi-roam/v1/web/transcript";
 import { YourMoveChip, YourMoveTabName } from "./chip.tsx";
-import { YourMoveKind } from "./contract.ts";
+import { YourMoveKind, YourMoveView } from "./contract.ts";
 import { YourMovePane } from "./contract.web.ts";
-import { YourMoveList } from "./list.tsx";
+import { YourMoveList, YourMovePage } from "./list.tsx";
 import { messages } from "./messages.ts";
 
 /** The list has nothing of its own in the address. */
@@ -22,7 +22,7 @@ export default defineFacet((_host, self) => {
 		icon: TaskAltIcon,
 		hiddenLine: messages.message("hiddenLine"),
 		configuration: true,
-		views: [],
+		views: [{ id: YourMoveView, title: messages.message("title"), area: "main", component: YourMovePage, read: [] }],
 	});
 	self.contribute(SessionParts, [
 		sidePart({

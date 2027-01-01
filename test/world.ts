@@ -9,8 +9,10 @@ import { fileURLToPath } from "node:url";
 import {
 	type Ctx,
 	BACKGROUND_CONTEXT as context,
+	epochNow,
 	idOf,
 	type KindName,
+	MyMarks,
 	type PiRoamPrincipal,
 	Question,
 	type SessionId,
@@ -38,7 +40,8 @@ import {
 	testModelProvider,
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
-import { YourMoveKind } from "../contract.ts";
+import { type YourMoveId, YourMoveKind } from "../contract.ts";
+import { settle } from "../settled.ts";
 
 /** A test's server and its owner. */
 export type World = { readonly server: TestServer; readonly owner: PagePerson };
@@ -110,19 +113,35 @@ export async function workshop(
 	return { place, coordinator, done, open };
 }
 
-/** Adds Your move to `place`, as its owner does from "+ New". */
-export function addYourMove(world: World, place: WorkspaceId): Promise<unknown> {
+/** Adds Your move to `place`, as its owner does from "+ New", and answers its id. */
+export function addYourMove(world: World, place: WorkspaceId): Promise<YourMoveId> {
 	const by = { kind: "person", person: world.owner.person } as const;
-	return world.server.host.root(
-		async (ctx) =>
-			makeThing(
-				await ctx.get(Things, {}),
-				YourMoveKind,
-				{ workspace: place, name: "Your move", input: {}, by },
-				ctx,
-			),
-		context,
-	);
+	return world.server.host.root(async (ctx) => {
+		const made = { workspace: place, name: "Your move", input: {}, by };
+		return (await makeThing(await ctx.get(Things, {}), YourMoveKind, made, ctx)).thing;
+	}, context);
+}
+
+/** What an agent can't do without: to run scripts, to open things, and its model. */
+const NEEDED_FROM_ABOVE = /codemode|places|provider/;
+
+/** Has `place` take nothing else from above, as a workspace made from a recipe does. */
+export function hideFromAbove(world: World, place: WorkspaceId): Promise<void> {
+	return asOwner(world, async (ctx) => {
+		const at = withTicks(await ctx.get(Workspace, { workspace: place }), "hide")!;
+		const { list } = await ctx.get(ThingsList, { workspace: place, kind: "" as KindName, from: "above" });
+		const { rows } = await until(list, (things) => things.rows.length > 0, within("what comes from above", ctx));
+		for (const { kind, thing } of rows)
+			if (!NEEDED_FROM_ABOVE.test(kind)) await at.hideThing({ thing, shown: false }, ctx);
+	});
+}
+
+/** Settles `sessions` for the owner. */
+export function settleAll(world: World, sessions: readonly SessionId[]): Promise<void> {
+	return asOwner(world, async (ctx) => {
+		const marks = await ctx.get(MyMarks, {});
+		for (const session of sessions) await settle(marks, { session, upTo: epochNow(), failed: false }, ctx);
+	});
 }
 
 /** A thread's answer that asks the owner something. */

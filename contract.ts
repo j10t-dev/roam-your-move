@@ -8,6 +8,9 @@ import { yourMovePlugin } from "./plugin.ts";
 // For translations.
 export { messages } from "./messages.ts";
 
+/** The list as a page of its own, which is what opening it by its id shows. */
+export const YourMoveView = yourMovePlugin.view("page");
+
 /** Your move in a place. */
 export const YourMoveKind = yourMovePlugin.thing("list", {
 	version: 1,

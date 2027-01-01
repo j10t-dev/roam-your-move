@@ -3,8 +3,9 @@
 // A read that fails leaves the last one shown, and says so.
 
 import { type RequestId, RequestInbox, type RequestView } from "@earendil-works/pi-roam/v1";
-import { PageConnection, useAction, useHeld, useRegistry } from "@earendil-works/pi-roam/v1/web";
+import { PageConnection, useAction, useHeld, useMessages, useRegistry } from "@earendil-works/pi-roam/v1/web";
 import { useCallback, useEffect, useState } from "react";
+import { messages } from "./messages.ts";
 
 const READ = ["revision"] as const;
 const PAGE = 100;
@@ -54,5 +55,8 @@ export function useAsked(): AskedHold {
 		};
 	}, [held, connected, revision, overlap, attempt]);
 	const retry = useCallback(() => setAttempt((last) => last + 1), []);
-	return { rows, error: hold.kind === "failed" ? hold.error : error, retry };
+	const { t } = useMessages(messages);
+	// Without it the list would say for good that it loads.
+	const refused = hold.kind === "failed" ? hold.error : hold.kind === "unavailable" ? t("inboxRefused") : undefined;
+	return { rows, error: refused ?? error, retry };
 }

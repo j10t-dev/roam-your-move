@@ -8,6 +8,7 @@ import {
 	ErrorLine,
 	NotAvailable,
 	RequestSheet,
+	type ThingViewProps,
 	useAction,
 	useLinks,
 	useMessages,
@@ -16,24 +17,29 @@ import {
 import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { type ReactNode, useState } from "react";
+import type { YourMoveKind } from "./contract.ts";
 import { Fella, type Pose } from "./fella.tsx";
 import styles from "./list.module.css";
 import { messages } from "./messages.ts";
 import { type Asked, needsYou, type Parts, type Thread } from "./threads.ts";
-import { type PartsHold, useParts, usePlace } from "./use-parts.ts";
+import { type PartsHold, type PlaceHold, useParts, usePlace, usePlaceOf } from "./use-parts.ts";
 
 /** The view beside the chat `session`. */
 export function YourMoveList({ session }: SidePartProps<"list">) {
-	const { t } = useMessages(messages);
 	const hold = usePlace(session);
-	switch (hold.kind) {
-		case "off":
-			return <p className={styles.empty}>{t("notHere")}</p>;
-		case "ready":
-			return <PlaceList place={hold.place} />;
-		default:
-			return <NotShown hold={hold} />;
-	}
+	return hold.kind === "ready" ? <PlaceList place={hold.place} /> : <NoPlace hold={hold} />;
+}
+
+/** The list as a page of its own or a tab: where an agent, a link or a card opens it by its id. */
+export function YourMovePage({ workspace, thing }: ThingViewProps<typeof YourMoveKind>) {
+	const hold = usePlaceOf(thing, workspace);
+	return hold.kind === "ready" ? <PlaceList place={hold.place} /> : <NoPlace hold={hold} />;
+}
+
+/** Why there is no place whose threads could be listed. */
+function NoPlace({ hold }: { readonly hold: Exclude<PlaceHold, { readonly kind: "ready" }> }) {
+	const { t } = useMessages(messages);
+	return hold.kind === "off" ? <p className={styles.empty}>{t("notHere")}</p> : <NotShown hold={hold} />;
 }
 
 function PlaceList({ place }: { readonly place: WorkspaceId }) {

@@ -27,6 +27,7 @@ export const messages = yourMovePlugin.messages({
 		settleAll: "Settle all",
 		loading: "Loading…",
 		unknown: "Can't read your questions",
+		inboxRefused: "your Inbox isn't available here",
 		retry: "Try again",
 		notHere: "This chat's workspace has no Your move. Add it there with + New.",
 	},

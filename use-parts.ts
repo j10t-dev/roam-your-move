@@ -16,7 +16,7 @@ import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { useHeld, useThing, useThings, useWorkspace } from "@earendil-works/pi-roam/v1/web";
 import { markOf, type RowStatus } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useMemo, useSyncExternalStore } from "react";
-import { YourMoveKind } from "./contract.ts";
+import { type YourMoveId, YourMoveKind } from "./contract.ts";
 import { CoordinatorKind } from "./coordinator-contract/contract.ts";
 import { isSettled, settle } from "./settled.ts";
 import { type Asked, needsYou, type Parts, partsOf, type Thread } from "./threads.ts";
@@ -47,6 +47,7 @@ export type PlaceHold =
 const IN_EFFECT = { kind: YourMoveKind } as const;
 const COORDINATOR_HERE = { kind: CoordinatorKind, from: "here" } as const;
 const CHILDREN = ["children"] as const;
+const INFO = ["info"] as const;
 const NOTES = ["session", "threads"] as const;
 const NO_READ = [] as const;
 
@@ -59,6 +60,21 @@ export function usePlace(session: SessionId): PlaceHold {
 		const place = things.rows.findLast(({ from }) => from !== null)?.from;
 		return place ? { kind: "ready", place } : { kind: "off" };
 	}, [things]);
+}
+
+/** The place whose threads the Your move `thing` lists, as seen from `workspace`: where it was added. */
+export function usePlaceOf(thing: YourMoveId, workspace: WorkspaceId): PlaceHold {
+	const things = useThings(workspace, IN_EFFECT);
+	const at = useWorkspace(workspace, INFO);
+	return useMemo((): PlaceHold => {
+		if (things.kind !== "ready") return things;
+		if (at.kind !== "ready") return at;
+		const row = things.rows.find((one) => one.thing === thing);
+		if (row === undefined) return { kind: "unavailable" };
+		if (row.from !== null) return { kind: "ready", place: row.from };
+		// Added to a single chat, it has no threads beside it.
+		return at.held.data.info.kind === SessionWorkspace.name ? { kind: "off" } : { kind: "ready", place: workspace };
+	}, [things, at, thing, workspace]);
 }
 
 /** When the threads' jobs began, for every list on this page. */

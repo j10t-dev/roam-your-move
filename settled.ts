@@ -26,7 +26,7 @@ export function isSettled({ marks, attention }: RowStatus, touchedAt: EpochMs): 
 
 /** Settles `session` for the person, up to its message at `upTo`. */
 export async function settle(
-	marks: PlainAccess<typeof MyMarks>,
+	marks: Pick<PlainAccess<typeof MyMarks>, "set">,
 	{ session, upTo, failed }: { readonly session: SessionId; readonly upTo: EpochMs; readonly failed: boolean },
 	ctx: Context,
 ): Promise<void> {

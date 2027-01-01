@@ -7,6 +7,7 @@ import { after, afterEach, before, describe, it } from "node:test";
 import { BACKGROUND_CONTEXT as context, type SessionId } from "@earendil-works/pi-roam/v1";
 import {
 	type Browser,
+	callAnswer,
 	DESKTOP,
 	type OpenedPage,
 	openPage,
@@ -14,7 +15,17 @@ import {
 	PHONE,
 	TEST_MODEL_PROVIDER,
 } from "@earendil-works/pi-roam/v1/testing";
-import { addYourMove, askFromPluginCode, asking, pluginFolders, say, type World, workshop } from "./world.ts";
+import {
+	addYourMove,
+	askFromPluginCode,
+	asking,
+	hideFromAbove,
+	pluginFolders,
+	say,
+	settleAll,
+	type World,
+	workshop,
+} from "./world.ts";
 
 let folders: string[];
 let page: OpenedPage;
@@ -130,6 +141,42 @@ describe("a thread at rest", () => {
 	});
 });
 
+describe("an agent opening the list for the person", () => {
+	it("GIVEN a question in another thread of a workspace that hides what comes from above WHEN a thread's agent opens Your move by its id THEN the tab shows the question, and it can be answered there", async () => {
+		const at = await workshop(world, [], [asking("Ship it?"), "I asked."], [OPENS_YOUR_MOVE, "It is in its tab."]);
+		await hideFromAbove(world, at.place);
+		await addYourMove(world, at.place);
+		await say(world, at.done, "Do it", "I asked.");
+		await openChat(at.open);
+
+		await say(world, at.open, "Open your move", "It is in its tab.");
+
+		await summary("1 question · 1 finished");
+		await browser.click(`${QUESTION} [data-coding-answer="Yes"]`);
+		await browser.click(`${QUESTION} button[type=submit]`);
+		await summary("Nothing needs you · 2 finished");
+	});
+
+	it("GIVEN no threads' questions and nothing finished WHEN it is opened at the workspace itself THEN it says that nothing needs them", async () => {
+		const at = await workshop(world, []);
+		const list = await addYourMove(world, at.place);
+		await settleAll(world, [at.done, at.open]);
+
+		await page.open(`/at/w/${at.place}/t/${list}`);
+
+		await summary("Nothing needs you");
+	});
+
+	it("GIVEN one added to a single chat, which has no threads WHEN it is opened THEN it says where to add it", async () => {
+		const at = await workshop(world, []);
+		const list = await addYourMove(world, at.done);
+
+		await page.open(`/at/w/${at.done}/t/${list}`);
+
+		await browser.wait(`document.body.innerText.includes("This chat's workspace has no Your move. Add it there")`);
+	});
+});
+
 it("GIVEN a workspace without Your move WHEN a thread there asks THEN its chats show no number", async () => {
 	const at = await workshop(world, [], [asking("Ship it?"), "I asked."]);
 	await say(world, at.done, "Do it", "I asked.");
@@ -138,6 +185,14 @@ it("GIVEN a workspace without Your move WHEN a thread there asks THEN its chats 
 
 	await browser.wait(`document.body.innerText.includes("Ship it?")`);
 	assert.equal(await browser.evaluate(`document.querySelector("${CHIP}") === null`), true);
+});
+
+/** An agent's answer that opens the Your move it has, as agents open anything. */
+const OPENS_YOUR_MOVE = callAnswer("codemode", {
+	code: [
+		"const list = await tools.pi__things__workspace__things({ kind: 'j10t__your_move__list' });",
+		"return await tools.pi__things__workspace__open({ thing: list[0].thing });",
+	].join("\n"),
 });
 
 const CHIP = "[data-your-move-chip]";

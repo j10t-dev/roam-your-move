@@ -1,3 +1,10 @@
+## [0.1.2]
+
+### Fixed
+
+- Opened by its id, as agents, links and cards do, the list was an empty page. It now shows there too.
+- Where the Inbox can't be read at all, the list says so instead of loading for good.
+
 ## [0.1.1]
 
 ### Changed
