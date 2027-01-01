@@ -1,41 +1,41 @@
-// The list: how things stand in one line, then the reader's move, theirs, and what finished. Every row of the reader's
-// move comes before the open question, so a long one never hides the next. A thread leaves only when it is settled, asks
-// or works again; opening it changes nothing.
+// The list: how things stand in one line, then what needs the reader, the work in its order, what is in use, on hold and
+// done. What is pressed opens right under its line. A chat without work of its own stands under its own name, and leaves
+// only when it is settled or works or asks again; opening it changes nothing.
 
 import { Button, ButtonLink } from "@earendil-works/elanor-react";
-import type { EpochMs, RequestId, SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import type { RequestId } from "@earendil-works/pi-roam/v1";
 import {
 	ChatBubbleIcon,
 	ErrorLine,
 	NotAvailable,
-	RequestSheet,
 	type ThingViewProps,
 	useAction,
-	useLinks,
 	useMessages,
-	useRequest,
 } from "@earendil-works/pi-roam/v1/web";
-import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
-import { type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
+import { type Board, needsYou } from "./board.ts";
 import type { YourMoveKind } from "./contract.ts";
-import { Fella, type Pose } from "./fella.tsx";
+import type { Pose } from "./fella.tsx";
 import styles from "./list.module.css";
 import { messages } from "./messages.ts";
-import { type Asked, needsYou, type Parts, type Thread } from "./threads.ts";
+import { OpenQuestion } from "./open-question.tsx";
+import { Row, ThreadRow } from "./rows.tsx";
+import type { Thread } from "./threads.ts";
 import { ToChat } from "./to-chat.tsx";
-import { type PartsHold, type PlaceHold, useParts, usePlace, usePlaceOf } from "./use-parts.ts";
+import { type PartsHold, type Place, type PlaceHold, useParts, usePlace, usePlaceOf } from "./use-parts.ts";
+import { AddWork, WorkRow } from "./work-row.tsx";
 
 /** The view beside the chat `session`. */
 export function YourMoveList({ session }: SidePartProps<"list">) {
 	const hold = usePlace(session);
-	return hold.kind === "ready" ? <PlaceList place={hold.place} /> : <NoPlace hold={hold} />;
+	return hold.kind === "ready" ? <PlaceList place={hold} /> : <NoPlace hold={hold} />;
 }
 
 /** The list as a page of its own or a tab: where an agent, a link or a card opens it by its id. */
 export function YourMovePage({ workspace, thing }: ThingViewProps<typeof YourMoveKind>) {
 	const hold = usePlaceOf(thing, workspace);
-	return hold.kind === "ready" ? <PlaceList place={hold.place} /> : <NoPlace hold={hold} />;
+	return hold.kind === "ready" ? <PlaceList place={hold} /> : <NoPlace hold={hold} />;
 }
 
 /** Why there is no place whose threads could be listed. */
@@ -44,7 +44,7 @@ function NoPlace({ hold }: { readonly hold: Exclude<PlaceHold, { readonly kind: 
 	return hold.kind === "off" ? <p className={styles.empty}>{t("notHere")}</p> : <NotShown hold={hold} />;
 }
 
-function PlaceList({ place }: { readonly place: WorkspaceId }) {
+function PlaceList({ place }: { readonly place: Place }) {
 	const hold = useParts(place);
 	return hold.kind === "ready" ? <Ready {...hold} /> : <NotShown hold={hold} />;
 }
@@ -77,12 +77,15 @@ function Unread({ error, retry }: { readonly error: string; readonly retry: (() 
 	);
 }
 
-function Ready({ parts, error, retry, settle }: Extract<PartsHold, { readonly kind: "ready" }>) {
+function Ready({ board, names, plan, error, retry, settle }: Extract<PartsHold, { readonly kind: "ready" }>) {
 	const { t } = useMessages(messages);
-	const { asked, failed, long, working, finished } = parts;
-	// The one the reader opened, while it is open; else the one that waited longest.
-	const [picked, setPicked] = useState<RequestId>();
-	const open = asked.find(({ request }) => request === picked) ?? asked[0];
+	const { asked, failed, long, going, others, inUse, onHold, finished, done } = board;
+	// What the reader opened or closed. Until then a question is open only if nothing else needs them: open, it is long, and
+	// would push the rest out of sight.
+	const [picked, setPicked] = useState<RequestId | null>();
+	const only = needsYou(board) === 1 ? (asked[0]?.asked.request ?? null) : null;
+	const open = picked === undefined ? only : picked;
+	const [showsDone, setShowsDone] = useState(false);
 	const action = useAction();
 	const settling = (threads: readonly Thread[]) =>
 		settle &&
@@ -90,10 +93,11 @@ function Ready({ parts, error, retry, settle }: Extract<PartsHold, { readonly ki
 			void action.run(async (ctx) => {
 				for (const thread of threads) await settle(thread, ctx);
 			}));
-	const row = (thread: Thread, pose: Pose, line: string) => (
+	const row = (thread: Thread, pose: Pose, line: string, name?: string) => (
 		<ThreadRow
 			key={thread.session}
 			line={line}
+			name={name}
 			pose={pose}
 			settle={pose === "working" || pose === "long" ? undefined : settling([thread])}
 			settling={action.pending}
@@ -102,49 +106,81 @@ function Ready({ parts, error, retry, settle }: Extract<PartsHold, { readonly ki
 	);
 	return (
 		<div className={styles.list} data-your-move="">
-			<Summary parts={parts} />
+			<Summary board={board} />
 			{error === undefined ? null : <Unread error={error} retry={retry} />}
 			<ErrorLine text={action.error} />
-			{needsYou(parts) === 0 ? null : (
-				<section data-your-move-part="yours">
-					{asked.map(({ request, session, asker, text, at, message }) => (
-						<Row
-							at={at}
-							end={
-								session && (
-									<ToChat at={message} session={session}>
-										{(href) => (
-											<ButtonLink
-												aria-label={t("openInChatNamed", text)}
-												density="compact"
-												hierarchy="tertiary"
-												href={href}
-												title={t("openInChat")}
-											>
-												<ChatBubbleIcon />
-											</ButtonLink>
-										)}
-									</ToChat>
-								)
-							}
-							key={request}
-							line={text}
-							mine
-							name={asker}
-							onOpen={() => setPicked(request)}
-							open={request === open?.request}
-							pose="asks"
-							session={session}
+			{needsYou(board) === 0 ? null : (
+				<Section part="yours" title={t("needsYou")}>
+					{asked.map(({ asked: one, work }) => (
+						<Fragment key={one.request}>
+							<Row
+								at={one.at}
+								end={
+									one.session && (
+										<ToChat at={one.message} session={one.session}>
+											{(href) => (
+												<ButtonLink
+													aria-label={t("openInChatNamed", one.text)}
+													density="compact"
+													hierarchy="tertiary"
+													href={href}
+													title={t("openInChat")}
+												>
+													<ChatBubbleIcon />
+												</ButtonLink>
+											)}
+										</ToChat>
+									)
+								}
+								line={one.text}
+								mine
+								name={work?.title ?? one.asker}
+								onOpen={() => setPicked(one.request === open ? null : one.request)}
+								open={one.request === open}
+								pose="asks"
+								session={one.session}
+								work={work?.id}
+							/>
+							{one.request === open ? <OpenQuestion asked={one} /> : null}
+						</Fragment>
+					))}
+					{failed.map(({ thread, work }) => row(thread, "failed", t("failed"), work?.title))}
+					{long.map(({ thread, work }) => row(thread, "long", t("long"), work?.title))}
+				</Section>
+			)}
+			{going.length === 0 ? null : (
+				<Section part="going" title={t("going")}>
+					{going.map(({ work, thread }, at) => (
+						<WorkRow
+							above={going[at - 1]?.work.id}
+							below={going[at + 1]?.work.id}
+							key={work.id}
+							names={names}
+							plan={plan}
+							thread={thread}
+							work={work}
 						/>
 					))}
-					{failed.map((thread) => row(thread, "failed", t("failed")))}
-					{long.map((thread) => row(thread, "long", t("long")))}
-				</section>
+				</Section>
 			)}
-			{open === undefined ? null : <OpenQuestion asked={open} key={open.request} />}
-			{working.length === 0 ? null : (
-				<Section part="theirs" title={t("theirMove")}>
-					{working.map((thread) => row(thread, "working", thread.line || t("working")))}
+			{plan === undefined ? null : <AddWork plan={plan} />}
+			{others.length === 0 ? null : (
+				<Section part="others" title={t("others")}>
+					{others.map((thread) => row(thread, "working", thread.line || t("working")))}
+				</Section>
+			)}
+			{inUse.length === 0 ? null : (
+				<Section part="in-use" title={t("inUse")}>
+					{inUse.map((work) => (
+						<WorkRow key={work.id} names={names} plan={plan} work={work} />
+					))}
+				</Section>
+			)}
+			{onHold.length === 0 ? null : (
+				<Section part="on-hold" title={t("onHold")}>
+					{onHold.map((work) => (
+						<WorkRow key={work.id} names={names} plan={plan} work={work} />
+					))}
 				</Section>
 			)}
 			{finished.length === 0 ? null : (
@@ -167,20 +203,40 @@ function Ready({ parts, error, retry, settle }: Extract<PartsHold, { readonly ki
 					{finished.map((thread) => row(thread, "finished", thread.line || t("atRest")))}
 				</Section>
 			)}
+			{done.length === 0 ? null : (
+				<Section
+					end={
+						<Button
+							aria-expanded={showsDone}
+							data-your-move-done=""
+							density="compact"
+							hierarchy="tertiary"
+							onClick={() => setShowsDone(!showsDone)}
+						>
+							{t(showsDone ? "hide" : "show")}
+						</Button>
+					}
+					part="done"
+					title={t("doneTitle", done.length)}
+				>
+					{showsDone ? done.map((work) => <WorkRow key={work.id} names={names} plan={plan} work={work} />) : null}
+				</Section>
+			)}
 		</div>
 	);
 }
 
 /** How things stand, in one line that stays in sight. */
-function Summary({ parts }: { readonly parts: Parts }) {
+function Summary({ board }: { readonly board: Board }) {
 	const { t } = useMessages(messages);
-	const { asked, failed, long, working, finished } = parts;
+	const { asked, failed, long, going, others, finished } = board;
+	const working = going.filter(({ thread }) => thread !== undefined).length + others.length;
 	const said = [
-		needsYou(parts) === 0 ? t("nothing") : undefined,
+		needsYou(board) === 0 ? t("nothing") : undefined,
 		asked.length > 0 ? t("questions", asked.length) : undefined,
 		failed.length > 0 ? t("failedCount", failed.length) : undefined,
 		long.length > 0 ? t("longCount", long.length) : undefined,
-		working.length > 0 ? t("workingCount", working.length) : undefined,
+		working > 0 ? t("workingCount", working) : undefined,
 		finished.length > 0 ? t("finishedCount", finished.length) : undefined,
 	];
 	return (
@@ -209,126 +265,5 @@ function Section({
 			</div>
 			{children}
 		</section>
-	);
-}
-
-/** One line of the list: who, what, since when. Pressing it opens the question, or the thread. */
-function Row({
-	session,
-	name,
-	line,
-	at,
-	pose,
-	mine = false,
-	open = false,
-	onOpen,
-	end,
-}: {
-	readonly session: SessionId | undefined;
-	readonly name: string;
-	readonly line: string;
-	readonly at: EpochMs;
-	readonly pose: Pose;
-	/** Whether the line is something the reader is to do. */
-	readonly mine?: boolean;
-	readonly open?: boolean;
-	/** Opens a question; without it the row leads to its thread. */
-	readonly onOpen?: () => void;
-	readonly end?: ReactNode;
-}) {
-	const links = useLinks();
-	const inside = (
-		<>
-			{session === undefined ? null : <Fella pose={pose} session={session} />}
-			<span className={styles.words}>
-				<span className={styles.name}>{name}</span>
-				<span className={mine ? styles.mine : styles.line}>{line}</span>
-			</span>
-			<TimeAgo at={at} className={styles.time} />
-		</>
-	);
-	return (
-		<div className={styles.row} data-open={open ? "" : undefined} data-your-move-row={session}>
-			{onOpen !== undefined ? (
-				<button aria-expanded={open} className={styles.press} onClick={onOpen} type="button">
-					{inside}
-				</button>
-			) : session === undefined ? null : (
-				<a className={styles.press} href={links.href({ kind: "workspace", workspace: session })}>
-					{inside}
-				</a>
-			)}
-			{end}
-		</div>
-	);
-}
-
-function ThreadRow({
-	thread: { session, name, touchedAt },
-	line,
-	pose,
-	settle,
-	settling,
-}: {
-	readonly thread: Thread;
-	readonly line: string;
-	readonly pose: Pose;
-	readonly settle: (() => void) | undefined;
-	/** Whether one is being settled now: a press would be lost. */
-	readonly settling: boolean;
-}) {
-	const { t } = useMessages(messages);
-	return (
-		<Row
-			at={touchedAt}
-			end={
-				settle && (
-					<Button
-						aria-label={t("settleThread", name)}
-						density="compact"
-						disabled={settling}
-						hierarchy="tertiary"
-						onClick={settle}
-					>
-						{t("settle")}
-					</Button>
-				)
-			}
-			line={line}
-			mine={pose === "failed" || pose === "long"}
-			name={name}
-			pose={pose}
-			session={session}
-		/>
-	);
-}
-
-/** The question whole, in Roam's own form, answered right there; above it who asks, and the way to their chat. */
-function OpenQuestion({ asked: { request, session, asker, message } }: { readonly asked: Asked }) {
-	const { t } = useMessages(messages);
-	const state = useRequest(request);
-	return (
-		<div className={styles.question} data-your-move-question={request}>
-			<RequestSheet
-				requester={
-					<div className={styles.asker}>
-						<span>{t("asks", asker)}</span>
-						{session === undefined ? null : (
-							<ToChat at={message} session={session}>
-								{(href, exact) => (
-									<>
-										<ButtonLink data-your-move-to-chat="" density="compact" hierarchy="secondary" href={href}>
-											{t("openInChat")}
-										</ButtonLink>
-										{exact ? null : <span>{t("notInChat")}</span>}
-									</>
-								)}
-							</ToChat>
-						)}
-					</div>
-				}
-				state={state}
-			/>
-		</div>
 	);
 }

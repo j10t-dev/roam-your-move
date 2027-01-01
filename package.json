@@ -1,7 +1,7 @@
 {
 	"name": "j10t-your-move",
-	"version": "0.1.3",
-	"description": "One list beside the chat that says what needs you in a workspace, and what its threads are doing.",
+	"version": "0.2.0",
+	"description": "One list beside the chat: what needs you in a workspace, the work in its order, and what its threads are doing.",
 	"keywords": [
 		"pi-roam-plugin"
 	],

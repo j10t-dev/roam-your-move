@@ -1,3 +1,15 @@
+## [0.2.0]
+
+### Added
+
+- The work, in its order: people and agents add, rename, note, move and put off pieces of it. How each stands is read from
+  the chats that do it and from the question asked about it. "It's good" makes a piece done, also with no page open.
+- Agents read all work with how it stands, and change it, with `look`, `change` and `remove`.
+
+### Changed
+
+- A question opens right under its row, and by itself only when nothing else needs the person.
+
 ## [0.1.3]
 
 ### Added

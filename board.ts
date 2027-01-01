@@ -1,0 +1,85 @@
+// Where each piece of work, each chat and each question stands on the list. Pure: the work as stored, and the parts
+// `partsOf` makes of the chats and the questions. A piece of work takes its chats' place, under the name the person uses.
+// Every chat that isn't settled and every piece of work is somewhere, so none can be missed.
+
+import type { Work } from "./contract.ts";
+import { type Asked, type Parts, partsOf, type Thread } from "./threads.ts";
+
+/** A chat that needs the person, and the work it does. */
+export type Trouble = { readonly thread: Thread; readonly work: Work | undefined };
+
+/** The list's parts, in the order they stand. */
+export type Board = {
+	readonly asked: readonly { readonly asked: Asked; readonly work: Work | undefined }[];
+	readonly failed: readonly Trouble[];
+	readonly long: readonly Trouble[];
+	/** Open work in its order, with the chat at it now; `undefined`: nobody is. */
+	readonly going: readonly { readonly work: Work; readonly thread: Thread | undefined }[];
+	/** Chats at something that isn't on the list as open work. */
+	readonly others: readonly Thread[];
+	readonly inUse: readonly Work[];
+	readonly onHold: readonly Work[];
+	/** Chats at rest that no row of work names. */
+	readonly finished: readonly Thread[];
+	/** Done work, the last done first. */
+	readonly done: readonly Work[];
+};
+
+/** What the board is made from. */
+export type BoardFacts = {
+	readonly threads: readonly Thread[];
+	readonly asked: readonly Asked[];
+	readonly work: readonly Work[];
+};
+
+/** The board at `now`. */
+export function boardOf({ threads, asked, work }: BoardFacts, now: number): Board {
+	const parts: Parts = partsOf(threads, asked, now);
+	const toDo = work.filter(({ standing }) => standing.kind !== "done");
+	const toDoIn = (chat: Thread["session"] | undefined) =>
+		toDo.filter(({ chats }) => chats.some((one) => one === chat));
+	/** The one piece of work `chat` does; none where it does several, as nobody knows which. */
+	const onlyWorkOf = (chat: Thread["session"] | undefined) => {
+		const [only, ...more] = toDoIn(chat);
+		return more.length === 0 ? only : undefined;
+	};
+	const asks = parts.asked.map((one) => ({
+		asked: one,
+		work: work.find(({ questions }) => questions.includes(one.request)),
+	}));
+	const troubled = (list: readonly Thread[]) => list.map((thread) => ({ thread, work: onlyWorkOf(thread.session) }));
+	const failed = troubled(parts.failed);
+	const long = troubled(parts.long);
+
+	const above = new Set([...asks, ...failed, ...long].map((one) => one.work));
+	const below = toDo.filter((one) => !above.has(one));
+	const open = below.filter(({ standing }) => standing.kind === "open");
+	const atWork = new Map(parts.working.map((thread) => [thread.session, thread]));
+	const going = open.map((one) => ({
+		work: one,
+		thread: one.chats.map((chat) => atWork.get(chat)).find((thread) => thread !== undefined),
+	}));
+	const shownAtWork = new Set(going.map(({ thread }) => thread));
+	// A row of work names its chats; a question's or a failure's names only the one it is from.
+	const named = new Set(below.flatMap(({ chats }) => chats));
+	return {
+		asked: asks,
+		failed,
+		long,
+		going,
+		others: parts.working.filter((thread) => !shownAtWork.has(thread)),
+		inUse: below.filter(({ standing }) => standing.kind === "in-use"),
+		onHold: below.filter(({ standing }) => standing.kind === "parked" || standing.kind === "waiting"),
+		finished: parts.finished.filter(({ session }) => !named.has(session)),
+		done: work.filter(({ standing }) => standing.kind === "done").sort((a, b) => doneAt(b) - doneAt(a)),
+	};
+}
+
+function doneAt({ standing }: Work): number {
+	return standing.kind === "done" ? standing.at : 0;
+}
+
+/** How much needs the person: what the number beside the chat counts. */
+export function needsYou({ asked, failed, long }: Pick<Board, "asked" | "failed" | "long">): number {
+	return asked.length + failed.length + long.length;
+}

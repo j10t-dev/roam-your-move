@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { epochOf, type RequestId, type SessionId } from "@earendil-works/pi-roam/v1";
-import { type Asked, LONG_MS, needsYou, partsOf, type Thread } from "../threads.ts";
+import { type Asked, LONG_MS, partsOf, type Thread } from "../threads.ts";
 
 const NOW = 1_800_000_000_000;
 
@@ -26,7 +26,7 @@ function names(threads: readonly Thread[], asked: readonly Asked[] = []) {
 		long: named(parts.long),
 		working: named(parts.working),
 		finished: named(parts.finished),
-		needsYou: needsYou(parts),
+		needsYou: parts.asked.length + parts.failed.length + parts.long.length,
 	};
 }
 

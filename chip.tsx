@@ -1,13 +1,12 @@
 // The number at the top of every chat of the workspace, which opens the list beside it, and the same number on its tab.
 
 import { Button } from "@earendil-works/elanor-react";
-import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { TaskAltIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { TitleBarItem } from "@earendil-works/pi-roam/v1/web/chrome";
 import type { SideCommandsProps, SideTabNameProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useEffect } from "react";
 import { messages } from "./messages.ts";
-import { countOf, useParts, usePlace } from "./use-parts.ts";
+import { countOf, type Place, useParts, usePlace } from "./use-parts.ts";
 
 /**
  * The chip in the window's title bar; nothing where there is no Your move. Roam mounts a side view's `commands` with
@@ -18,12 +17,12 @@ export function YourMoveChip({ session, open }: SideCommandsProps<"list">) {
 	const hold = usePlace(session);
 	return hold.kind !== "ready" ? null : (
 		<TitleBarItem id="j10t.your-move.chip">
-			<Chip onOpen={() => open("list")} place={hold.place} />
+			<Chip onOpen={() => open("list")} place={hold} />
 		</TitleBarItem>
 	);
 }
 
-function Chip({ place, onOpen }: { readonly place: WorkspaceId; readonly onOpen: () => void }) {
+function Chip({ place, onOpen }: { readonly place: Place; readonly onOpen: () => void }) {
 	const { t } = useMessages(messages);
 	const count = countOf(useParts(place));
 	const calls = count === "unknown" || (count !== "loading" && count > 0);
@@ -43,10 +42,10 @@ function Chip({ place, onOpen }: { readonly place: WorkspaceId; readonly onOpen:
 /** Names the list's tab with the number. */
 export function YourMoveTabName({ session, onName }: SideTabNameProps<"list">) {
 	const hold = usePlace(session);
-	return hold.kind !== "ready" ? null : <TabName onName={onName} place={hold.place} />;
+	return hold.kind !== "ready" ? null : <TabName onName={onName} place={hold} />;
 }
 
-function TabName({ place, onName }: { readonly place: WorkspaceId } & Pick<SideTabNameProps<"list">, "onName">) {
+function TabName({ place, onName }: { readonly place: Place } & Pick<SideTabNameProps<"list">, "onName">) {
 	const { t } = useMessages(messages);
 	const count = countOf(useParts(place));
 	const name =

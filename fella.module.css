@@ -53,6 +53,10 @@
 	stroke-width: 2;
 }
 
+[data-pose="asleep"] {
+	--fella-colour: oklch(52% 0.05 var(--fella-hue));
+}
+
 [data-pose="failed"] {
 	--fella-colour: oklch(62% 0.06 var(--fella-hue));
 }

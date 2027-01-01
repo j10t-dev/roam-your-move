@@ -15,6 +15,9 @@ import {
 	MyMarks,
 	type PiRoamPrincipal,
 	Question,
+	type Reference,
+	Request,
+	RequestInbox,
 	type SessionId,
 	sessionOf,
 	ThingsList,
@@ -69,7 +72,8 @@ export async function pluginFolders(): Promise<string[]> {
 	return [await ownFolder(), await fetched(SETTLED), await fetched(COORDINATOR)];
 }
 
-async function fetched({ repository, commit }: typeof COORDINATOR): Promise<string> {
+/** A plugin as it was at `commit` of its repository, in a folder of its own. */
+export async function fetched({ repository, commit }: typeof COORDINATOR): Promise<string> {
 	const folder = await mkdtemp(join(tmpdir(), "your-move-test-"));
 	const git = (...args: string[]) => execFileSync("git", ["-C", folder, ...args], { stdio: "pipe" });
 	git("init", "--quiet");
@@ -136,6 +140,30 @@ export function hideFromAbove(world: World, place: WorkspaceId): Promise<void> {
 	});
 }
 
+/** Runs `act` with the work of the list `thing` at `place`, as the owner. */
+export function withWork<T>(
+	world: World,
+	{ place, list }: { readonly place: WorkspaceId; readonly list: YourMoveId },
+	act: (plan: WorkPlan, ctx: Ctx<PiRoamPrincipal>) => Promise<T>,
+): Promise<T> {
+	return asOwner(world, async (ctx) => {
+		const held = await ctx.get(YourMoveKind.contract, { workspace: place, thing: list });
+		return act(withTicks(held, "plan")!, ctx);
+	});
+}
+type WorkPlan = NonNullable<ReturnType<typeof planOf>>;
+const planOf = (held: Reference<typeof YourMoveKind.contract>) => withTicks(held, "plan");
+
+/** Answers what `session` asks the owner with `text`, with no page. */
+export function answerQuestionOf(world: World, session: SessionId, text: string): Promise<void> {
+	return asOwner(world, async (ctx) => {
+		const inbox = await ctx.get(RequestInbox, {});
+		const { rows } = await inbox.actionablePage({ limit: 100 }, ctx);
+		const asked = rows.find(({ conversation }) => conversation?.session === session)!;
+		await withTicks(await ctx.get(Request, { request: asked.request }), "respond")!.answer({ answer: { text } }, ctx);
+	});
+}
+
 /** Settles `sessions` for the owner. */
 export function settleAll(world: World, sessions: readonly SessionId[]): Promise<void> {
 	return asOwner(world, async (ctx) => {
@@ -145,8 +173,8 @@ export function settleAll(world: World, sessions: readonly SessionId[]): Promise
 }
 
 /** A thread's answer that asks the owner something. */
-export function asking(question: string): string {
-	const call = `tools.pi__things__workspace__ask({ question: ${JSON.stringify(question)}, choices: ["Yes", "No"] })`;
+export function asking(question: string, choices: readonly string[] = ["Yes", "No"]): string {
+	const call = `tools.pi__things__workspace__ask(${JSON.stringify({ question, choices })})`;
 	return callAnswer("codemode", { code: `return await ${call};` });
 }
 

@@ -65,8 +65,3 @@ export function partsOf(threads: readonly Thread[], asked: readonly Asked[], now
 function longestFirst(a: Thread, b: Thread): number {
 	return a.touchedAt - b.touchedAt;
 }
-
-/** How much needs the reader: what the number beside the chat counts. */
-export function needsYou({ asked, failed, long }: Parts): number {
-	return asked.length + failed.length + long.length;
-}

@@ -1,10 +1,24 @@
-// What agents get: where Your move is added, how to ask a person; anywhere, the tool that adds it to a place.
+// What agents get: where Your move is added, how to ask a person, and the work to read and change; anywhere, the tool
+// that adds it to a place.
 
-import { defineFacet, obj, WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { chord } from "@earendil-works/pi-roam/v1/worker";
+import {
+	agentTool,
+	arr,
+	defineFacet,
+	forbidden,
+	obj,
+	type RequestId,
+	reportError,
+	sessionOf,
+	Workspace,
+	WorkspaceId,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
+import { chord, hook, ToolTask } from "@earendil-works/pi-roam/v1/worker";
 import {
 	answered,
 	defineTool,
+	type HeldThing,
 	MAKER_NOTE,
 	makeAsAgents,
 	type SessionObjects,
@@ -12,18 +26,104 @@ import {
 	thingTools,
 	WORKSPACE_FROM,
 } from "@earendil-works/pi-roam/v1/worker/harness";
-import { YourMoveId, YourMoveKind } from "./contract.ts";
+import { WorkChange, WorkId, WorkNow, YourMoveId, YourMoveKind } from "./contract.ts";
 import { HOW_TO_ASK } from "./prompt.ts";
 
+const DESCRIPTION =
+	"Your move: the list, beside this workspace's chats, of the work in its order and of what needs the person.";
+
+/** Roam's own tool for asking a person, called directly or from a script. */
+const ASK = agentTool(Workspace.name, "ask");
+
 export default defineFacet((_host, self) => {
-	thingTools(self, YourMoveKind, {
-		description: "Your move: add to a place the list, beside its chats, of what needs the person.",
-		tools: ({ here }) => [makeTool(here)],
+	thingTools(self, YourMoveKind, { description: DESCRIPTION, tools: ({ here }) => [makeTool(here)] });
+	thingHarness(self, YourMoveKind, (added, { here }) => {
+		const nearest = added.at(-1);
+		if (nearest === undefined) return {};
+		return {
+			description: DESCRIPTION,
+			tools: [lookTool(nearest), changeTool(nearest), removeTool(nearest)],
+			hooks: [noteQuestion(nearest, here)],
+			prompt: [{ key: "your-move", render: () => HOW_TO_ASK }],
+		};
 	});
-	thingHarness(self, YourMoveKind, (added) =>
-		added.length === 0 ? {} : { prompt: [{ key: "your-move", render: () => HOW_TO_ASK }] },
-	);
 });
+
+/** Tells the list of each question as it is asked, so that its answer finds the work it is about. */
+function noteQuestion(list: HeldThing<typeof YourMoveKind>, here: SessionObjects["here"]) {
+	return hook(ToolTask, {
+		afterTool: async (call, result, _api, context) => {
+			if (call.name !== ASK || result.isError) return undefined;
+			const question = askedIn(result.output ?? []);
+			const plan = withTicks(list.ref, "plan");
+			if (question === undefined || plan === undefined) return undefined;
+			// A question stands whether or not the list knows what it is about: it then shows under its chat's name.
+			await plan
+				.asked({ session: sessionOf(here.info.value.workspace), question }, context)
+				.catch((error: unknown) => reportError("your move: a question's work", error, context));
+			return undefined;
+		},
+	});
+}
+
+/** The request a call of `ASK` answers with. */
+function askedIn(output: readonly { readonly type: string; readonly text?: string }[]): RequestId | undefined {
+	const receipt = /"request"\s*:\s*"([^"]+)"/.exec(output.map(({ text = "" }) => text).join(""))?.[1];
+	// Cast: Roam's own tool answers with the id it gave the question.
+	return receipt as RequestId | undefined;
+}
+
+function lookTool(list: HeldThing<typeof YourMoveKind>) {
+	return defineTool({
+		name: agentTool(YourMoveKind.name, "look"),
+		description:
+			"Answers all work here in its order, done work among it. `now` is how each stands, read from its chats and its " +
+			"question: nobody has to keep it. `standing` is what was decided about it.",
+		parameters: obj({}),
+		structuredOutputSchema: arr(WorkNow),
+		replay: "safe",
+		execute: async (_args, _api, context) => answered(await usable(list).look({}, context)),
+	});
+}
+
+function changeTool(list: HeldThing<typeof YourMoveKind>) {
+	return defineTool({
+		name: agentTool(YourMoveKind.name, "change"),
+		description:
+			"Changes one piece of work, only the fields given; an `id` that is new adds one, and needs a `title`: the name " +
+			"the person uses for it. `standing`: open; in-use once it is live and the person is to judge it; done; parked " +
+			"when they put it off. `waitsFor` holds it until that is there. `chats`: the sessions that do it, all of them. " +
+			"`question`: a request id from `ask` that is about this work, where the list doesn't know it. `before` " +
+			"or `after` another's id moves it. The person's \"It's good\" makes it done by itself. Answers `{}`.",
+		parameters: WorkChange,
+		structuredOutputSchema: obj({}),
+		scope: "main",
+		execute: async (change, _api, context) => {
+			await usable(list).change(change, context);
+			return answered({});
+		},
+	});
+}
+
+function removeTool(list: HeldThing<typeof YourMoveKind>) {
+	return defineTool({
+		name: agentTool(YourMoveKind.name, "remove"),
+		description: "Takes a piece of work off the list for good. Only when the person asked for it. Answers `{}`.",
+		parameters: obj({ id: WorkId }),
+		structuredOutputSchema: obj({}),
+		scope: "main",
+		execute: async ({ id }, _api, context) => {
+			await usable(list).remove({ id }, context);
+			return answered({});
+		},
+	});
+}
+
+function usable(list: HeldThing<typeof YourMoveKind>) {
+	const plan = withTicks(list.ref, "plan");
+	if (plan === undefined) throw forbidden("your move: this session may read the list, not change it");
+	return plan;
+}
 
 function makeTool(here: SessionObjects["here"]) {
 	return defineTool({

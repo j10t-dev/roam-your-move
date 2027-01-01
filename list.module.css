@@ -119,3 +119,39 @@
 	padding: var(--semantic-dimension-space-padding-medium);
 	color: var(--semantic-color-text-secondary);
 }
+
+.noFella {
+	flex: none;
+	inline-size: 2.5rem;
+	block-size: 2.5rem;
+}
+
+.details {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium)
+		var(--semantic-dimension-space-padding-medium);
+}
+
+.noteText {
+	margin: 0;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	user-select: text;
+}
+
+.acts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.add {
+	padding-block-start: var(--semantic-dimension-space-padding-x-small);
+}
+
+.details textarea {
+	field-sizing: content;
+	max-block-size: 16lh;
+}

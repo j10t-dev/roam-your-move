@@ -5,8 +5,8 @@ import type { SessionId } from "@earendil-works/pi-roam/v1";
 import type { ReactNode } from "react";
 import styles from "./fella.module.css";
 
-/** How a character stands. `long`: at one job for a long time. */
-export type Pose = "asks" | "failed" | "long" | "working" | "finished";
+/** How a character stands. `long`: at one job for a long time; `asleep`: nobody is at the work. */
+export type Pose = "asks" | "failed" | "long" | "working" | "finished" | "asleep";
 
 const BODIES = [
 	"M12 34C12 17 20 9 32 9s20 8 20 25-7 22-20 22-20-5-20-22Z",
@@ -89,6 +89,7 @@ const FACES: Readonly<Record<Pose, ReactNode>> = {
 			<path className={styles.work} d="M15 52h34l4 7H11Z" />
 		</>
 	),
+	asleep: <path className={styles.line} d="M20 33q4 4 8 0M36 33q4 4 8 0" />,
 	finished: (
 		<>
 			<Eyes />

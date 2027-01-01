@@ -13,13 +13,14 @@ import {
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
-import { useHeld, useThing, useThings, useWorkspace } from "@earendil-works/pi-roam/v1/web";
+import { type Access, useHeld, useThing, useThings, useWorkspace } from "@earendil-works/pi-roam/v1/web";
 import { markOf, type RowStatus } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useMemo, useSyncExternalStore } from "react";
+import { type Board, boardOf, needsYou } from "./board.ts";
 import { type YourMoveId, YourMoveKind } from "./contract.ts";
 import { CoordinatorKind } from "./coordinator-contract/contract.ts";
 import { isSettled, settle } from "./settled.ts";
-import { type Asked, needsYou, type Parts, partsOf, type Thread } from "./threads.ts";
+import type { Asked, Thread } from "./threads.ts";
 import { askedAt } from "./to-chat.tsx";
 import { useAsked } from "./use-asked.ts";
 import { WorkingSince } from "./working-since.ts";
@@ -30,7 +31,11 @@ export type PartsHold =
 	| { readonly kind: "failed"; readonly error: string; readonly retry?: () => void }
 	| {
 			readonly kind: "ready";
-			readonly parts: Parts;
+			readonly board: Board;
+			/** The chats' names. */
+			readonly names: ReadonlyMap<WorkspaceId, string>;
+			/** What the reader changes the work with; `undefined` where they may only read. */
+			readonly plan: Plan | undefined;
 			/** Why the questions shown may be old. */
 			readonly error: string | undefined;
 			readonly retry: () => void;
@@ -38,12 +43,18 @@ export type PartsHold =
 			readonly settle: ((thread: Thread, ctx: Context) => Promise<void>) | undefined;
 	  };
 
+/** A place with Your move, and its list. */
+export type Place = { readonly place: WorkspaceId; readonly list: YourMoveId };
+
+/** The list as someone who may change the work holds it. */
+export type Plan = Access<typeof YourMoveKind.contract, "plan">;
+
 /** Where a chat's list is from. `off`: nobody added Your move at or above its workspace. */
 export type PlaceHold =
 	| { readonly kind: "off" }
 	| { readonly kind: "loading" | "unavailable" }
 	| { readonly kind: "failed"; readonly error: string }
-	| { readonly kind: "ready"; readonly place: WorkspaceId };
+	| ({ readonly kind: "ready" } & Place);
 
 const IN_EFFECT = { kind: YourMoveKind } as const;
 const COORDINATOR_HERE = { kind: CoordinatorKind, from: "here" } as const;
@@ -51,6 +62,7 @@ const CHILDREN = ["children"] as const;
 const INFO = ["info"] as const;
 const NOTES = ["session", "threads"] as const;
 const NO_READ = [] as const;
+const WORK = ["work"] as const;
 
 /** The place whose threads the chat `session` lists: the nearest at or above its workspace with Your move. */
 export function usePlace(session: SessionId): PlaceHold {
@@ -58,8 +70,9 @@ export function usePlace(session: SessionId): PlaceHold {
 	return useMemo((): PlaceHold => {
 		if (things.kind !== "ready") return things;
 		// Nearest last. One added to a chat itself (`from: null`) has no threads beside it.
-		const place = things.rows.findLast(({ from }) => from !== null)?.from;
-		return place ? { kind: "ready", place } : { kind: "off" };
+		const row = things.rows.findLast(({ from }) => from !== null);
+		const list = row && idOf(YourMoveKind, row);
+		return row?.from && list ? { kind: "ready", place: row.from, list } : { kind: "off" };
 	}, [things]);
 }
 
@@ -72,9 +85,11 @@ export function usePlaceOf(thing: YourMoveId, workspace: WorkspaceId): PlaceHold
 		if (at.kind !== "ready") return at;
 		const row = things.rows.find((one) => one.thing === thing);
 		if (row === undefined) return { kind: "unavailable" };
-		if (row.from !== null) return { kind: "ready", place: row.from };
+		if (row.from !== null) return { kind: "ready", place: row.from, list: thing };
 		// Added to a single chat, it has no threads beside it.
-		return at.held.data.info.kind === SessionWorkspace.name ? { kind: "off" } : { kind: "ready", place: workspace };
+		return at.held.data.info.kind === SessionWorkspace.name
+			? { kind: "off" }
+			: { kind: "ready", place: workspace, list: thing };
 	}, [things, at, thing, workspace]);
 }
 
@@ -82,7 +97,8 @@ export function usePlaceOf(thing: YourMoveId, workspace: WorkspaceId): PlaceHold
 const workingSince = new WorkingSince();
 
 /** The list of `place`. */
-export function useParts(place: WorkspaceId): PartsHold {
+export function useParts({ place, list }: Place): PartsHold {
+	const held = useThing(YourMoveKind, place, list, WORK);
 	const workspace = useWorkspace(place, CHILDREN);
 	const notes = useNotes(place);
 	const { rows, error, retry } = useAsked();
@@ -91,19 +107,20 @@ export function useParts(place: WorkspaceId): PartsHold {
 	const now = useMinute();
 	return useMemo((): PartsHold => {
 		if (workspace.kind !== "ready") return workspace;
+		if (held.kind !== "ready") return held;
 		if (rows === undefined) return error === undefined ? { kind: "loading" } : { kind: "failed", error, retry };
 		const { threads, names } = threadsOf(workspace.held.data.children.rows, notes);
+		const { work } = held.held.data;
+		const aboutWork = new Set(work.flatMap(({ questions }) => questions));
 		const here = rows.filter((view) => {
 			const from = view.conversation?.session ?? view.workspace;
-			return from === place || names.has(from);
+			return from === place || names.has(from) || aboutWork.has(view.request);
 		});
 		return {
 			kind: "ready",
-			parts: partsOf(
-				threads,
-				here.map((view) => askedOf(view, names)),
-				now,
-			),
+			board: boardOf({ threads, asked: here.map((view) => askedOf(view, names)), work }, now),
+			names,
+			plan: held.held.can.plan,
 			error,
 			retry,
 			settle:
@@ -111,7 +128,7 @@ export function useParts(place: WorkspaceId): PartsHold {
 				(({ session, touchedAt, state }, ctx) =>
 					settle(myMarks, { session, upTo: touchedAt, failed: state === "failed" }, ctx)),
 		};
-	}, [place, workspace, notes, rows, error, retry, myMarks, now]);
+	}, [place, workspace, held, notes, rows, error, retry, myMarks, now]);
 }
 
 /** What the number beside a chat can say: a count, or that it isn't known. */
@@ -123,7 +140,7 @@ export function countOf(hold: PartsHold): number | "loading" | "unknown" {
 		case "failed":
 			return "unknown";
 		case "ready":
-			return hold.error === undefined ? needsYou(hold.parts) : "unknown";
+			return hold.error === undefined ? needsYou(hold.board) : "unknown";
 	}
 }
 

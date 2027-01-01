@@ -1,24 +1,133 @@
 // The Your move kind: where it is added, every chat at and below that place shows the list, and agents there ask through
-// it. It holds nothing: what it shows is read from the threads themselves.
+// it. It holds the work: what there is to do, in order. How a piece of work stands now is read from the chats that do it
+// and from the question asked about it, never stored.
 
-import { admin, EpochMs, editor, type IdOf, NO_TIME, obj, str, viewer } from "@earendil-works/pi-roam/v1";
+import {
+	admin,
+	arr,
+	EpochMs,
+	editor,
+	type IdOf,
+	lit,
+	method,
+	NO_TIME,
+	obj,
+	oneOf,
+	opt,
+	participant,
+	type RequestId,
+	SessionId,
+	type Static,
+	str,
+	union,
+	viewer,
+} from "@earendil-works/pi-roam/v1";
 import { messages } from "./messages.ts";
 import { yourMovePlugin } from "./plugin.ts";
 
 // For translations.
 export { messages } from "./messages.ts";
 
+/** The most pieces of work a list holds, done ones among them. */
+export const WORK_MAX = 500;
+/** The most chats that do one piece of work. */
+const CHATS_MAX = 20;
+
+/** A short name agents call a piece of work by, as `photo-marks`; never changed. */
+export const WorkId = str({ min: 1, max: 60, pattern: "^[a-z0-9][a-z0-9-]*$" });
+const Title = str({ min: 1, max: 200 });
+const Note = str({ max: 8_000 });
+const Question = str<RequestId>();
+
+/**
+ * What a person or the coordinator decided about a piece of work. `in-use`: it is live, and the person is to say whether
+ * it is good. `done`: `by` the person, who said so, or an agent, where there was nothing for them to see.
+ */
+export const Standing = union([
+	obj({ kind: lit("open") }),
+	obj({ kind: lit("waiting"), for: Title }),
+	obj({ kind: lit("parked") }),
+	obj({ kind: lit("in-use") }),
+	obj({ kind: lit("done"), by: oneOf("person", "agent"), at: EpochMs }),
+]);
+/** See `Standing`. */
+export type Standing = Static<typeof Standing>;
+
+const workFields = {
+	id: WorkId,
+	title: Title,
+	note: Note,
+	standing: Standing,
+	/** The chats that do it. */
+	chats: arr(SessionId, { max: CHATS_MAX }),
+	/** The questions asked about it, each until its answer is taken in. */
+	questions: arr(Question),
+};
+/** A piece of work, under the name the person uses for it. */
+export const Work = obj(workFields);
+/** See `Work`. */
+export type Work = Static<typeof Work>;
+
+/** What may be asked of a piece of work's standing: when it was done, the server says. */
+export const NewStanding = oneOf("open", "parked", "in-use", "done");
+
+/** A change of one piece of work: only what is given. One whose `id` is new is added, and needs a `title`. */
+export const WorkChange = obj({
+	id: WorkId,
+	title: opt(Title),
+	note: opt(Note),
+	standing: opt(NewStanding),
+	/** Puts it on hold until this is there. */
+	waitsFor: opt(Title),
+	chats: opt(arr(SessionId, { max: CHATS_MAX })),
+	/** A question that is about this, and then about no other work. */
+	question: opt(Question),
+	/** Moves it right before or after another. */
+	before: opt(WorkId),
+	after: opt(WorkId),
+});
+/** See `WorkChange`. */
+export type WorkChange = Static<typeof WorkChange>;
+
+/** A piece of work with how it stands now, as agents read it. */
+export const WorkNow = obj({
+	...workFields,
+	now: oneOf("your turn", "failed", "being worked on", "nobody is on it", "waiting", "parked", "in use", "done"),
+});
+/** See `WorkNow`. */
+export type WorkNow = Static<typeof WorkNow>;
+
 /** The list as a page of its own, which is what opening it by its id shows. */
 export const YourMoveView = yourMovePlugin.view("page");
 
 /** Your move in a place. */
 export const YourMoveKind = yourMovePlugin.thing("list", {
-	version: 1,
+	// Version 1 held nothing. Nothing but this plugin holds the kind, so none is served to older holders.
+	version: 2,
 	override: true,
 	make: { atLeast: { people: editor, agents: admin } },
-	state: {},
-	methods: {},
-	ticks: { read: { label: messages.message("tickRead"), gives: [], atLeast: viewer } },
+	state: {
+		/** The work in the order it is to be done, done work among it. */
+		work: arr(Work),
+	},
+	methods: {
+		/** Changes or adds a piece of work. */
+		change: method(WorkChange),
+		/** Takes a piece of work off the list. */
+		remove: method(obj({ id: WorkId })),
+		/** Notes that `session` asked `question`: it is about the one piece of work that chat still does, if it is one. */
+		asked: method(obj({ session: SessionId, question: Question })),
+		/** All work with how it stands now. */
+		look: method(obj({}), arr(WorkNow)),
+	},
+	ticks: {
+		read: { label: messages.message("tickRead"), gives: ["work"], atLeast: viewer },
+		plan: {
+			label: messages.message("tickPlan"),
+			gives: ["read", "change", "remove", "asked", "look"],
+			atLeast: participant,
+		},
+	},
 	input: obj({}),
 });
 

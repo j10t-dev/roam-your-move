@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { rm } from "node:fs/promises";
 import { after, afterEach, before, describe, it } from "node:test";
-import { BACKGROUND_CONTEXT as context, type SessionId } from "@earendil-works/pi-roam/v1";
+import { BACKGROUND_CONTEXT as context, type SessionId, until } from "@earendil-works/pi-roam/v1";
 import {
 	type Browser,
 	callAnswer,
@@ -14,9 +14,12 @@ import {
 	owner,
 	PHONE,
 	TEST_MODEL_PROVIDER,
+	within,
 } from "@earendil-works/pi-roam/v1/testing";
+import type { Work } from "../contract.ts";
 import {
 	addYourMove,
+	answerQuestionOf,
 	askFromPluginCode,
 	asking,
 	hideFromAbove,
@@ -25,6 +28,7 @@ import {
 	say,
 	settleAll,
 	type World,
+	withWork,
 	workshop,
 } from "./world.ts";
 
@@ -72,7 +76,7 @@ describe("a question from a thread", () => {
 		await browser.wait(`${SAID(at.done)} === "Choose a shelf|Shipping it."`);
 	});
 
-	it("GIVEN two threads that ask, on a phone WHEN the list opens THEN both stand above the open question, and pressing the second opens it", async () => {
+	it("GIVEN two threads that ask, on a phone WHEN the list opens THEN both rows are in sight, and each opens its question under it", async () => {
 		await browser.size(PHONE);
 		const at = await workshop(world, [], [asking("First?"), "I asked."], [asking("Second?"), "I asked too."]);
 		await addYourMove(world, at.place);
@@ -83,14 +87,31 @@ describe("a question from a thread", () => {
 
 		await browser.click(CHIP);
 
+		await browser.wait(`document.querySelector('${row(at.open)}') !== null`);
+		assert.equal(await browser.evaluate(`document.querySelector("${QUESTION}") === null`), true);
+		await browser.click(`${row(at.done)} button`);
 		await browser.wait(`document.querySelector("${QUESTION}")?.textContent.includes("First?")`);
-		const above = `document.querySelector('${row(at.open)}').getBoundingClientRect().bottom
+		const under = `document.querySelector('${row(at.done)}').getBoundingClientRect().bottom
 			<= document.querySelector("${QUESTION}").getBoundingClientRect().top`;
-		assert.equal(await browser.evaluate(above), true);
+		assert.equal(await browser.evaluate(under), true);
 		assert.equal(await browser.evaluate("document.documentElement.scrollWidth"), PHONE.width);
 		await browser.click(`${row(at.open)} button`);
 		await browser.wait(`document.querySelector("${QUESTION}")?.textContent.includes("Second?")`);
 	});
+});
+
+it("GIVEN one question and a thread that failed WHEN the list opens THEN the question stays closed, so that it can't hide the failure", async () => {
+	const at = await workshop(world, [], "fails", [asking("Ship it?"), "I asked."]);
+	await addYourMove(world, at.place);
+	await say(world, at.done, "Do it", "no_model");
+	await say(world, at.open, "Do it", "I asked.");
+	await openChat(at.coordinator);
+	await number(2);
+
+	await browser.click(CHIP);
+
+	await summary("1 question · 1 failed");
+	assert.equal(await browser.evaluate(`document.querySelector("${QUESTION}") === null`), true);
 });
 
 describe("the way from a question to its chat", () => {
@@ -238,6 +259,91 @@ describe("a thread at rest", () => {
 	});
 });
 
+const GOOD = ["It's good\nThen: it is settled and done.", "Something's not right\nThen: it goes back to work."];
+
+describe("the work", () => {
+	it("GIVEN work a thread asks about WHEN the person says it's good with no page open THEN the work is done by their word", async () => {
+		const at = await workshop(world, [], [asking("Try it: turn the shelf.", GOOD), "I asked.", "Good."]);
+		const list = await addYourMove(world, at.place);
+		await withWork(world, { place: at.place, list }, async (plan, ctx) => {
+			await plan.change({ id: "shelf", title: "The shelf", standing: "in-use", chats: [at.done] }, ctx);
+		});
+		await say(world, at.done, "Do it", "I asked.");
+		await withWork(world, { place: at.place, list }, async (plan, ctx) => {
+			assert.deepEqual(
+				(await plan.look({}, ctx)).map(({ id, now }) => [id, now]),
+				[["shelf", "your turn"]],
+			);
+		});
+
+		await answerQuestionOf(world, at.done, GOOD[0]!);
+
+		await withWork(world, { place: at.place, list }, async (plan, ctx) => {
+			const done = (work: readonly Work[]) => work[0]?.standing.kind === "done";
+			const [shelf] = await until(plan.work, done, within("the work done", ctx));
+			assert.deepEqual([shelf?.standing.kind === "done" && shelf.standing.by, shelf?.questions], ["person", []]);
+		});
+	});
+
+	it("GIVEN work a thread asks about WHEN its row is pressed THEN the question opens under the work's own name, and It's good moves it to Done", async () => {
+		const at = await workshop(world, [], [asking("Try it: turn the shelf.", GOOD), "I asked.", "Good."]);
+		const list = await addYourMove(world, at.place);
+		await withWork(world, { place: at.place, list }, async (plan, ctx) => {
+			await plan.change({ id: "shelf", title: "The shelf", standing: "in-use", chats: [at.done] }, ctx);
+		});
+		await say(world, at.done, "Do it", "I asked.");
+		await openChat(at.coordinator);
+		await number(1);
+		await browser.click(CHIP);
+		await browser.wait(`${SAID(at.done)} === "The shelf|Try it: turn the shelf."`);
+
+		await browser.click(`${QUESTION} [data-coding-answer^="It's good"]`);
+		await browser.click(`${QUESTION} button[type=submit]`);
+
+		await browser.click("[data-your-move-done]");
+		await browser.wait(`${workRow("shelf")}?.textContent.includes("you said it's good")`);
+	});
+
+	it("GIVEN two pieces of work WHEN the person adds one, moves it to the top, renames it and puts it off THEN the list keeps each", async () => {
+		const at = await workshop(world, []);
+		const list = await addYourMove(world, at.place);
+		await withWork(world, { place: at.place, list }, async (plan, ctx) => {
+			await plan.change({ id: "a", title: "Saw the boards" }, ctx);
+			await plan.change({ id: "b", title: "Paint them", note: "Green." }, ctx);
+		});
+		await openChat(at.coordinator);
+		await browser.click(CHIP);
+
+		await browser.click("[data-your-move-add]");
+		await browser.call("Input.insertText", { text: "Buy screws" });
+		await enter();
+		await titles(["Saw the boards", "Paint them", "Buy screws"]);
+		await browser.click(`[aria-label="Move Buy screws up"]`);
+		await titles(["Saw the boards", "Buy screws", "Paint them"]);
+
+		await browser.click(`[data-your-move-work="b"] button`);
+		await browser.wait(`document.querySelector('[data-your-move-details="b"]')?.textContent.includes("Green.")`);
+		await press("Edit");
+		await browser.click(`[data-your-move-edit="b"] input`);
+		await browser.call("Input.insertText", { text: " twice" });
+		await enter();
+		await titles(["Saw the boards", "Buy screws", "Paint them twice"]);
+		await press("Put off");
+		await titles(["Saw the boards", "Buy screws"]);
+
+		await withWork(world, { place: at.place, list }, async (plan, ctx) => {
+			assert.deepEqual(
+				(await plan.look({}, ctx)).map(({ title, note, now }) => [title, note, now]),
+				[
+					["Saw the boards", "", "nobody is on it"],
+					["Buy screws", "", "nobody is on it"],
+					["Paint them twice", "Green.", "parked"],
+				],
+			);
+		});
+	});
+});
+
 describe("an agent opening the list for the person", () => {
 	it("GIVEN a question in another thread of a workspace that hides what comes from above WHEN a thread's agent opens Your move by its id THEN the tab shows the question, and it can be answered there", async () => {
 		const at = await workshop(world, [], [asking("Ship it?"), "I asked."], [OPENS_YOUR_MOVE, "It is in its tab."]);
@@ -318,6 +424,32 @@ const text = (selector: string) =>
 	browser.evaluate<string>(
 		`[...document.querySelectorAll('${selector} :is(a, button) > span > span')].map((e) => e.textContent).join("|")`,
 	);
+
+const workRow = (id: string) => `document.querySelector('[data-your-move-work="${id}"]')`;
+
+/** Waits until the open work stands in this order. */
+async function titles(wanted: readonly string[]): Promise<void> {
+	const shown = `[...document.querySelectorAll('[data-your-move-part="going"] [data-your-move-work] button > span > span:first-child')].map((e) => e.textContent)`;
+	await browser.wait(`JSON.stringify(${shown}) === ${JSON.stringify(JSON.stringify(wanted))}`);
+}
+
+/** Presses the list's button that says `words`. */
+async function press(words: string): Promise<void> {
+	const button = `[...document.querySelectorAll("[data-your-move] button")].find((e) => e.textContent === ${JSON.stringify(words)})`;
+	await browser.wait(`${button} !== undefined`);
+	await browser.evaluate(`${button}.click()`);
+}
+
+async function enter(): Promise<void> {
+	for (const type of ["keyDown", "keyUp"])
+		await browser.call("Input.dispatchKeyEvent", {
+			type,
+			key: "Enter",
+			code: "Enter",
+			windowsVirtualKeyCode: 13,
+			text: "\r",
+		});
+}
 
 async function openChat(session: SessionId): Promise<void> {
 	await page.open(`/at/w/${session}?app=pi.coding.app`);

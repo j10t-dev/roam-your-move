@@ -1,9 +1,9 @@
 # Your move
 
-One list beside the chat that says what needs you in a workspace, and what its threads are doing. You answer there, and a
-number at the top of every chat says how much waits.
+One list beside the chat: what needs you in a workspace, the work there in its order, and what its threads are doing. You
+answer there, and a number at the top of every chat says how much waits.
 
-![A chat with "2 need you" at the top and the list beside it: a question with steps and a picture, a thread that failed, and how the others stand](docs/desktop.png)
+![A chat with "2 need you" at the top and the list beside it: a question about a shelf, a thread that failed, the work in its order, what is in use and what waits](docs/desktop.png)
 
 ## Install
 
@@ -20,14 +20,19 @@ and a picture.
 
 ## What is where
 
-- **Yours:** each open question you may answer, each thread whose run failed, and each thread at one job for 90 minutes or
-  more. The one that waited longest comes first, and one question is open under the rows.
-- **Theirs:** the threads at work, with the line Coordinator keeps for each.
-- **Finished:** every other thread. It stays until you press **Settle**, or until it works or asks again. Opening it changes
-  nothing.
+- **Needs you:** each open question you may answer, each thread whose run failed, and each thread at one job for 90 minutes
+  or more. The one that waited longest comes first. Pressing a question opens it right there.
+- **Being built and next, in order:** the work that is open. You add, rename, note, move and put off pieces of it. Each says
+  what its thread is doing, or that nobody is on it.
+- **Also at work:** threads at something that isn't on the list.
+- **In use:** work that is live, until you say that it's good.
+- **On hold:** what you put off, and what waits for something.
+- **Finished chats:** the other threads. Each stays until you press **Settle**, or until it works or asks again. Opening it
+  changes nothing.
+- **Done:** folded, the last done first.
 
-Every thread that isn't settled is in one of these. The number counts what is yours. If the questions can't be read, it says
-so instead of showing nothing.
+Every thread that isn't settled is in one of these, under its own name or the name of its work. The number counts what needs
+you. If the questions can't be read, it says so instead of showing nothing.
 
 **Open in chat**, on a question and at the end of its row, leads to the chat that asked, at the question itself, and Back
 returns to the list. The other rows lead to their chats.
@@ -37,15 +42,21 @@ waves, one at work breathes, the others are still. Nothing moves if your system 
 
 ## How it works
 
-It keeps nothing but one private mark, for a failed thread you settled. Questions are read from Roam's Inbox, so both always show the same; how a thread stands from Roam's own
-row of it; whether it is settled from Settled's marks. Agents where it is added are told to ask with Roam's question tool
-instead of in their answers.
+It stores the work: each piece's name, note, place, threads, and what was decided about it (open, in use, put off, waiting,
+done). How a piece stands is never stored. It is read from Roam: from its threads' rows, and from the question asked about
+it, which is the same one the Inbox shows.
+
+A question belongs to the one piece of work its thread still does. If it does several, its agent says which. For
+work in use, the answer **It's good** makes it done and **Something's not right** makes it open again. The server does this, so
+no page has to be open.
 
 ## Limits
 
 - Roam doesn't say whether a job is stuck or only long, nor when it began. The list goes by what the open page saw, else by
   the thread's last message. A thread you answered hours after it asked can look long once the page is loaded again.
 - The line of a thread at work can be from before its present job.
+- A question from a thread with several pieces of work, whose agent doesn't say which, stands under the thread's name.
+- Nobody is told when you add or move work. An agent sees it when it next looks.
 - An agent may still ask in its answer's text. The thread then stands under Finished.
 - Lists the sessions right below the workspace, not those of places inside it.
 - A thread that fails after it was settled comes back to this list, but stays in Settled in the sidebar.
@@ -57,7 +68,9 @@ instead of in their answers.
 
 ## For agents
 
-`j10t__your_move__list__make({ workspace })` adds it to a place. `prompt.ts` holds what agents there are told.
+Where it is added: `look` answers all work with how it stands now, `change` changes one piece or adds it, `remove` takes one
+off, each as `j10t__your_move__list__<name>`. Anywhere, `make({ workspace })` adds the list to a place. `prompt.ts` holds what
+agents there are told.
 
 ## Develop
 
