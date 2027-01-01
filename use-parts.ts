@@ -1,0 +1,185 @@
+// What the list shows, held live: the place a chat's Your move was added to, that place's threads, what Coordinator
+// says each is doing, and the reader's open questions from there.
+
+import {
+	type ChildRow,
+	type Context,
+	epochNow,
+	idOf,
+	MyMarks,
+	type RequestView,
+	type SessionId,
+	sessionOf,
+	type WorkspaceId,
+} from "@earendil-works/pi-roam/v1";
+import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import { useHeld, useThing, useThings, useWorkspace } from "@earendil-works/pi-roam/v1/web";
+import { markOf, type RowStatus } from "@earendil-works/pi-roam/v1/web/sessions";
+import { useMemo, useSyncExternalStore } from "react";
+import { YourMoveKind } from "./contract.ts";
+import { CoordinatorKind } from "./coordinator-contract/contract.ts";
+import { isSettled, settle } from "./settled.ts";
+import { type Asked, needsYou, type Parts, partsOf, type Thread } from "./threads.ts";
+import { useAsked } from "./use-asked.ts";
+import { WorkingSince } from "./working-since.ts";
+
+/** Why there is no list to show, or the list. */
+export type PartsHold =
+	| { readonly kind: "loading" | "unavailable" }
+	| { readonly kind: "failed"; readonly error: string; readonly retry?: () => void }
+	| {
+			readonly kind: "ready";
+			readonly parts: Parts;
+			/** Why the questions shown may be old. */
+			readonly error: string | undefined;
+			readonly retry: () => void;
+			/** Puts a thread away for the reader. */
+			readonly settle: ((thread: Thread, ctx: Context) => Promise<void>) | undefined;
+	  };
+
+/** Where a chat's list is from. `off`: nobody added Your move at or above its workspace. */
+export type PlaceHold =
+	| { readonly kind: "off" }
+	| { readonly kind: "loading" | "unavailable" }
+	| { readonly kind: "failed"; readonly error: string }
+	| { readonly kind: "ready"; readonly place: WorkspaceId };
+
+const IN_EFFECT = { kind: YourMoveKind } as const;
+const COORDINATOR_HERE = { kind: CoordinatorKind, from: "here" } as const;
+const CHILDREN = ["children"] as const;
+const NOTES = ["session", "threads"] as const;
+const NO_READ = [] as const;
+
+/** The place whose threads the chat `session` lists: the nearest at or above its workspace with Your move. */
+export function usePlace(session: SessionId): PlaceHold {
+	const things = useThings(session, IN_EFFECT);
+	return useMemo((): PlaceHold => {
+		if (things.kind !== "ready") return things;
+		// Nearest last. One added to a chat itself (`from: null`) has no threads beside it.
+		const place = things.rows.findLast(({ from }) => from !== null)?.from;
+		return place ? { kind: "ready", place } : { kind: "off" };
+	}, [things]);
+}
+
+/** When the threads' jobs began, for every list on this page. */
+const workingSince = new WorkingSince();
+
+/** The list of `place`. */
+export function useParts(place: WorkspaceId): PartsHold {
+	const workspace = useWorkspace(place, CHILDREN);
+	const notes = useNotes(place);
+	const { rows, error, retry } = useAsked();
+	const marks = useHeld(MyMarks, {}, NO_READ);
+	const myMarks = marks.kind === "ready" ? marks.held.plain : undefined;
+	const now = useMinute();
+	return useMemo((): PartsHold => {
+		if (workspace.kind !== "ready") return workspace;
+		if (rows === undefined) return error === undefined ? { kind: "loading" } : { kind: "failed", error, retry };
+		const { threads, names } = threadsOf(workspace.held.data.children.rows, notes);
+		const here = rows.filter((view) => {
+			const from = view.conversation?.session ?? view.workspace;
+			return from === place || names.has(from);
+		});
+		return {
+			kind: "ready",
+			parts: partsOf(
+				threads,
+				here.map((view) => askedOf(view, names)),
+				now,
+			),
+			error,
+			retry,
+			settle:
+				myMarks &&
+				(({ session, touchedAt, state }, ctx) =>
+					settle(myMarks, { session, upTo: touchedAt, failed: state === "failed" }, ctx)),
+		};
+	}, [place, workspace, notes, rows, error, retry, myMarks, now]);
+}
+
+/** What the number beside a chat can say: a count, or that it isn't known. */
+export function countOf(hold: PartsHold): number | "loading" | "unknown" {
+	switch (hold.kind) {
+		case "loading":
+			return "loading";
+		case "unavailable":
+		case "failed":
+			return "unknown";
+		case "ready":
+			return hold.error === undefined ? needsYou(hold.parts) : "unknown";
+	}
+}
+
+/** The sessions among a place's rows, and every session's name. */
+function threadsOf(rows: readonly ChildRow[], notes: Notes | undefined) {
+	const names = new Map<WorkspaceId, string>();
+	const threads: Thread[] = [];
+	for (const { workspace, kind, name, presence } of rows) {
+		if (kind !== SessionWorkspace.name || presence.kind !== "present") continue;
+		names.set(workspace, name);
+		const session = sessionOf(workspace);
+		const state = stateOf(presence);
+		// The coordinator at rest or at work is the chat itself: only its questions and failures are news.
+		if (session === notes?.session && state !== "failed") continue;
+		const { touchedAt } = presence;
+		const line = notes?.lines.get(session) ?? "";
+		const since = workingSince.seen({ session, working: state === "working", touchedAt }, epochNow());
+		threads.push({ session, name, touchedAt, since, state, line, settled: isSettled(presence, touchedAt) });
+	}
+	return { threads, names };
+}
+
+function askedOf(view: RequestView, names: ReadonlyMap<WorkspaceId, string>): Asked {
+	// One that no chat shows, or whose chat the reader may not open now, is still asked at a place: a thread, often.
+	const session = view.conversation?.session ?? (names.has(view.workspace) ? sessionOf(view.workspace) : undefined);
+	return {
+		request: view.request,
+		session,
+		asker: (session && names.get(session)) ?? view.asker,
+		text: view.description.trim().split("\n", 1)[0]!,
+		at: view.raisedAt,
+	};
+}
+
+function stateOf(row: RowStatus): Thread["state"] {
+	const mark = markOf(row);
+	return mark === "failed" || mark === "working" ? mark : "resting";
+}
+
+/** What Coordinator keeps of a place: its own session, and where each thread stands. */
+type Notes = { readonly session: SessionId | null; readonly lines: ReadonlyMap<SessionId, string> };
+
+/** See `Notes`; `undefined` where `place` isn't one of its workspaces, or once its contract has changed. */
+function useNotes(place: WorkspaceId): Notes | undefined {
+	const things = useThings(place, COORDINATOR_HERE);
+	const id =
+		things.kind === "ready"
+			? things.rows.map((row) => idOf(CoordinatorKind, row)).find((found) => found !== undefined)
+			: undefined;
+	const hold = useThing(CoordinatorKind, place, id, NOTES);
+	const data = hold.kind === "ready" ? hold.held.data : undefined;
+	return useMemo(
+		() =>
+			data && {
+				session: data.session,
+				lines: new Map(data.threads.rows.map(({ session, line }) => [session, line])),
+			},
+		[data],
+	);
+}
+
+const MINUTE = 60_000;
+
+/** The time to the minute, so that a job turns long while it is looked at. */
+function useMinute(): number {
+	return useSyncExternalStore(everyMinute, thisMinute, thisMinute);
+}
+
+function everyMinute(changed: () => void): () => void {
+	const timer = setInterval(changed, MINUTE);
+	return () => clearInterval(timer);
+}
+
+function thisMinute(): number {
+	return Math.floor(Date.now() / MINUTE) * MINUTE;
+}

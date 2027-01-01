@@ -1,0 +1,247 @@
+// A real Pi Roam with this plugin, Settled, Coordinator and scripted models: a coordinated workspace with two threads and
+// Your move, and what the tests do there as its owner.
+
+import { execFileSync } from "node:child_process";
+import { cp, mkdtemp, readdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+	type Ctx,
+	BACKGROUND_CONTEXT as context,
+	idOf,
+	type KindName,
+	type PiRoamPrincipal,
+	Question,
+	type SessionId,
+	sessionOf,
+	ThingsList,
+	until,
+	uuidv7,
+	Workspace,
+	type WorkspaceId,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
+import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
+import { makeThing, makeWorkspace, OneThing, raiseAsServer, Things } from "@earendil-works/pi-roam/v1/server";
+import {
+	AgentConversation,
+	AgentKind,
+	SessionDefaultsKind,
+	SessionWorkspace,
+} from "@earendil-works/pi-roam/v1/sessions";
+import {
+	callAnswer,
+	ids,
+	type PagePerson,
+	type TestServer,
+	testModelProvider,
+	within,
+} from "@earendil-works/pi-roam/v1/testing";
+import { YourMoveKind } from "../contract.ts";
+
+/** A test's server and its owner. */
+export type World = { readonly server: TestServer; readonly owner: PagePerson };
+
+/** A coordinated workspace, its coordinator's session and its two threads. */
+export type Workshop = {
+	readonly place: WorkspaceId;
+	readonly coordinator: SessionId;
+	readonly done: SessionId;
+	readonly open: SessionId;
+};
+
+/** The plugins beside this one, at the versions that run in j10t's Roam. */
+const COORDINATOR = {
+	repository: "https://github.com/badlogic/pi-roam-coordinator",
+	commit: "88d1c893d393c38d6edfe4a3d3b209a8fb2a1213",
+};
+const SETTLED = {
+	repository: "https://github.com/j10t-dev/roam-settled",
+	commit: "c23842a9649f2b10005606bba62f8ef5a3d504be",
+};
+
+/** This plugin, Settled and Coordinator, each in a folder of its own, where a test server takes them. */
+export async function pluginFolders(): Promise<string[]> {
+	return [await ownFolder(), await fetched(SETTLED), await fetched(COORDINATOR)];
+}
+
+async function fetched({ repository, commit }: typeof COORDINATOR): Promise<string> {
+	const folder = await mkdtemp(join(tmpdir(), "your-move-test-"));
+	const git = (...args: string[]) => execFileSync("git", ["-C", folder, ...args], { stdio: "pipe" });
+	git("init", "--quiet");
+	git("fetch", "--quiet", "--depth", "1", repository, commit);
+	git("checkout", "--quiet", "FETCH_HEAD");
+	return folder;
+}
+
+/** This plugin in a folder of its own without `node_modules`, where a test server takes it. */
+export async function ownFolder(): Promise<string> {
+	const root = fileURLToPath(new URL("../", import.meta.url));
+	const copy = await mkdtemp(join(tmpdir(), "your-move-test-"));
+	for (const name of await readdir(root))
+		if (name === "coordinator-contract" || (/\.(ts|tsx|css|json|md)$/.test(name) && name !== "package-lock.json"))
+			await cp(join(root, name), join(copy, name), { recursive: true });
+	return copy;
+}
+
+/**
+ * "Workshop" with the threads "Choose a shelf" and "Write the notes"; its coordinator answers `answers` in turn, and "Done
+ * thread" `doneAnswers`, or fails each time (`"fails"`), and "Write the notes" `openAnswers`.
+ */
+export async function workshop(
+	world: World,
+	answers: readonly string[],
+	doneAnswers: readonly string[] | "fails" = [],
+	openAnswers: readonly string[] = [],
+): Promise<Workshop> {
+	await startOn(world, await modelAnswering(world, answers));
+	const pi = await piOf(world);
+	const place = await asOwner(world, async (ctx) => {
+		const at = withTicks(await ctx.get(Workspace, { workspace: pi }), "make")!;
+		const made = { kind: "badlogic.coordinator.workspace" as KindName, name: "Workshop", input: {} };
+		return (await at.makeWorkspace(made, ctx)).workspace;
+	});
+	const coordinator = await onlySessionIn(world, place);
+	// Without a model each run fails.
+	const doneModel = doneAnswers === "fails" ? null : await modelAnswering(world, doneAnswers);
+	const done = await newSession(world, place, "Choose a shelf", doneModel);
+	const open = await newSession(world, place, "Write the notes", await modelAnswering(world, openAnswers));
+	return { place, coordinator, done, open };
+}
+
+/** Adds Your move to `place`, as its owner does from "+ New". */
+export function addYourMove(world: World, place: WorkspaceId): Promise<unknown> {
+	const by = { kind: "person", person: world.owner.person } as const;
+	return world.server.host.root(
+		async (ctx) =>
+			makeThing(
+				await ctx.get(Things, {}),
+				YourMoveKind,
+				{ workspace: place, name: "Your move", input: {}, by },
+				ctx,
+			),
+		context,
+	);
+}
+
+/** A thread's answer that asks the owner something. */
+export function asking(question: string): string {
+	const call = `tools.pi__things__workspace__ask({ question: ${JSON.stringify(question)}, choices: ["Yes", "No"] })`;
+	return callAnswer("codemode", { code: `return await ${call};` });
+}
+
+/** Sends `text` to `session` as the owner, and waits until its answer contains `answer`. */
+export function say(world: World, session: SessionId, text: string, answer: string): Promise<void> {
+	return asOwner(world, async (ctx) => {
+		const conversation = await mainOf(session, ctx);
+		await withTicks(conversation, "send")!.submit({ parts: [text], whenBusy: "followUp", requestId: uuidv7() }, ctx);
+		const view = withTicks(conversation, "read")!.view;
+		await until(view, (now) => JSON.stringify(now ?? "").includes(answer), within(`"${answer}"`, ctx));
+	});
+}
+
+/** Makes more threads in `place`, each with what its model answers in turn, or one whose runs fail. */
+export async function threadsIn(
+	world: World,
+	place: WorkspaceId,
+	threads: readonly { readonly name: string; readonly answers: readonly string[] | "fails" }[],
+): Promise<readonly SessionId[]> {
+	const made: SessionId[] = [];
+	for (const { name, answers } of threads) {
+		const model = answers === "fails" ? null : await modelAnswering(world, answers);
+		made.push(await newSession(world, place, name, model));
+	}
+	return made;
+}
+
+/** Sends `text` to `session` as the owner, and doesn't wait for an answer. */
+export function startWork(world: World, session: SessionId, text: string): Promise<void> {
+	return asOwner(world, async (ctx) => {
+		await withTicks(await mainOf(session, ctx), "send")!.submit(
+			{ parts: [text], whenBusy: "followUp", requestId: uuidv7() },
+			ctx,
+		);
+	});
+}
+
+/** Asks the owner something at `session` from a plugin's own code: no chat has it. */
+export function askFromPluginCode(world: World, session: SessionId, question: string): Promise<unknown> {
+	return world.server.host.root(
+		async (ctx) =>
+			raiseAsServer(
+				await ctx.get(Things, {}),
+				Question,
+				{
+					workspace: session,
+					input: { question, choices: ["Yes", "No"] },
+					why: "It ends tonight.",
+					by: { kind: "plugin", plugin: ids.plugin("acme.licences") },
+					to: [world.owner.person],
+				},
+				ctx,
+			),
+		context,
+	);
+}
+
+/** Runs `act` over a link signed in as the owner. */
+export async function asOwner<T>({ server, owner }: World, act: (ctx: Ctx<PiRoamPrincipal>) => Promise<T>): Promise<T> {
+	return (await server.client(owner, context)).root(act, context);
+}
+
+function piOf({ server }: World): Promise<WorkspaceId> {
+	return server.host.root(async (ctx) => (await ctx.get(Things, {})).pi({}, ctx), context);
+}
+
+async function modelAnswering({ server, owner }: World, answers: readonly string[]): Promise<ModelChoice> {
+	const pi = await piOf({ server, owner });
+	const provider = await testModelProvider(server, { workspace: pi, by: owner, script: answers }, context);
+	return { provider, model: ids.model("faux-1"), thinking: "off" };
+}
+
+/** New sessions start on `model`. */
+async function startOn(world: World, model: ModelChoice): Promise<void> {
+	const pi = await piOf(world);
+	const defaults = await until(
+		(await world.server.host.get(OneThing, { kind: SessionDefaultsKind.name }, context)).thing,
+		(id) => id !== "",
+		within("the session defaults", context),
+	);
+	await asOwner(world, async (ctx) => {
+		const thing = ids.thing(defaults, SessionDefaultsKind);
+		await withTicks(await ctx.get(SessionDefaultsKind.contract, { workspace: pi, thing }), "edit")!.setFields(
+			{ model },
+			ctx,
+		);
+	});
+}
+
+function newSession(world: World, workspace: WorkspaceId, name: string, model: ModelChoice | null): Promise<SessionId> {
+	return world.server.host.root(async (ctx) => {
+		const by = { kind: "person", person: world.owner.person } as const;
+		const args = { workspace, name, input: { model }, by };
+		return sessionOf((await makeWorkspace(await ctx.get(Things, {}), SessionWorkspace, args, ctx)).workspace);
+	}, context);
+}
+
+/** The session Coordinator makes in a new workspace. */
+function onlySessionIn(world: World, place: WorkspaceId): Promise<SessionId> {
+	return asOwner(world, async (ctx) => {
+		const { children } = await ctx.get(Workspace, { workspace: place });
+		const { rows } = await until(children, (list) => list.rows.length > 0, within("the coordinator's session", ctx));
+		return sessionOf(rows[0]!.workspace);
+	});
+}
+
+async function mainOf(session: SessionId, ctx: Ctx<PiRoamPrincipal>) {
+	const agent = await agentOf(session, ctx);
+	const main = (await until(agent.main, (key) => key !== null, within("the main conversation", ctx)))!;
+	return ctx.get(AgentConversation, { session, conversation: main });
+}
+
+async function agentOf(session: SessionId, ctx: Ctx<PiRoamPrincipal>) {
+	const things = await ctx.get(ThingsList, { workspace: session, kind: AgentKind.name, from: "" });
+	const { rows } = await until(things.list, (list) => list.rows.length > 0, within("the session's agent", ctx));
+	return ctx.get(AgentKind.contract, { workspace: session, thing: idOf(AgentKind, rows[0]!)! });
+}

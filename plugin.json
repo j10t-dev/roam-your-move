@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "j10t.your-move",
+	"version": "0.1.0",
+	"title": "Your move",
+	"description": "One list beside the chat that says what needs you in a workspace, and what its threads are doing.",
+	"icon": "task_alt",
+	"requires": ["pi.coding", "pi.harness", "pi.sessions", "pi.things", "pi.transcript", "j10t.settled"]
+}

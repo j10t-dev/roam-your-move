@@ -1,0 +1,116 @@
+.list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+	padding: var(--semantic-dimension-space-padding-medium);
+	block-size: 100%;
+	overflow-y: auto;
+	box-sizing: border-box;
+}
+
+.list > * {
+	flex: none;
+}
+
+.summary {
+	position: sticky;
+	inset-block-start: calc(-1 * var(--semantic-dimension-space-padding-medium));
+	z-index: 1;
+	margin-block-start: calc(-1 * var(--semantic-dimension-space-padding-medium));
+	padding-block: var(--semantic-dimension-space-padding-small);
+	background: var(--semantic-color-background-canvas);
+	font: var(--semantic-typography-ui-primary);
+	font-weight: 600;
+}
+
+.head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.head h3 {
+	margin: 0;
+	font: inherit;
+}
+
+.row {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	border-radius: var(--semantic-dimension-radius-medium);
+}
+
+.row:hover,
+.row[data-open] {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.press {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-inline-size: 0;
+	padding: var(--semantic-dimension-space-padding-x-small);
+	border: 0;
+	background: none;
+	color: inherit;
+	font: var(--semantic-typography-ui-secondary);
+	text-align: start;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.words {
+	flex: 1;
+	min-inline-size: 0;
+}
+
+.name,
+.line,
+.mine {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.name {
+	color: var(--semantic-color-text-primary);
+}
+
+.line,
+.time {
+	color: var(--semantic-color-text-secondary);
+}
+
+.mine {
+	color: var(--semantic-color-text-warning);
+}
+
+.time {
+	flex: none;
+	font-variant-numeric: tabular-nums;
+}
+
+.question {
+	padding: var(--semantic-dimension-space-padding-medium);
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-medium);
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+}
+
+.toThread {
+	align-self: flex-start;
+}
+
+.empty {
+	margin: 0;
+	padding: var(--semantic-dimension-space-padding-medium);
+	color: var(--semantic-color-text-secondary);
+}
