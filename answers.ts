@@ -18,7 +18,7 @@ import { YourMoveId } from "./contract.ts";
 import { withoutLater } from "./later.ts";
 import { yourMovePlugin } from "./plugin.ts";
 import { afterAnswer } from "./work-list.ts";
-import { LaterValue, WorkValue } from "./work-value.ts";
+import { LaterValue, TriesValue, WorkValue } from "./work-value.ts";
 
 /** The follower of one list's questions: holding it keeps it at work. */
 export const Answers = yourMovePlugin.local("answers", { version: 1, params: { list: YourMoveId }, members: {} });
@@ -31,6 +31,7 @@ export function serveAnswers(host: FacetHost<PiRoamPrincipal>): void {
 	host.serve(Answers, ({ list }, self) => {
 		const work = WorkValue.at(self, list);
 		const later = LaterValue.at(self, list);
+		const tries = TriesValue.at(self, list);
 		const followed = new Set<RequestId>();
 		let live: Ctx<PiRoamPrincipal> | undefined;
 		const follow = async (question: RequestId, ctx: Ctx<PiRoamPrincipal>): Promise<void> => {
@@ -40,6 +41,7 @@ export function serveAnswers(host: FacetHost<PiRoamPrincipal>): void {
 				const answer = outcome.kind === "resolved" ? textOf(outcome.result) : undefined;
 				await work.update((now) => [...afterAnswer(now, { question, answer }, epochNow())], ctx);
 				await later.update((now) => withoutLater(now, question), ctx);
+				await tries.update((now) => now.filter((one) => one !== question), ctx);
 			} finally {
 				asked.release();
 			}
@@ -63,6 +65,7 @@ export function serveAnswers(host: FacetHost<PiRoamPrincipal>): void {
 			const open = [
 				...work.value.value.flatMap(({ questions }) => questions),
 				...later.value.value.map(({ question }) => question),
+				...tries.value.value,
 			];
 			for (const question of open) {
 				if (followed.has(question)) continue;
@@ -72,6 +75,7 @@ export function serveAnswers(host: FacetHost<PiRoamPrincipal>): void {
 		};
 		self.on(work.value, followNew);
 		self.on(later.value, followNew);
+		self.on(tries.value, followNew);
 		self.onLive(async (ctx) => {
 			live = ctx;
 			followNew();

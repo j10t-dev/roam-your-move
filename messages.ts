@@ -20,6 +20,7 @@ export const messages = yourMovePlugin.messages({
 		hiddenLine: "Disabled here: chats here and below show no list.",
 		needYou: (count: number) => `${count} ${count === 1 ? "needs" : "need"} you`,
 		nothing: "Nothing needs you",
+		backToNeeds: "Show what needs you",
 		comingUp: "Coming up",
 		comingLine: (at: number, until: string) => `About ${clockOf(at)}, when ${until}`,
 		unconfirmed: (until: string, need: string) => `If ${until}: ${need}`,
@@ -55,6 +56,8 @@ export const messages = yourMovePlugin.messages({
 		finished: (count: number) => `Finished chats, ${count}`,
 		failed: "Failed. Open it to see why.",
 		failedAs: (reason: string) => `Failed: ${reason[0]!.toLowerCase()}${reason.slice(1)}`,
+		quietFor: (minutes: number, last: string) =>
+			`May be stuck: no step for ${minutes} minutes. The last: ${last.toLowerCase()}`,
 		longSince: (hours: number) => `At one job for over ${hours} ${hours === 1 ? "hour" : "hours"}`,
 		working: "Working",
 		atRest: "At rest",

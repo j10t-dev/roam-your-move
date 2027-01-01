@@ -1,5 +1,5 @@
 import { arr } from "@earendil-works/pi-roam/v1";
-import { Later, Work, YourMoveKind } from "./contract.ts";
+import { Later, Question, Work, YourMoveKind } from "./contract.ts";
 import { yourMovePlugin } from "./plugin.ts";
 
 /** A list's work as stored, in its order. */
@@ -9,5 +9,12 @@ export const WorkValue = yourMovePlugin.thingValue(YourMoveKind, "work", { versi
 export const LaterValue = yourMovePlugin.thingValue(YourMoveKind, "later", {
 	version: 1,
 	schema: arr(Later),
+	empty: [],
+});
+
+/** The open questions asked beside a list that are something to try. */
+export const TriesValue = yourMovePlugin.thingValue(YourMoveKind, "tries", {
+	version: 1,
+	schema: arr(Question),
 	empty: [],
 });

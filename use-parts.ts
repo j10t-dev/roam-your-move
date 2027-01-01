@@ -18,7 +18,7 @@ import { type Access, useHeld, useThing, useThings, useWorkspace } from "@earend
 import { markOf, type RowStatus, reasonOf } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useMemo, useSyncExternalStore } from "react";
 import { type Board, boardOf, needsYou } from "./board.ts";
-import { type YourMoveId, YourMoveKind } from "./contract.ts";
+import { type Step, type YourMoveId, YourMoveKind } from "./contract.ts";
 import { CoordinatorKind } from "./coordinator-contract/contract.ts";
 import { type Looks, workspaceLooks } from "./creature.ts";
 import { listAt, listFor, type Place, type SeenList } from "./place.ts";
@@ -115,7 +115,7 @@ export function useParts(place: Place): PartsHold {
 export function usePartsWith({ rows, error, retry }: AskedHold, { place, list }: Place): PartsHold {
 	const held = useThing(YourMoveKind, place, list, LIST);
 	const workspace = useWorkspace(place, PLACE);
-	const coordinator = useCoordinator(place);
+	const coordinator = useCoordinatorHold(place);
 	const marks = useHeld(MyMarks, {}, NO_READ);
 	const myMarks = marks.kind === "ready" ? marks.held.plain : undefined;
 	const now = useMinute();
@@ -123,8 +123,12 @@ export function usePartsWith({ rows, error, retry }: AskedHold, { place, list }:
 		if (workspace.kind !== "ready") return workspace;
 		if (held.kind !== "ready") return held;
 		if (rows === undefined) return error === undefined ? { kind: "loading" } : { kind: "failed", error, retry };
-		const { threads, chief, names } = threadsOf(workspace.held.data.children.rows, coordinator);
-		const { work, later, doings } = held.held.data;
+		const { threads, chief, names } = threadsOf(
+			workspace.held.data.children.rows,
+			coordinator?.session,
+			held.held.data.doings,
+		);
+		const { work, later } = held.held.data;
 		const aboutWork = new Set(work.flatMap(({ questions }) => questions));
 		const here = rows.filter((view) => {
 			const from = view.conversation?.session ?? view.workspace;
@@ -136,7 +140,7 @@ export function usePartsWith({ rows, error, retry }: AskedHold, { place, list }:
 		return {
 			kind: "ready",
 			board,
-			stands: standsOf({ board, threads, chief, doings }),
+			stands: standsOf({ board, threads, chief }),
 			looks: workspaceLooks(place, workspace.held.data.info.name),
 			chief: chief?.session,
 			names,
@@ -145,8 +149,11 @@ export function usePartsWith({ rows, error, retry }: AskedHold, { place, list }:
 			retry,
 			settle:
 				myMarks &&
-				(({ session, touchedAt, state }, ctx) =>
-					settle(myMarks, { session, upTo: touchedAt, failed: state === "failed" }, ctx)),
+				(async ({ session, touchedAt, state }, ctx) => {
+					await settle(myMarks, { session, upTo: touchedAt, failed: state === "failed" }, ctx);
+					// For the coordinator's agent it is over too.
+					await coordinator?.resolve?.(session, ctx);
+				}),
 		};
 	}, [place, workspace, held, coordinator, rows, error, retry, myMarks, now]);
 }
@@ -165,7 +172,11 @@ export function countOf(hold: PartsHold): number | "loading" | "unknown" {
 }
 
 /** The sessions among a place's rows, the coordinator's apart, and every session's name. */
-function threadsOf(rows: readonly ChildRow[], coordinator: SessionId | undefined) {
+function threadsOf(
+	rows: readonly ChildRow[],
+	coordinator: SessionId | undefined,
+	steps: Readonly<Record<SessionId, Step>>,
+) {
 	const names = new Map<WorkspaceId, string>();
 	const threads: Thread[] = [];
 	let chief: Thread | undefined;
@@ -181,6 +192,7 @@ function threadsOf(rows: readonly ChildRow[], coordinator: SessionId | undefined
 			name,
 			touchedAt,
 			since,
+			step: steps[session],
 			state,
 			settled: isSettled(presence, touchedAt),
 			unread: markOf(presence) === "unread",
@@ -217,13 +229,30 @@ function stateOf(row: RowStatus): Thread["state"] {
 
 /** The coordinator's own chat; `undefined` where `place` has none, or once Coordinator's contract has changed. */
 export function useCoordinator(place: WorkspaceId): SessionId | undefined {
+	return useCoordinatorHold(place)?.session;
+}
+
+/** The coordinator of a place: its own chat, and what marks a thread resolved for it, where the reader may. */
+type CoordinatorHold = {
+	readonly session: SessionId | undefined;
+	readonly resolve: ((thread: SessionId, ctx: Context) => Promise<unknown>) | undefined;
+};
+
+function useCoordinatorHold(place: WorkspaceId): CoordinatorHold | undefined {
 	const things = useThings(place, COORDINATOR_HERE);
 	const id =
 		things.kind === "ready"
 			? things.rows.map((row) => idOf(CoordinatorKind, row)).find((found) => found !== undefined)
 			: undefined;
 	const hold = useThing(CoordinatorKind, place, id, SESSION);
-	return hold.kind === "ready" ? (hold.held.data.session ?? undefined) : undefined;
+	return useMemo(() => {
+		if (hold.kind !== "ready") return undefined;
+		const mark = hold.held.can.mark;
+		return {
+			session: hold.held.data.session ?? undefined,
+			resolve: mark && ((thread, ctx) => mark.setResolved({ thread, resolved: true }, ctx)),
+		};
+	}, [hold]);
 }
 
 const MINUTE = 60_000;

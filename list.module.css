@@ -28,6 +28,10 @@
 }
 
 .summary {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	min-block-size: 2.5rem;
 	position: sticky;
 	inset-block-start: calc(-1 * var(--semantic-dimension-space-padding-medium));
 	z-index: 1;
@@ -36,6 +40,8 @@
 	/* Over the margin too: signs pass under it. */
 	margin-inline-start: calc(-1 * var(--margin));
 	padding-inline-start: var(--margin);
+	inline-size: calc(100% + var(--margin));
+	max-inline-size: calc(44rem + var(--margin));
 	background: var(--semantic-color-background-canvas);
 	font: var(--semantic-typography-ui-primary);
 	font-weight: 600;

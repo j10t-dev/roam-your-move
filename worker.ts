@@ -28,6 +28,7 @@ import {
 	thingTools,
 	WORKSPACE_FROM,
 } from "@earendil-works/pi-roam/v1/worker/harness";
+import { isTry } from "./board.ts";
 import { Question, Until, WorkChange, WorkId, WorkNow, YourMoveId, YourMoveKind } from "./contract.ts";
 import { momentOf } from "./later.ts";
 import { doingNotes } from "./note-doing.ts";
@@ -64,7 +65,14 @@ function noteQuestion(list: HeldThing<typeof YourMoveKind>, here: SessionObjects
 			if (question === undefined || plan === undefined) return undefined;
 			// A question stands whether or not the list knows what it is about: it then shows under its chat's name.
 			await plan
-				.asked({ session: sessionOf(here.info.value.workspace), question }, context)
+				.asked(
+					{
+						session: sessionOf(here.info.value.workspace),
+						question,
+						isTry: isTry(String(call.arguments.question)),
+					},
+					context,
+				)
 				.catch((error: unknown) => reportError("your move: a question's work", error, context));
 			return undefined;
 		},
@@ -97,7 +105,8 @@ function lookTool(list: HeldThing<typeof YourMoveKind>) {
 		name: agentTool(YourMoveKind.name, "look"),
 		description:
 			"Answers all work here in its order, done work among it. `now` is how each stands, read from its chats and its " +
-			"question: nobody has to keep it. `standing` is what was decided about it.",
+			"question: nobody has to keep it. Where it is `asked later`, the list holds the question back: don't say that it " +
+			"waits for them. `standing` is what was decided about it.",
 		parameters: obj({}),
 		structuredOutputSchema: arr(WorkNow),
 		replay: "safe",

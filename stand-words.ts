@@ -46,7 +46,9 @@ export function useStandWords(): StandWords {
 					return key === undefined ? t("failed") : t("failedAs", sessions(key));
 				}
 				case "long":
-					return t("longSince", Math.floor((Date.now() - line.since) / HOUR));
+					return line.step === undefined
+						? t("longSince", Math.floor((Date.now() - line.since) / HOUR))
+						: t("quietFor", Math.floor((Date.now() - line.step.at) / MINUTE), t(DOING_WORDS[line.step.doing]));
 				case "doing":
 					return line.doing === undefined ? t("working") : t(DOING_WORDS[line.doing]);
 			}
@@ -55,5 +57,6 @@ export function useStandWords(): StandWords {
 	};
 }
 
-const HOUR = 60 * 60_000;
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
 const CALL_WORDS = { asks: "callAsks", long: "callLong" } as const;

@@ -45,6 +45,7 @@ import {
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import { type YourMoveId, YourMoveKind } from "../contract.ts";
+import { type CoordinatorId, CoordinatorKind, type ThreadNote } from "../coordinator-contract/contract.ts";
 import { settle } from "../settled.ts";
 
 /** A test's server and its owner. */
@@ -63,6 +64,8 @@ const COORDINATOR = {
 	repository: "https://github.com/badlogic/pi-roam-coordinator",
 	commit: "88d1c893d393c38d6edfe4a3d3b209a8fb2a1213",
 };
+/** As its repository has it now, whatever we test with. */
+export const NEWEST_COORDINATOR = { ...COORDINATOR, commit: "HEAD" };
 const SETTLED = {
 	repository: "https://github.com/j10t-dev/roam-settled",
 	commit: "c23842a9649f2b10005606bba62f8ef5a3d504be",
@@ -194,6 +197,21 @@ export function offersYourMove(world: World, workspace: WorkspaceId): Promise<bo
 		const { makes } = await ctx.get(Workspace, { workspace });
 		const offered = await until(makes!, (kinds) => kinds.length > 0, within("what can be made", ctx));
 		return JSON.stringify(offered).includes(YourMoveKind.name);
+	});
+}
+
+/** Waits until the coordinator of `place` has `thread` as resolved. */
+export function resolvedIn(world: World, place: WorkspaceId, thread: SessionId): Promise<void> {
+	return asOwner(world, async (ctx) => {
+		const { list } = await ctx.get(ThingsList, { workspace: place, kind: CoordinatorKind.name, from: "here" });
+		const { rows } = await until(list, (things) => things.rows.length > 0, within("the coordinator", ctx));
+		const held = await ctx.get(CoordinatorKind.contract, {
+			workspace: place,
+			thing: rows[0]!.thing as CoordinatorId,
+		});
+		const isResolved = ({ rows: threads }: { readonly rows: readonly ThreadNote[] }) =>
+			threads.some(({ session, resolved }) => session === thread && resolved);
+		await until(withTicks(held, "read")!.threads!, isResolved, within("the thread resolved", ctx));
 	});
 }
 

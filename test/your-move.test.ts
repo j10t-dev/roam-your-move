@@ -28,6 +28,7 @@ import {
 	offersYourMove,
 	pluginFolders,
 	questionOf,
+	resolvedIn,
 	SAYS_READY,
 	say,
 	settleAll,
@@ -299,6 +300,8 @@ describe("a thread at rest", () => {
 		await summary("Nothing needs you");
 		await browser.click("[data-settled-fold]");
 		await browser.wait(`document.querySelector('[data-settled] [data-coding-row="${at.done}"]') !== null`);
+		// For the coordinator's agent it is over too.
+		await resolvedIn(world, at.place, at.done);
 	});
 
 	it("GIVEN a thread whose run failed WHEN the list opens THEN it says why, can't be put away unread, and a press opens the chat", async () => {
@@ -372,14 +375,24 @@ describe("the work", () => {
 
 	it("GIVEN four things to try WHEN the list opens THEN three are asked, the fourth stands under In use and can be answered there, and an answer lets it in", async () => {
 		const at = await workshop(world, []);
-		await addYourMove(world, at.place);
+		const list = await addYourMove(world, at.place);
 		const names = ["First", "Second", "Third", "Fourth"];
 		const threads = await threadsIn(
 			world,
 			at.place,
 			names.map((name) => ({ name, answers: [asking(`Try it: turn ${name}.`, GOOD), "I asked.", "Good."] })),
 		);
+		await withWork(world, { place: at.place, list }, async (plan, ctx) => {
+			for (const [n, title] of names.entries())
+				await plan.change({ id: title.toLowerCase(), title, standing: "in-use", chats: [threads[n]!] }, ctx);
+		});
 		for (const thread of threads) await say(world, thread, "Do it", "I asked.");
+		await withWork(world, { place: at.place, list }, async (plan, ctx) => {
+			assert.deepEqual(
+				(await plan.look({}, ctx)).map(({ now }) => now),
+				["your turn", "your turn", "your turn", "asked later"],
+			);
+		});
 		await openChat(at.coordinator);
 		await number(3);
 		await browser.click(CHIP);
@@ -523,6 +536,36 @@ describe("the work", () => {
 			),
 			true,
 		);
+	});
+
+	it("GIVEN a question above more work than fits, on a phone WHEN scrolled down THEN the number stays in sight, and a press on Show leads back to it", async () => {
+		await browser.size(PHONE);
+		const at = await workshop(world, [], [asking("Ship it?"), "I asked."]);
+		const list = await addYourMove(world, at.place);
+		await withWork(world, { place: at.place, list }, async (plan, ctx) => {
+			for (let n = 1; n <= 30; n++) await plan.change({ id: `work-${n}`, title: `Work ${n}` }, ctx);
+		});
+		await say(world, at.done, "Do it", "I asked.");
+		await openChat(at.coordinator);
+		await browser.click(CHIP);
+		await titles(Array.from({ length: 30 }, (_, n) => `${n + 1}. Work ${n + 1}`));
+		const back = `document.querySelector("[data-your-move-back]")`;
+		assert.equal(await browser.evaluate(`${back} === null`), true);
+
+		await browser.evaluate(`document.querySelector("[data-your-move]").scrollTo({ top: 900 })`);
+
+		await browser.wait(`${back} !== null`);
+		const line = `document.querySelector("[data-your-move-summary]")`;
+		const isSeen = `(() => { const { left, top, height } = ${line}.getBoundingClientRect(); return document.elementFromPoint(left + 2, top + height / 2) === ${line}; })()`;
+		assert.equal(await browser.evaluate(isSeen), true);
+		const ends = (selector: string) =>
+			browser.evaluate<number>(`Math.round(document.querySelector('${selector}').getBoundingClientRect().right)`);
+		// Nothing that passes under the line shows beside it.
+		assert.equal(await ends("[data-your-move] > :has([data-your-move-summary])"), await ends("[data-your-move-row]"));
+		await browser.click("[data-your-move-back]");
+		await browser.wait(`${back} === null`);
+		assert.equal(await browser.evaluate(`document.querySelector("[data-your-move]").scrollTop`), 0);
+		assert.equal(await browser.evaluate(`document.activeElement.closest('${row(at.done)}') !== null`), true);
 	});
 
 	it("GIVEN a thread that Coordinator has a line of WHEN the list opens THEN its work shows its note, and no line of a chat's is there", async () => {

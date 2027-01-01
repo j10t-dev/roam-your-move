@@ -1,3 +1,21 @@
+## [0.9.0]
+
+### Added
+
+- Scrolled down, the list keeps the number of what needs you at its top, with **Show**, which leads back to it.
+- Agents see which of their "Try it" questions the list holds back, as `asked later`.
+
+### Changed
+
+- A thread counts as stuck only if it has been at one job for 90 minutes and took no step in the last 30. It then says how long
+  ago its last step was, and what it was.
+- Questions about the same piece of work stand together.
+- **Settle** also marks the thread resolved in Coordinator.
+
+### Fixed
+
+- Rows that pass under the line at the top no longer show beside it.
+
 ## [0.8.2]
 
 ### Changed

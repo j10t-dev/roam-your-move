@@ -5,6 +5,7 @@
 import {
 	admin,
 	arr,
+	bool,
 	EpochMs,
 	editor,
 	type IdOf,
@@ -71,6 +72,11 @@ export const Work = obj(workFields);
 /** See `Work`. */
 export type Work = Static<typeof Work>;
 
+/** What a chat was last seen doing, and when. */
+export const Step = obj({ doing: oneOf(...DOINGS), at: EpochMs });
+/** See `Step`. */
+export type Step = Static<typeof Step>;
+
 /** What has to be so before a question can be acted on, as "Plate F is printed". */
 export const Until = str({ min: 1, max: 80 });
 /** A question the person can't act on yet. */
@@ -109,6 +115,7 @@ export const WorkNow = obj({
 	...workFields,
 	now: oneOf(
 		"your turn",
+		"asked later",
 		"coming up",
 		"failed",
 		"being worked on",
@@ -125,11 +132,11 @@ export type WorkNow = Static<typeof WorkNow>;
 /** The list as a page of its own, which is what opening it by its id shows. */
 export const YourMoveView = yourMovePlugin.view("page");
 
-/** Your move in a place. */
+/** Your move in a place. open-tabs knows the kind by this name: tell it before it is renamed. */
 export const YourMoveKind = yourMovePlugin.thing("list", {
-	// Version 1 held nothing, 2 no doings, 3 no questions for later. Nothing but this plugin holds the kind, so none is
+	// Version 1 held nothing, 2 no doings, 3 no questions for later, 4 no time of a doing. Nothing but this plugin holds the kind, so none is
 	// served to older holders.
-	version: 4,
+	version: 5,
 	// One in a place. It is beside the chats below that place, so a chat itself can't have one.
 	override: true,
 	appliesOnlyBelow: true,
@@ -139,21 +146,24 @@ export const YourMoveKind = yourMovePlugin.thing("list", {
 		work: arr(Work),
 		/** Which questions the person can't act on yet. */
 		later: arr(Later),
-		/** What the chats beside it were last seen doing. */
-		doings: map(oneOf(...DOINGS)),
+		/** What the chats beside it were last seen doing, and when. */
+		doings: map(Step),
 	},
 	methods: {
 		/** Changes or adds a piece of work. */
 		change: method(WorkChange),
 		/** Takes a piece of work off the list. */
 		remove: method(obj({ id: WorkId })),
-		/** Notes that `session` asked `question`: it is about the one piece of work that chat still does, if it is one. */
-		asked: method(obj({ session: SessionId, question: Question })),
+		/**
+		 * Notes that `session` asked `question`: it is about the one piece of work that chat still does, if it is one. `isTry`: it
+		 * is something to try, of which a few are asked at a time.
+		 */
+		asked: method(obj({ session: SessionId, question: Question, isTry: bool() })),
 		/** Puts an open question off until something has happened; again: until another time. */
 		putOff: method(Later),
 		/** Says that `question` can be acted on now. */
 		ready: method(obj({ question: Question })),
-		/** Notes what the agent that calls it is doing now. */
+		/** Notes that the agent that calls it took a step, and what it is doing. */
 		noteDoing: method(obj({ doing: oneOf(...DOINGS) })),
 		/** All work with how it stands now. */
 		look: method(obj({}), arr(WorkNow)),

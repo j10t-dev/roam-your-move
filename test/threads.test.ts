@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { epochOf, type RequestId, type SessionId } from "@earendil-works/pi-roam/v1";
-import { type Asked, LONG_MS, partsOf, type Thread } from "../threads.ts";
+import { type Asked, LONG_MS, partsOf, QUIET_MS, type Thread } from "../threads.ts";
 
 const NOW = 1_800_000_000_000;
 
@@ -71,6 +71,17 @@ describe("the parts of Your move", () => {
 		const found = names([thread("stuck?", "working", limit), thread("busy", "working", limit - 1)]);
 
 		assert.deepEqual(found, { ...NOTHING, long: ["stuck?"], working: ["busy"], needsYou: 1 });
+	});
+
+	it("GIVEN threads at one job for hours WHEN sorted THEN only one without a step for half an hour counts as stuck", () => {
+		const step = (minutesAgo: number) => ({ doing: "running", at: epochOf(NOW - minutesAgo * 60_000) }) as const;
+
+		const found = names([
+			thread("quiet", "working", 300, { step: step(QUIET_MS / 60_000) }),
+			thread("long", "working", 300, { step: step(QUIET_MS / 60_000 - 1) }),
+		]);
+
+		assert.deepEqual(found, { ...NOTHING, long: ["quiet"], working: ["long"], needsYou: 1 });
 	});
 
 	it("GIVEN a thread that asks WHEN sorted THEN it stands under its question alone, whether it rests, works or was settled", () => {

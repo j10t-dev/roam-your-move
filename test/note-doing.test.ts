@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { setImmediate as soon } from "node:timers/promises";
 import type { Doing } from "../creature.ts";
-import { doingNotes } from "../note-doing.ts";
+import { doingNotes, SAYS_AGAIN_MS } from "../note-doing.ts";
 
 type Caller = "the chat" | "a helper";
 
@@ -42,5 +42,24 @@ describe("what an agent is doing", () => {
 		const calls = [["pi__subagents__tools__spawn"], ["read", "a helper"], ["bash", "a helper"]] as const;
 
 		assert.deepEqual(await sentFor(calls), ["helpers"]);
+	});
+
+	it("GIVEN the same kind of step for a long while, also by a helper WHEN noted THEN it is said again once a minute", async () => {
+		const sent: Doing[] = [];
+		let time = 0;
+		const send = async (doing: Doing) => void sent.push(doing);
+		const note = doingNotes<Caller>({ isOwn: (caller) => caller === "the chat", send }, () => time);
+		for (const [after, tool, caller] of [
+			[0, "bash", "the chat"],
+			[SAYS_AGAIN_MS - 1, "bash", "the chat"],
+			[1, "codemode", "the chat"],
+			[SAYS_AGAIN_MS, "read", "a helper"],
+		] as const) {
+			time += after;
+			note(tool, caller);
+			await soon();
+		}
+
+		assert.deepEqual(sent, ["running", "running", "running"]);
 	});
 });

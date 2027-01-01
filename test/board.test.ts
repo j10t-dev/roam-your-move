@@ -199,6 +199,20 @@ describe("the board of work and chats", () => {
 		});
 	});
 
+	it("GIVEN questions about two pieces of work in turn WHEN the board is made THEN those about one stand together", () => {
+		const asked = ["shelf 1", "door 1", "other", "shelf 2", "door 2"].map((name, i) =>
+			question(name, name, "Which?", epochOf(AT + i)),
+		);
+		const about = (id: string) => work(id, [], { questions: [`${id} 1`, `${id} 2`] as RequestId[] });
+
+		const board = boardOf({ threads: [], asked, work: [about("door"), about("shelf")], later: [] }, AT);
+
+		assert.deepEqual(
+			board.asked.map(({ asked: { request } }) => request),
+			["shelf 1", "shelf 2", "door 1", "door 2", "other"],
+		);
+	});
+
 	it("GIVEN work done one after the other WHEN the board is made THEN the last done is first", () => {
 		const list = [
 			work("first", [], { standing: DONE }),

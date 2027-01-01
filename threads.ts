@@ -3,6 +3,7 @@
 // else in the one of its state. One that asked and then failed stands in both.
 
 import type { EpochMs, RequestId, SessionId } from "@earendil-works/pi-roam/v1";
+import type { Step } from "./contract.ts";
 import type { AskedAt } from "./to-chat.tsx";
 
 /** A session of the workspace, as the reader sees it. */
@@ -13,6 +14,8 @@ export type Thread = {
 	readonly touchedAt: EpochMs;
 	/** When its present job began, as far as the page can tell. */
 	readonly since: EpochMs;
+	/** Its last step, where one was seen. */
+	readonly step?: Step | undefined;
 	readonly state: "failed" | "working" | "resting";
 	readonly settled: boolean;
 	/** Whether it has an answer the person hasn't read. */
@@ -37,15 +40,16 @@ export type Asked = {
 export type Parts = {
 	readonly asked: readonly Asked[];
 	readonly failed: readonly Thread[];
-	/** At one job for so long that it may be stuck. */
+	/** At one job for long and with no step for a while: it may be stuck. */
 	readonly long: readonly Thread[];
 	readonly working: readonly Thread[];
 	/** At rest and not settled, whether the reader looked at them or not. */
 	readonly finished: readonly Thread[];
 };
 
-/** How long one job may take before the list says so. Roam can't tell a stuck job from a long one. */
+/** How long one job may take, and how long it may go without a step, before the list says that it may be stuck. */
 export const LONG_MS = 90 * 60_000;
+export const QUIET_MS = 30 * 60_000;
 
 /** Sorts `threads` and `asked` at `now`: what waited longest first, what finished last first. */
 export function partsOf(threads: readonly Thread[], asked: readonly Asked[], now: number): Parts {
@@ -54,7 +58,8 @@ export function partsOf(threads: readonly Thread[], asked: readonly Asked[], now
 	const inState = (state: Thread["state"]) => open.filter((thread) => thread.state === state).sort(longestFirst);
 	const notAsking = ({ session }: Thread) => !asking.has(session);
 	const working = inState("working").filter(notAsking);
-	const isLong = ({ since }: Thread) => now - since >= LONG_MS;
+	const isLong = ({ since, step }: Thread) =>
+		now - since >= LONG_MS && (step === undefined || now - step.at >= QUIET_MS);
 	return {
 		asked: [...asked].sort((a, b) => a.at - b.at),
 		failed: inState("failed"),

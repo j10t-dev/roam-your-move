@@ -22,7 +22,7 @@ and a picture.
 ## What is where
 
 - **What needs you,** first, each with a yellow "!": every open question you may answer, each thread whose run failed, and each
-  thread at one job for 90 minutes or more. The one that waited longest comes first. Under the name stands what it wants.
+  thread at one job for 90 minutes or more without a step in the last 30 without a step in the last 30. The one that waited longest comes first. Under the name stands what it wants.
   Pressing a question opens it right there. Three that begin with "Try it" are asked at a time.
 - **Coming up:** questions you can't act on yet, as something has to happen first: "About 23:00, when Plate F is printed". They
   have no "!" and aren't counted. At that time, or as soon as the agent says that it is so, they need you like any other. If
@@ -47,7 +47,7 @@ returns to the list. The other rows lead to their chats.
 
 ![The sidebar before, with names and Roam's own signs, and after, with one row for the workspace and its main chat, its creature with a child for each thread at work, and a "!" at each chat that needs you](docs/sidebar.png)
 
-- **A "!"** stands at the end of a chat's row when it asks you something, or has been at one job for 90 minutes. It takes the
+- **A "!"** stands at the end of a chat's row when it asks you something, or may be stuck. It takes the
   place of Roam's own sign, so a row never has two. A folded workspace has it when anything in it needs you, a failed run
   too. All other signs are Roam's: a red dot for a failed run, a blue one for news, the swirl for work.
 - **Each workspace has one creature,** in the place of its icon. It sleeps while nothing in the workspace works. In an open
@@ -91,15 +91,15 @@ the tools its agent calls, and kept in the server's memory only.
   again shows what it did last until then.
 - Two workspaces can look alike: body and colour come from their ids.
 - Workspaces inside another keep Roam's icon, and chats in them have no "!", as they aren't in the list either.
-- Roam doesn't say whether a job is stuck or only long, nor when it began. The list goes by what the open page saw, else by
-  the thread's last message. A thread you answered hours after it asked can look long once the page is loaded again.
-- Three "Try it" questions are asked at a time here, and some stand under **Coming up**. Roam's Inbox shows them all alike.
+- Roam doesn't say whether a job is stuck. The list goes by the thread's last step: a call of a tool, its own or a helper's. One
+  command that runs for hours counts as stuck, too. After a restart of the server no step is known until the next one.
+- Nor does Roam say when a job began. The list goes by what the open page saw, else by the thread's last message.
+- Roam's Inbox shows every question alike, also those that wait here under **In use** or **Coming up**.
 - A question from a thread with several pieces of work, whose agent doesn't say which, stands under the thread's name.
 - Nobody is told when you add or move work. An agent sees it when it next looks.
 - An agent may still ask in its answer's text. The thread then stands under Finished.
 - Lists the sessions right below the workspace, not those of places inside it.
 - A thread that fails after it was settled comes back to this list, but stays in Settled in the sidebar.
-- **Settle** doesn't mark a thread resolved in Coordinator.
 - `coordinator-contract/` is a copy of Coordinator's contract at `88d1c89`. Should that change its version,
   the coordinator's own chat is listed among the threads; the rest stays.
 - Roam's Coding app has no place for a plugin's item in a chat's header. The number reaches the title bar through a side

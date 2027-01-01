@@ -12,7 +12,7 @@ import {
 	useMessages,
 } from "@earendil-works/pi-roam/v1/web";
 import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
-import { Fragment, type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { type AskedAbout, needOf, needsYou, type Trouble } from "./board.ts";
 import type { YourMoveKind } from "./contract.ts";
 import styles from "./list.module.css";
@@ -99,6 +99,9 @@ function Ready({
 	const needs = needsYou(board);
 	// Only the reader opens a question, also where it is the only one: more is shown on a press, never by itself.
 	const [open, setOpen] = useState<RequestId | null>(null);
+	const list = useRef<HTMLDivElement>(null);
+	const yours = useRef<HTMLElement>(null);
+	const isAway = useIsAway(yours, needs > 0);
 	const action = useAction();
 	const settling = (threads: readonly Thread[]) =>
 		settle &&
@@ -176,14 +179,28 @@ function Ready({
 		);
 	};
 	return (
-		<div className={styles.list} data-your-move="">
-			<output className={styles.summary} data-your-move-summary="">
-				{needs === 0 ? t("nothing") : t("needYou", needs)}
-			</output>
+		<div className={styles.list} data-your-move="" ref={list}>
+			<div className={styles.summary}>
+				<output data-your-move-summary="">{needs === 0 ? t("nothing") : t("needYou", needs)}</output>
+				{needs > 0 && isAway ? (
+					<Button
+						aria-label={t("backToNeeds")}
+						data-your-move-back=""
+						density="compact"
+						hierarchy="tertiary"
+						onClick={() => {
+							list.current?.scrollTo({ top: 0 });
+							yours.current?.querySelector<HTMLElement>("button, a")?.focus({ preventScroll: true });
+						}}
+					>
+						{t("show")}
+					</Button>
+				) : null}
+			</div>
 			{error === undefined ? null : <Unread error={error} retry={retry} />}
 			{action.error === undefined ? null : <ErrorLine text={action.error} />}
 			{needs === 0 ? null : (
-				<section data-your-move-part="yours">
+				<section data-your-move-part="yours" ref={yours}>
 					{asked.map((one) => question(one))}
 					{failed.map(trouble)}
 					{long.map(trouble)}
@@ -276,6 +293,22 @@ function Ready({
 			)}
 		</div>
 	);
+}
+
+/** Whether all of `part` is scrolled out of sight. `isThere`: whether it is drawn. */
+function useIsAway(part: RefObject<HTMLElement | null>, isThere: boolean): boolean {
+	const [isAway, setIsAway] = useState(false);
+	useEffect(() => {
+		if (!isThere || part.current === null) return setIsAway(false);
+		const seen = new IntersectionObserver((entries) => setIsAway(!entries.at(-1)!.isIntersecting), {
+			// The line that stays at the top covers that much.
+			rootMargin: "-40px 0px 0px 0px",
+			root: part.current.parentElement,
+		});
+		seen.observe(part.current);
+		return () => seen.disconnect();
+	}, [part, isThere]);
+	return isAway;
 }
 
 const CALLS: Mark = { kind: "calls" };

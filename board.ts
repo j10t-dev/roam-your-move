@@ -44,8 +44,12 @@ export type Board = {
 };
 
 /** How many things to try are asked at once. */
-const TRIES_AT_ONCE = 3;
-const IS_TRY = /^try it\b/i;
+export const TRIES_AT_ONCE = 3;
+
+/** Whether a question is something to try. */
+export function isTry(text: string): boolean {
+	return /^try it\b/i.test(text);
+}
 
 /** What the board is made from. */
 export type BoardFacts = {
@@ -83,8 +87,8 @@ export function boardOf({ threads, asked, work, later }: BoardFacts, now: number
 	);
 	const questions = parts.asked.map(about);
 	// Longest waiting first, as `partsOf` sorts them.
-	const held = questions.filter(({ asked: { text } }) => IS_TRY.test(text)).slice(TRIES_AT_ONCE);
-	const asks = questions.filter((one) => !held.includes(one));
+	const held = questions.filter(({ asked: { text } }) => isTry(text)).slice(TRIES_AT_ONCE);
+	const asks = besideTheirWork(questions.filter((one) => !held.includes(one)));
 	const troubled = (list: readonly Thread[]) => list.map((thread) => ({ thread, work: onlyWorkOf(thread.session) }));
 	const failed = troubled(parts.failed);
 	const long = troubled(parts.long);
@@ -114,6 +118,13 @@ export function boardOf({ threads, asked, work, later }: BoardFacts, now: number
 		done: work.filter(({ standing }) => standing.kind === "done").sort((a, b) => doneAt(b) - doneAt(a)),
 		total: work.length,
 	};
+}
+
+/** `asks` in their order, but those about one piece of work right after its first. */
+function besideTheirWork(asks: readonly AskedAbout[]): readonly AskedAbout[] {
+	const isSame = (one: AskedAbout, other: AskedAbout) => one.work !== undefined && one.work === other.work;
+	const firstOf = (one: AskedAbout) => asks.findIndex((other) => other === one || isSame(one, other));
+	return [...asks].sort((a, b) => firstOf(a) - firstOf(b));
 }
 
 function doneAt({ standing }: Work): number {

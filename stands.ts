@@ -3,6 +3,7 @@
 
 import type { EpochMs, SessionId } from "@earendil-works/pi-roam/v1";
 import type { Board } from "./board.ts";
+import type { Step } from "./contract.ts";
 import type { Doing } from "./creature.ts";
 import type { Thread } from "./threads.ts";
 import type { AskedAt } from "./to-chat.tsx";
@@ -21,8 +22,8 @@ export type Stand = {
 export type Line =
 	| { readonly kind: "question"; readonly text: string }
 	| { readonly kind: "failure"; readonly reason: string | undefined }
-	/** At one job since then. */
-	| { readonly kind: "long"; readonly since: EpochMs }
+	/** At one job since then, and its last step, where one was seen. */
+	| { readonly kind: "long"; readonly since: EpochMs; readonly step: Step | undefined }
 	/** `undefined`: at work, and nobody saw at what. */
 	| { readonly kind: "doing"; readonly doing: Doing | undefined };
 
@@ -32,11 +33,10 @@ export type StandFacts = {
 	readonly threads: readonly Thread[];
 	/** The coordinator's own chat. */
 	readonly chief: Thread | undefined;
-	readonly doings: Readonly<Record<SessionId, Doing>>;
 };
 
 /** How every chat stands. A question comes before a failure, as in the list. */
-export function standsOf({ board, threads, chief, doings }: StandFacts): ReadonlyMap<SessionId, Stand> {
+export function standsOf({ board, threads, chief }: StandFacts): ReadonlyMap<SessionId, Stand> {
 	const questions = new Map<SessionId, string>();
 	for (const { asked } of board.asked)
 		if (asked.session !== undefined && !questions.has(asked.session)) questions.set(asked.session, asked.text);
@@ -50,13 +50,13 @@ export function standsOf({ board, threads, chief, doings }: StandFacts): Readonl
 			return { doing: undefined, calls: "asks", line: { kind: "question", text: question } };
 		if (failed.has(session)) return { doing: undefined, calls: "failed", line: { kind: "failure", reason } };
 		if (state === "working") {
-			const doing = doings[session];
+			const doing = thread.step?.doing;
 			const isLong = long.has(session);
 			return {
 				// Sparks say no more than that it is at work.
 				doing: doing ?? "running",
 				calls: isLong ? "long" : undefined,
-				line: isLong ? { kind: "long", since: thread.since } : { kind: "doing", doing },
+				line: isLong ? { kind: "long", since: thread.since, step: thread.step } : { kind: "doing", doing },
 			};
 		}
 		return { doing: undefined, calls: undefined, line: undefined };

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { epochOf, type RequestId, type SessionId } from "@earendil-works/pi-roam/v1";
 import { boardOf } from "../board.ts";
+import type { Step } from "../contract.ts";
 import type { Doing } from "../creature.ts";
 import { firstWaiting, standsOf } from "../stands.ts";
 import { type Asked, LONG_MS, type Thread } from "../threads.ts";
@@ -13,6 +14,8 @@ function thread(name: string, state: Thread["state"], more: Partial<Thread> = {}
 	const at = epochOf(NOW - 60_000);
 	return { session: id(name), name, touchedAt: at, since: at, state, settled: false, unread: false, ...more };
 }
+
+const step = (doing: Doing, minutesAgo: number): Step => ({ doing, at: epochOf(NOW - minutesAgo * 60_000) });
 
 function question(session: string, text: string, minutesAgo = 1): Asked {
 	const at = epochOf(NOW - minutesAgo * 60_000);
@@ -26,17 +29,10 @@ function question(session: string, text: string, minutesAgo = 1): Asked {
 	};
 }
 
-function stands(
-	threads: readonly Thread[],
-	{
-		asked = [],
-		chief,
-		doings = {},
-	}: { asked?: readonly Asked[]; chief?: Thread; doings?: Record<string, Doing> } = {},
-) {
+function stands(threads: readonly Thread[], { asked = [], chief }: { asked?: readonly Asked[]; chief?: Thread } = {}) {
 	const all = chief?.state === "failed" ? [...threads, chief] : threads;
 	const board = boardOf({ threads: all, asked, work: [], later: [] }, NOW);
-	return Object.fromEntries(standsOf({ board, threads, chief, doings }));
+	return Object.fromEntries(standsOf({ board, threads, chief }));
 }
 
 describe("how a chat stands", () => {
@@ -55,7 +51,7 @@ describe("how a chat stands", () => {
 	});
 
 	it("GIVEN chats at work WHEN read THEN each stands by what it was last seen doing, and one nobody saw just works", () => {
-		const found = stands([thread("a", "working"), thread("b", "working")], { doings: { a: "reading" } });
+		const found = stands([thread("a", "working", { step: step("reading", 1) }), thread("b", "working")]);
 
 		assert.deepEqual(found, {
 			a: { doing: "reading", calls: undefined, line: { kind: "doing", doing: "reading" } },
@@ -63,14 +59,13 @@ describe("how a chat stands", () => {
 		});
 	});
 
-	it("GIVEN a chat at one job for 90 minutes WHEN read THEN it still works, and needs the person", () => {
-		const found = stands([thread("a", "working", { since: epochOf(NOW - LONG_MS) })], { doings: { a: "writing" } });
+	it("GIVEN a chat at one job for 90 minutes, its last step long ago WHEN read THEN it still works, and needs the person", () => {
+		const since = epochOf(NOW - LONG_MS);
+		const last = step("writing", 40);
 
-		assert.deepEqual(found.a, {
-			doing: "writing",
-			calls: "long",
-			line: { kind: "long", since: epochOf(NOW - LONG_MS) },
-		});
+		const found = stands([thread("a", "working", { since, step: last })]);
+
+		assert.deepEqual(found.a, { doing: "writing", calls: "long", line: { kind: "long", since, step: last } });
 	});
 
 	it("GIVEN more things to try than are asked at once WHEN read THEN the chat whose turn hasn't come doesn't call", () => {

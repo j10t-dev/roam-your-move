@@ -11,7 +11,7 @@ import { Doings, serveDoings } from "./doings.ts";
 import { withLater, withoutLater } from "./later.ts";
 import { withChange, withoutWork, withQuestion } from "./work-list.ts";
 import { isOpen, lookAt } from "./work-now.ts";
-import { LaterValue, WorkValue } from "./work-value.ts";
+import { LaterValue, TriesValue, WorkValue } from "./work-value.ts";
 
 export default defineFacet((host) => {
 	serveMarks(host, [SettledAsFailed]);
@@ -19,10 +19,11 @@ export default defineFacet((host) => {
 	serveAnswers(host);
 	serveDoings(host);
 	thingServer(host, YourMoveKind, {
-		values: [WorkValue, LaterValue],
+		values: [WorkValue, LaterValue, TriesValue],
 		implement: ({ thing, caller, self }) => {
 			const work = WorkValue.at(self, thing);
 			const later = LaterValue.at(self, thing);
+			const tries = TriesValue.at(self, thing);
 			const seen = self.get(Doings, { list: thing });
 			const runtime = self.registry(ServerRuntime);
 			self.get(Answers, { list: thing });
@@ -33,7 +34,10 @@ export default defineFacet((host) => {
 				doings: () => seen.doings,
 				change: (change, ctx) => work.update((now) => withChange(now, change, { by, at: epochNow() }), ctx),
 				remove: ({ id }, ctx) => work.update((now) => withoutWork(now, id), ctx),
-				asked: ({ session, question }, ctx) => work.update((now) => [...withQuestion(now, session, question)], ctx),
+				asked: async ({ session, question, isTry }, ctx) => {
+					if (isTry) await tries.update((now) => [...now, question], ctx);
+					return work.update((now) => [...withQuestion(now, session, question)], ctx);
+				},
 				putOff: async (one, ctx) => {
 					if (!(await runtime.value.host.root((root) => isOpen(one.question, root), ctx)))
 						throw invalid("args", "your move: that question isn't open");
@@ -46,7 +50,12 @@ export default defineFacet((host) => {
 				},
 				look: (_args, ctx) =>
 					runtime.value.host.root(
-						(root) => lookAt(thing, { work: work.value.value, later: later.value.value }, root),
+						(root) =>
+							lookAt(
+								thing,
+								{ work: work.value.value, later: later.value.value, tries: tries.value.value },
+								root,
+							),
 						ctx,
 					),
 			};
