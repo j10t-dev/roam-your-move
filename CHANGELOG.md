@@ -1,3 +1,15 @@
+## [0.6.0]
+
+### Changed
+
+- A calmer list, in which the build order can be seen at once: numbered, each piece with what it is for and how it is going,
+  and how much of all work is done.
+- One yellow "!" marks what needs you. What it wants stands beside it in grey, without "Try it". No more yellow outline.
+- Only a thread at work has its creature, with what it is doing and for how long.
+- Work that waits for something stands in the build order. Things to try that wait their turn stand under **In use**.
+- Finished chats are folded. Moving a piece of work up and down is under its row.
+- Agents are told to begin with what to do, and a note with what the work is for.
+
 ## [0.5.1]
 
 ### Added

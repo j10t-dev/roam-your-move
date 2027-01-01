@@ -73,14 +73,14 @@ describe("a question from a thread", () => {
 		await say(world, at.done, "Do it", "I asked.");
 		await number(1);
 		await browser.click(CHIP);
-		await summary("1 question · 1 finished");
+		await summary("1 needs you");
 		assert.equal(await text(row(at.done)), "Choose a shelf|Ship it?");
-		assert.equal(await pose(at.done), "asks");
+		assert.equal(await mark(at.done), "!");
 
 		await browser.click(`[data-your-move-question] [data-coding-answer="Yes"]`);
 		await browser.click("[data-your-move-question] button[type=submit]");
 
-		await summary("Nothing needs you · 2 finished");
+		await summary("Nothing needs you");
 		await number(0);
 		await openChat(at.done);
 		await browser.wait(`document.body.innerText.includes("Shipping it.")`);
@@ -120,7 +120,7 @@ it("GIVEN one question and a thread that failed WHEN the list opens THEN the que
 
 	await browser.click(CHIP);
 
-	await summary("1 question · 1 failed");
+	await summary("2 need you");
 	assert.equal(await browser.evaluate(`document.querySelector("${QUESTION}") === null`), true);
 });
 
@@ -145,7 +145,7 @@ describe("the way from a question to its chat", () => {
 			await litUp(at.done, "Ship it?");
 			await browser.evaluate("history.back()");
 			await browser.wait(`location.pathname.includes("/${start}")`);
-			await summary("1 question · 1 finished");
+			await summary("1 needs you");
 			await browser.wait(`document.querySelector("[data-your-move]").checkVisibility()`);
 		});
 
@@ -214,6 +214,7 @@ describe("the way from a question to its chat", () => {
 		await openChat(at.coordinator);
 		await browser.click(CHIP);
 
+		await browser.click(FINISHED_FOLD);
 		await browser.click(`${row(at.done)} a`);
 
 		await browser.wait(`location.pathname.endsWith("/${at.done}")`);
@@ -244,6 +245,7 @@ describe("a thread at rest", () => {
 		await say(world, at.done, "Do it", "see the page.");
 		await openChat(at.done);
 		await browser.click(CHIP);
+		await browser.click(FINISHED_FOLD);
 		await browser.wait(`${SAID(at.done)} === "Choose a shelf|At rest"`);
 		// Known from Coordinator, whose contract this one's copy meets: its own chat is no thread.
 		assert.equal(await browser.evaluate(`document.querySelector('${row(at.coordinator)}') === null`), true);
@@ -251,7 +253,7 @@ describe("a thread at rest", () => {
 		await browser.click(`[aria-label="Settle Choose a shelf"]`);
 
 		await browser.wait(`document.querySelector('${row(at.done)}') === null`);
-		await summary("Nothing needs you · 1 finished");
+		await summary("Nothing needs you");
 		await browser.click("[data-settled-fold]");
 		await browser.wait(`document.querySelector('[data-settled] [data-coding-row="${at.done}"]') !== null`);
 	});
@@ -265,8 +267,8 @@ describe("a thread at rest", () => {
 		await number(1);
 		await browser.click(CHIP);
 
-		await summary("1 failed · 1 finished");
-		assert.equal(await pose(at.done), "failed");
+		await summary("1 needs you");
+		assert.equal(await mark(at.done), "!");
 	});
 });
 
@@ -292,7 +294,9 @@ describe("the work", () => {
 		await startWork(world, busy!, "Do it");
 		await openChat(at.coordinator);
 		await browser.click(CHIP);
-		await browser.wait(`${workRow("busy")}?.textContent.includes("Being built")`);
+		await browser.wait(`${workRow("busy")}?.textContent.startsWith("1. BusyRunning")`);
+		await browser.wait(`${workRow("rests")}?.textContent === "2. RestsNext"`);
+		assert.equal(await browser.evaluate(`document.querySelectorAll("[data-your-move] [data-pose]").length`), 1);
 
 		const stands = "busy is being worked on, rests is nobody is on it, broken is failed";
 		await say(world, at.coordinator, "Look", stands);
@@ -314,31 +318,60 @@ describe("the work", () => {
 		await browser.wait(`document.body.innerText.includes("Reading")`);
 	});
 
-	it("GIVEN four things to try WHEN the list opens THEN three are asked, the fourth waits behind a button, and an answer lets it in", async () => {
+	it("GIVEN four things to try WHEN the list opens THEN three are asked, the fourth stands under In use and can be answered there, and an answer lets it in", async () => {
 		const at = await workshop(world, []);
 		await addYourMove(world, at.place);
 		const names = ["First", "Second", "Third", "Fourth"];
 		const threads = await threadsIn(
 			world,
 			at.place,
-			names.map((name) => ({ name, answers: [asking(`Try it: ${name}`, GOOD), "I asked.", "Good."] })),
+			names.map((name) => ({ name, answers: [asking(`Try it: turn ${name}.`, GOOD), "I asked.", "Good."] })),
 		);
 		for (const thread of threads) await say(world, thread, "Do it", "I asked.");
 		await openChat(at.coordinator);
 		await number(3);
 		await browser.click(CHIP);
-		await summary("3 questions · 2 finished");
-		const fourth = `document.querySelector('${row(threads[3]!)}') !== null`;
-		assert.equal(await browser.evaluate(fourth), false);
+		await summary("3 need you");
+		await browser.wait(`${SAID(threads[0]!)} === "First|Turn First."`);
+		const fourth = `[data-your-move-part="in-use"] ${row(threads[3]!)}`;
+		await browser.wait(`document.querySelector('${fourth}')?.textContent === "FourthYou'll be asked later"`);
 
-		await press("1 more to try after these");
-		await browser.wait(fourth);
-		await press("1 more to try after these");
-		await browser.wait(`!(${fourth})`);
+		await browser.click(`${fourth} button`);
+		await browser.wait(`document.querySelector("${QUESTION}")?.textContent.includes("turn Fourth")`);
 		await answerQuestionOf(world, threads[0]!, GOOD[0]!);
 
-		await browser.wait(fourth);
+		await browser.wait(`document.querySelector('[data-your-move-part="yours"] ${row(threads[3]!)}') !== null`);
 		await number(3);
+	});
+
+	it("GIVEN work being built, next, waiting and done WHEN the list opens THEN it is numbered in its order, says what each is for and how far it is, and only the chat at work has a creature", async () => {
+		const at = await workshop(world, [], [callAnswer("bash", { command: "sleep 30" })]);
+		const list = await addYourMove(world, at.place);
+		await withWork(world, { place: at.place, list }, async (plan, ctx) => {
+			await plan.change({ id: "shelf", title: "Shelf", note: "Room for books\nOak.", chats: [at.done] }, ctx);
+			await plan.change({ id: "sign", title: "Sign", note: "People find the shop", waitsFor: "the name" }, ctx);
+			await plan.change({ id: "till", title: "Till", chats: [at.open] }, ctx);
+			await plan.change({ id: "van", title: "Van", standing: "done" }, ctx);
+		});
+		await startWork(world, at.done, "Do it");
+		await openChat(at.coordinator);
+		await browser.click(CHIP);
+
+		await titles(["1. Shelf", "2. Sign", "3. Till"]);
+		await browser.wait(`document.querySelector("[data-your-move-progress]")?.textContent === "1 of 4 done"`);
+		await browser.wait(`${workRow("shelf")}?.textContent.startsWith("1. ShelfRoom for booksRunning")`);
+		await browser.wait(`${workRow("sign")}?.textContent === "2. SignPeople find the shopNext"`);
+		assert.deepEqual(
+			await browser.evaluate(
+				`[...document.querySelectorAll("[data-your-move] [data-pose]")].map((e) => e.dataset.pose)`,
+			),
+			["running"],
+		);
+
+		await browser.click(`[data-your-move-work="sign"] button`);
+		await browser.wait(
+			`document.querySelector('[data-your-move-details="sign"]')?.textContent.includes("Waits for: the name")`,
+		);
 	});
 
 	it("GIVEN a thread that Coordinator has a line of WHEN the list opens THEN its work shows its note, and no line of a chat's is there", async () => {
@@ -356,7 +389,8 @@ describe("the work", () => {
 		await openChat(at.coordinator);
 		await browser.click(CHIP);
 
-		await browser.wait(`${SAID(at.done)} === "The shelf|Turns without a squeak."`);
+		await browser.click(FINISHED_FOLD);
+		await browser.wait(`${SAID(at.done)} === "1. The shelf|Turns without a squeak."`);
 		await browser.wait(`${SAID(at.open)} === "Write the notes|At rest"`);
 	});
 
@@ -393,12 +427,12 @@ describe("the work", () => {
 		await openChat(at.coordinator);
 		await number(1);
 		await browser.click(CHIP);
-		await browser.wait(`${SAID(at.done)} === "The shelf|Try it: turn the shelf."`);
+		await browser.wait(`${SAID(at.done)} === "The shelf|Turn the shelf."`);
 
 		await browser.click(`${QUESTION} [data-coding-answer^="It's good"]`);
 		await browser.click(`${QUESTION} button[type=submit]`);
 
-		await browser.click("[data-your-move-done]");
+		await browser.click("[data-your-move-fold='done']");
 		await browser.wait(`${workRow("shelf")}?.textContent.includes("you said it's good")`);
 	});
 
@@ -415,19 +449,25 @@ describe("the work", () => {
 		await browser.click("[data-your-move-add]");
 		await browser.call("Input.insertText", { text: "Buy screws" });
 		await enter();
-		await titles(["Saw the boards", "Paint them", "Buy screws"]);
-		await browser.click(`[aria-label="Move Buy screws up"]`);
-		await titles(["Saw the boards", "Buy screws", "Paint them"]);
+		await titles(["1. Saw the boards", "2. Paint them", "3. Buy screws"]);
+		await press("3. Buy screwsNext");
+		await press("Move up");
+		await titles(["1. Saw the boards", "2. Buy screws", "3. Paint them"]);
+		await press("Move up");
+		await titles(["1. Buy screws", "2. Saw the boards", "3. Paint them"]);
+		await press("Move down");
+		await titles(["1. Saw the boards", "2. Buy screws", "3. Paint them"]);
 
+		await press("2. Buy screwsNext");
 		await browser.click(`[data-your-move-work="b"] button`);
 		await browser.wait(`document.querySelector('[data-your-move-details="b"]')?.textContent.includes("Green.")`);
 		await press("Edit");
 		await browser.click(`[data-your-move-edit="b"] input`);
 		await browser.call("Input.insertText", { text: " twice" });
 		await enter();
-		await titles(["Saw the boards", "Buy screws", "Paint them twice"]);
+		await titles(["1. Saw the boards", "2. Buy screws", "3. Paint them twice"]);
 		await press("Put off");
-		await titles(["Saw the boards", "Buy screws"]);
+		await titles(["1. Saw the boards", "2. Buy screws"]);
 
 		await withWork(world, { place: at.place, list }, async (plan, ctx) => {
 			assert.deepEqual(
@@ -452,10 +492,10 @@ describe("an agent opening the list for the person", () => {
 
 		await say(world, at.open, "Open your move", "It is in its tab.");
 
-		await summary("1 question · 1 finished");
+		await summary("1 needs you");
 		await browser.click(`${QUESTION} [data-coding-answer="Yes"]`);
 		await browser.click(`${QUESTION} button[type=submit]`);
-		await summary("Nothing needs you · 2 finished");
+		await summary("Nothing needs you");
 	});
 
 	it("GIVEN no threads' questions and nothing finished WHEN it is opened at the workspace itself THEN it says that nothing needs them", async () => {
@@ -515,21 +555,22 @@ async function litUp(session: SessionId, words: string): Promise<void> {
 }
 
 const CHIP = "[data-your-move-chip]";
+const FINISHED_FOLD = "[data-your-move-fold='finished']";
 const QUESTION = "[data-your-move-question]";
 const row = (session: SessionId) => `[data-your-move-row="${session}"]`;
 /** A row's name and line, as an expression in the page. */
 const SAID = (session: SessionId) =>
-	`[...(document.querySelectorAll('${row(session)} :is(a, button) > span > span') ?? [])].map((e) => e.textContent).join("|")`;
+	`[...(document.querySelectorAll('${row(session)} :is(a, button) > span:nth-child(2) > span') ?? [])].map((e) => e.textContent).join("|")`;
 const text = (selector: string) =>
 	browser.evaluate<string>(
-		`[...document.querySelectorAll('${selector} :is(a, button) > span > span')].map((e) => e.textContent).join("|")`,
+		`[...document.querySelectorAll('${selector} :is(a, button) > span:nth-child(2) > span')].map((e) => e.textContent).join("|")`,
 	);
 
 const workRow = (id: string) => `document.querySelector('[data-your-move-work="${id}"]')`;
 
 /** Waits until the open work stands in this order. */
 async function titles(wanted: readonly string[]): Promise<void> {
-	const shown = `[...document.querySelectorAll('[data-your-move-part="going"] [data-your-move-work] button > span > span:first-child')].map((e) => e.textContent)`;
+	const shown = `[...document.querySelectorAll('[data-your-move-part="going"] [data-your-move-work] button > span:nth-child(2) > span:first-child')].map((e) => e.textContent)`;
 	await browser.wait(`JSON.stringify(${shown}) === ${JSON.stringify(JSON.stringify(wanted))}`);
 }
 
@@ -563,6 +604,7 @@ async function summary(words: string): Promise<void> {
 	await browser.wait(`document.querySelector("[data-your-move-summary]")?.textContent === ${JSON.stringify(words)}`);
 }
 
-function pose(session: SessionId): Promise<string> {
-	return browser.evaluate(`document.querySelector('${row(session)} [data-pose]').dataset.pose`);
+/** What stands before the name in `session`'s row. */
+function mark(session: SessionId): Promise<string> {
+	return browser.evaluate(`document.querySelector('${row(session)} [data-your-move-mark]').textContent`);
 }

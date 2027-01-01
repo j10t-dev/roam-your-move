@@ -21,16 +21,17 @@ and a picture.
 
 ## What is where
 
-- **Needs you:** each open question you may answer, each thread whose run failed, and each thread at one job for 90 minutes
-  or more. The one that waited longest comes first. Pressing a question opens it right there. Three that begin with "Try it"
-  are asked at a time; the others wait behind a button under them.
-- **Being built and next, in order:** the work that is open. You add, rename, note, move and put off pieces of it. Each
-  shows the first line of its note, or that nobody is on it.
+- **What needs you,** first, each with a yellow "!": every open question you may answer, each thread whose run failed, and each
+  thread at one job for 90 minutes or more. The one that waited longest comes first. Under the name stands what it wants.
+  Pressing a question opens it right there. Three that begin with "Try it" are asked at a time.
+- **Build order:** the work that is open or waits for something, numbered, with how much of all work is done. Each piece shows
+  the first line of its note, which says what it is for, and at the end what its thread is doing and for how long, or "Next".
+  Press one to read its note, move it, change it or put it off.
 - **Also at work:** threads at something that isn't on the list.
-- **In use:** work that is live, until you say that it's good.
-- **On hold:** what you put off, and what waits for something.
-- **Finished chats:** the other threads. Each stays until you press **Settle**, or until it works or asks again. Opening it
-  changes nothing.
+- **In use:** work that is live, until you say that it's good. Things to try that wait their turn stand here.
+- **On hold:** what you put off.
+- **Finished chats:** folded, the other threads. Each stays until you press **Settle**, or until it works or asks again.
+  Opening it changes nothing.
 - **Done:** folded, the last done first.
 
 Every thread that isn't settled is in one of these, under its own name or the name of its work. The number counts what needs
@@ -54,8 +55,8 @@ returns to the list. The other rows lead to their chats.
   question, one that failed, then one that may be stuck. In the row's menu (⋯, a right click or Shift+F10) this is **Open what
   needs you**. **Open Coordinator's overview** is there too, and nowhere else in the sidebar.
 
-In the list each thread has a creature of its own: who it is by body and colour, how it stands by the same squares, an
-amber ring when it asks, red when it failed.
+In the list only a thread at work has a creature: who it is by body and colour, what it does by the squares round it. Nothing
+moves if your system asks for less motion.
 
 Nothing moves if your system asks for less motion.
 

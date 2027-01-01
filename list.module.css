@@ -10,6 +10,14 @@
 
 .list > * {
 	flex: none;
+	/* So that a name and what stands at its end are read as one. */
+	box-sizing: border-box;
+	inline-size: 100%;
+	max-inline-size: 44rem;
+}
+
+.summary + section {
+	margin-block-start: calc(-1 * var(--semantic-dimension-space-gap-medium));
 }
 
 .summary {
@@ -21,6 +29,20 @@
 	background: var(--semantic-color-background-canvas);
 	font: var(--semantic-typography-ui-primary);
 	font-weight: 600;
+}
+
+.order {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--semantic-dimension-space-gap-medium);
+	padding-block: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-x-small);
+	font: var(--semantic-typography-ui-primary);
+	font-weight: 600;
+}
+
+.order h3 {
+	margin: 0;
+	font: inherit;
 }
 
 .head {
@@ -70,8 +92,7 @@
 }
 
 .name,
-.line,
-.mine {
+.line {
 	display: block;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -83,17 +104,19 @@
 }
 
 .line,
-.time {
+.going {
 	color: var(--semantic-color-text-secondary);
 }
 
-.mine {
-	color: var(--semantic-color-text-warning);
+.going {
+	display: flex;
+	flex: none;
+	gap: 0.5ch;
+	font-variant-numeric: tabular-nums;
 }
 
-.time {
-	flex: none;
-	font-variant-numeric: tabular-nums;
+.going[data-working] {
+	color: var(--semantic-color-text-primary);
 }
 
 .question {
@@ -120,11 +143,22 @@
 	color: var(--semantic-color-text-secondary);
 }
 
-.creature,
-.noCreature {
+/* As wide as a creature. The sign stands where a creature's body does. */
+.mark {
+	display: flex;
 	flex: none;
+	align-items: center;
 	inline-size: 40px;
 	block-size: 28px;
+}
+
+.mark > b {
+	inline-size: 26px;
+	color: var(--semantic-color-text-warning);
+	font-size: 1.25rem;
+	font-weight: 800;
+	line-height: 1;
+	text-align: center;
 }
 
 .creature > img {

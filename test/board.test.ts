@@ -120,7 +120,13 @@ describe("the board of work and chats", () => {
 				work("used", ["C"], { standing: { kind: "in-use" } }),
 				work("done", ["D"], { standing: DONE }),
 			],
-			board: { onHold: ["parked", "waiting"], inUse: ["used"], done: ["done"], finished: ["D"] },
+			board: {
+				going: ["waiting, nobody on it"],
+				onHold: ["parked"],
+				inUse: ["used"],
+				done: ["done"],
+				finished: ["D"],
+			},
 		},
 		{
 			what: "chats without work, one of them settled",
@@ -138,7 +144,7 @@ describe("the board of work and chats", () => {
 			assert.deepEqual(parts(boardOf({ threads, asked, work: list }, AT)), { ...EMPTY, ...board });
 		});
 
-	it("GIVEN five things to try, asked one after the other, and a decision WHEN the board is made THEN the three that waited longest are asked, and the others wait where their work stands", () => {
+	it("GIVEN five things to try, asked one after the other, and a decision WHEN the board is made THEN the three that waited longest are asked, and the others wait, each in one place", () => {
 		const tries = ["one", "two", "three", "four", "five"].map((name, i) =>
 			question(name, `${name}?`, `Try it: ${name}`, epochOf(AT + i)),
 		);
@@ -152,7 +158,6 @@ describe("the board of work and chats", () => {
 			...EMPTY,
 			asked: ["chat:one", "chat:two", "chat:three", "chat:decision"],
 			held: ["4", "chat:five"],
-			inUse: ["4"],
 		});
 		assert.equal(needsYou(board), 4);
 	});

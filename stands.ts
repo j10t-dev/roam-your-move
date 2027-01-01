@@ -79,8 +79,3 @@ export function firstWaiting({ asked, failed, long }: Pick<Board, "asked" | "fai
 
 /** A chat that waits for the person; `at`: its question, where it has one they can be brought to. */
 export type Waiting = { readonly session: SessionId; readonly at: AskedAt | undefined };
-
-/** How the creature of `chat` stands; one the person can't see into rests. */
-export function poseIn(stands: ReadonlyMap<SessionId, Stand>, chat: SessionId | undefined): Pose {
-	return (chat === undefined ? undefined : stands.get(chat)?.pose) ?? "resting";
-}

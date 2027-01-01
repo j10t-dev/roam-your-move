@@ -1,104 +1,68 @@
 // A piece of work on the list: its line, and under it once pressed its note, its chats and what can be done with it.
 
-import { Button, Field, IconButton, Input, TextArea } from "@earendil-works/elanor-react";
-import { type Context, type SessionId, sessionOf, type WorkspaceId } from "@earendil-works/pi-roam/v1";
-import {
-	ErrorLine,
-	ExpandLessIcon,
-	ExpandMoreIcon,
-	useAction,
-	useLinks,
-	useMessages,
-} from "@earendil-works/pi-roam/v1/web";
+import { Button, Field, Input, TextArea } from "@earendil-works/elanor-react";
+import { type Context, sessionOf, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { ErrorLine, useAction, useLinks, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type KeyboardEvent, useState } from "react";
 import type { Work, WorkChange } from "./contract.ts";
 import styles from "./list.module.css";
 import { messages } from "./messages.ts";
 import { newWorkId } from "./new-work-id.ts";
-import { Row } from "./rows.tsx";
+import { type Mark, Row } from "./rows.tsx";
 import { isSendKey } from "./send-key.ts";
-import { poseIn, type Stand } from "./stands.ts";
 import type { Thread } from "./threads.ts";
 import type { Plan } from "./use-parts.ts";
 
 /** What a piece of work's row is drawn with. */
 type WorkRowProps = {
 	readonly work: Work;
-	/** The chat at it now. */
-	readonly thread?: Thread | undefined;
+	/** Its place in the order of the work; `undefined`: it has none. */
+	readonly place?: number;
+	/** The chat at it now, and what that is doing. */
+	readonly at?: { readonly thread: Thread; readonly mark: Mark; readonly words: string } | undefined;
 	/** The work it can be moved above or below; `undefined`: it can't. */
 	readonly above?: string | undefined;
 	readonly below?: string | undefined;
 	readonly names: ReadonlyMap<WorkspaceId, string>;
-	readonly stands: ReadonlyMap<SessionId, Stand>;
 	readonly plan: Plan | undefined;
 };
 
 /** See the file's head. */
-export function WorkRow({ work, thread, above, below, names, stands, plan }: WorkRowProps) {
+export function WorkRow({ work, place, at, above, below, names, plan }: WorkRowProps) {
 	const { t } = useMessages(messages);
 	const [open, setOpen] = useState(false);
-	const chat = thread?.session ?? work.chats[0];
 	const action = useAction(plan);
 	const change = (fields: Omit<WorkChange, "id">) =>
 		plan && (() => void action.run((ctx) => plan.change({ id: work.id, ...fields }, ctx)));
-	const mover = (to: Omit<WorkChange, "id"> | undefined, name: string, Icon: typeof ExpandLessIcon) =>
-		to && (
-			<IconButton
-				aria-label={name}
-				density="compact"
-				disabled={action.pending}
-				hierarchy="tertiary"
-				onClick={change(to)}
-			>
-				<Icon />
-			</IconButton>
-		);
+	const going = at === undefined ? { words: t("next") } : { words: at.words, since: at.thread.since };
 	return (
 		<>
 			<Row
-				end={
-					plan && (
-						<>
-							{mover(
-								above === undefined ? undefined : { before: above },
-								t("moveUp", work.title),
-								ExpandLessIcon,
-							)}
-							{mover(
-								below === undefined ? undefined : { after: below },
-								t("moveDown", work.title),
-								ExpandMoreIcon,
-							)}
-						</>
-					)
-				}
-				line={useStandingWords(work, thread)}
-				name={work.title}
+				going={place === undefined ? undefined : going}
+				line={useLine(work)}
+				mark={at?.mark}
+				name={place === undefined ? work.title : `${place}. ${work.title}`}
 				onOpen={() => setOpen(!open)}
 				open={open}
-				// Done work has nobody at it. Else its chat stands here as it does in the sidebar.
-				pose={work.standing.kind === "done" ? undefined : poseIn(stands, chat)}
-				session={chat}
+				session={at?.thread.session ?? work.chats[0]}
 				work={work.id}
 			/>
 			<ErrorLine text={action.error} />
-			{open ? <Details change={change} names={names} plan={plan} work={work} /> : null}
+			{open ? <Details above={above} below={below} change={change} names={names} plan={plan} work={work} /> : null}
 		</>
 	);
 }
 
-function useStandingWords({ standing, note }: Work, thread: Thread | undefined): string {
+/** What is said under a piece of work's name: what it is for, or what became of it. */
+function useLine({ standing, note }: Work): string {
 	const { t } = useMessages(messages);
 	switch (standing.kind) {
 		case "open":
-			return thread === undefined ? t("nobody") : note.split("\n", 1)[0] || t("building");
 		case "in-use":
-			return t("using");
+		case "waiting":
+			return note.split("\n", 1)[0]!;
 		case "parked":
 			return t("parked");
-		case "waiting":
-			return t("waitsFor", standing.for);
 		case "done":
 			return t(standing.by === "person" ? "saidGood" : "done");
 	}
@@ -106,20 +70,24 @@ function useStandingWords({ standing, note }: Work, thread: Thread | undefined):
 
 function Details({
 	work,
+	above,
+	below,
 	names,
 	plan,
 	change,
-}: Pick<WorkRowProps, "work" | "names" | "plan"> & {
+}: Pick<WorkRowProps, "work" | "above" | "below" | "names" | "plan"> & {
 	readonly change: (fields: Omit<WorkChange, "id">) => (() => void) | undefined;
 }) {
 	const { t } = useMessages(messages);
 	const links = useLinks();
 	const [edits, setEdits] = useState(false);
 	if (edits && plan !== undefined) return <EditWork done={() => setEdits(false)} plan={plan} work={work} />;
-	const { kind } = work.standing;
+	const { standing } = work;
+	const { kind } = standing;
 	return (
 		<div className={styles.details} data-your-move-details={work.id}>
 			{work.note === "" ? null : <p className={styles.noteText}>{work.note}</p>}
+			{standing.kind === "waiting" ? <p className={styles.noteText}>{t("waitsFor", standing.for)}</p> : null}
 			<div className={styles.acts}>
 				{work.chats.map((chat) => {
 					const name = names.get(chat);
@@ -136,6 +104,8 @@ function Details({
 				})}
 				{plan === undefined ? null : (
 					<>
+						{above === undefined ? null : <Act onPress={change({ before: above })} words={t("moveUp")} />}
+						{below === undefined ? null : <Act onPress={change({ after: below })} words={t("moveDown")} />}
 						{kind === "in-use" ? <Act onPress={change({ standing: "done" })} words={t("itsGood")} /> : null}
 						{kind === "open" ? <Act onPress={change({ standing: "parked" })} words={t("putOff")} /> : null}
 						{kind === "parked" || kind === "waiting" || kind === "done" ? (

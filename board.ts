@@ -14,11 +14,11 @@ export type Trouble = { readonly thread: Thread; readonly work: Work | undefined
 /** The list's parts, in the order they stand. */
 export type Board = {
 	readonly asked: readonly AskedAbout[];
-	/** Things to try that wait their turn: agents ask without knowing of each other. Their work stands in its own part. */
+	/** Things to try that wait their turn: agents ask without knowing of each other. Each is live, so stands with that. */
 	readonly held: readonly AskedAbout[];
 	readonly failed: readonly Trouble[];
 	readonly long: readonly Trouble[];
-	/** Open work in its order, with the chat at it now; `undefined`: nobody is. */
+	/** Open work and work that waits, in their order, with the chat at it now; `undefined`: nobody is. */
 	readonly going: readonly { readonly work: Work; readonly thread: Thread | undefined }[];
 	/** Chats at something that isn't on the list as open work. */
 	readonly others: readonly Thread[];
@@ -28,6 +28,8 @@ export type Board = {
 	readonly finished: readonly Thread[];
 	/** Done work, the last done first. */
 	readonly done: readonly Work[];
+	/** How many pieces of work there are, the done ones too. */
+	readonly total: number;
 };
 
 /** How many things to try are asked at once. */
@@ -63,9 +65,9 @@ export function boardOf({ threads, asked, work }: BoardFacts, now: number): Boar
 	const failed = troubled(parts.failed);
 	const long = troubled(parts.long);
 
-	const above = new Set([...asks, ...failed, ...long].map((one) => one.work));
+	const above = new Set([...asks, ...held, ...failed, ...long].map((one) => one.work));
 	const below = toDo.filter((one) => !above.has(one));
-	const open = below.filter(({ standing }) => standing.kind === "open");
+	const open = below.filter(({ standing }) => standing.kind === "open" || standing.kind === "waiting");
 	const atWork = new Map(parts.working.map((thread) => [thread.session, thread]));
 	const going = open.map((one) => ({
 		work: one,
@@ -82,14 +84,21 @@ export function boardOf({ threads, asked, work }: BoardFacts, now: number): Boar
 		going,
 		others: parts.working.filter((thread) => !shownAtWork.has(thread)),
 		inUse: below.filter(({ standing }) => standing.kind === "in-use"),
-		onHold: below.filter(({ standing }) => standing.kind === "parked" || standing.kind === "waiting"),
+		onHold: below.filter(({ standing }) => standing.kind === "parked"),
 		finished: parts.finished.filter(({ session }) => !named.has(session)),
 		done: work.filter(({ standing }) => standing.kind === "done").sort((a, b) => doneAt(b) - doneAt(a)),
+		total: work.length,
 	};
 }
 
 function doneAt({ standing }: Work): number {
 	return standing.kind === "done" ? standing.at : 0;
+}
+
+/** What a question wants, without the words that say it is something to try. */
+export function needOf(text: string): string {
+	const need = text.replace(/^try it\s*:?\s*/i, "");
+	return need === "" ? text : need[0]!.toUpperCase() + need.slice(1);
 }
 
 /** How much needs the person: what the number beside the chat counts. */

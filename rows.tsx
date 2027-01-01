@@ -1,4 +1,5 @@
-// The list's lines: a creature, a name, where it stands and since when.
+// The list's lines. Before the name stands one of three things: "!" where it is the reader's turn, a creature where a chat
+// is at work, or nothing. At the end stands how it is going.
 
 import { Button } from "@earendil-works/elanor-react";
 import type { EpochMs, SessionId } from "@earendil-works/pi-roam/v1";
@@ -11,48 +12,56 @@ import styles from "./list.module.css";
 import { messages } from "./messages.ts";
 import type { Thread } from "./threads.ts";
 
-/** One line of the list: who, what, since when. Pressing it opens what is under it, or the thread. */
+/** What stands before a name. `calls`: it is the reader's turn; a pose: its chat is at work, and that is how it stands. */
+export type Mark = { readonly kind: "calls" } | { readonly kind: "working"; readonly pose: Pose };
+
+/** How it is going, and since when. */
+export type Going = { readonly words?: string; readonly since?: EpochMs };
+
+/** One line of the list. Pressing it opens what is under it, or the thread. */
 export function Row({
 	session,
 	name,
 	line,
-	at,
-	pose,
+	mark,
+	going,
 	work,
-	mine = false,
 	open = false,
 	onOpen,
 	end,
 }: {
 	readonly session: SessionId | undefined;
 	readonly name: string;
+	/** What is said under the name; `""`: nothing. */
 	readonly line: string;
-	/** Since when; `undefined`: nothing to say. */
-	readonly at?: EpochMs;
-	/** How the chat's creature stands; `undefined`: no chat, and nothing in its place. */
-	readonly pose?: Pose;
+	readonly mark?: Mark | undefined;
+	readonly going?: Going | undefined;
 	/** The piece of work the line is about. */
-	readonly work?: string;
-	/** Whether the line is something the reader is to do. */
-	readonly mine?: boolean;
+	readonly work?: string | undefined;
 	readonly open?: boolean;
-	/** Opens a question; without it the row leads to its thread. */
+	/** Opens what is under it; without it the row leads to its thread. */
 	readonly onOpen?: () => void;
 	readonly end?: ReactNode;
 }) {
 	const links = useLinks();
 	const inside = (
 		<>
-			{pose === undefined ? null : session === undefined ? (
-				<span className={styles.noCreature} />
-			) : (
-				<CreaturePicture pose={pose} session={session} />
-			)}
+			<span aria-hidden="true" className={styles.mark} data-your-move-mark="">
+				{mark?.kind === "calls" ? <b>!</b> : null}
+				{mark?.kind === "working" && session !== undefined ? (
+					<CreaturePicture pose={mark.pose} session={session} />
+				) : null}
+			</span>
 			<span className={styles.words}>
 				<span className={styles.name}>{name}</span>
-				<span className={mine ? styles.mine : styles.line}>{line}</span>
+				{line === "" ? null : <span className={styles.line}>{line}</span>}
 			</span>
-			{at === undefined ? null : <TimeAgo at={at} className={styles.time} />}
+			{going === undefined ? null : (
+				<span className={styles.going} data-working={mark?.kind === "working" ? "" : undefined}>
+					{going.words}
+					{going.since === undefined ? null : <TimeAgo at={going.since} />}
+				</span>
+			)}
 		</>
 	);
 	return (
@@ -78,20 +87,19 @@ export function Row({
 
 /** A chat's line, which leads to it. `name`: of the work it does, if that is known. */
 export function ThreadRow({
-	thread: { session, name: chat, touchedAt },
+	thread: { session, name: chat },
 	name = chat,
 	line,
-	pose,
-	mine,
+	mark,
+	since,
 	settle,
 	settling,
 }: {
 	readonly thread: Thread;
-	readonly name?: string;
+	readonly name?: string | undefined;
 	readonly line: string;
-	readonly pose: Pose;
-	/** Whether the line is something the reader is to do. */
-	readonly mine: boolean;
+	readonly mark?: Mark;
+	readonly since: EpochMs;
 	readonly settle: (() => void) | undefined;
 	/** Whether one is being settled now: a press would be lost. */
 	readonly settling: boolean;
@@ -99,7 +107,6 @@ export function ThreadRow({
 	const { t } = useMessages(messages);
 	return (
 		<Row
-			at={touchedAt}
 			end={
 				settle && (
 					<Button
@@ -113,10 +120,10 @@ export function ThreadRow({
 					</Button>
 				)
 			}
+			going={{ since }}
 			line={line}
-			mine={mine}
+			mark={mark}
 			name={name}
-			pose={pose}
 			session={session}
 		/>
 	);
