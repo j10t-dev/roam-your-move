@@ -24,6 +24,9 @@ and a picture.
 - **What needs you,** first, each with a yellow "!": every open question you may answer, each thread whose run failed, and each
   thread at one job for 90 minutes or more. The one that waited longest comes first. Under the name stands what it wants.
   Pressing a question opens it right there. Three that begin with "Try it" are asked at a time.
+- **Coming up:** questions you can't act on yet, as something has to happen first: "About 23:00, when Plate F is printed". They
+  have no "!" and aren't counted. At that time, or as soon as the agent says that it is so, they need you like any other. If
+  the agent said nothing by then, the line begins with "If Plate F is printed".
 - **Build order:** the work that is open or waits for something, numbered, with how much of all work is done. Each piece shows
   the first line of its note, which says what it is for, and at the end what its thread is doing and for how long, or "Next".
   Press one to read its note, move it, change it or put it off.
@@ -90,7 +93,7 @@ the tools its agent calls, and kept in the server's memory only.
 - Workspaces inside another keep Roam's icon, and chats in them have no "!", as they aren't in the list either.
 - Roam doesn't say whether a job is stuck or only long, nor when it began. The list goes by what the open page saw, else by
   the thread's last message. A thread you answered hours after it asked can look long once the page is loaded again.
-- Three "Try it" questions are asked at a time here. Roam's Inbox shows them all.
+- Three "Try it" questions are asked at a time here, and some stand under **Coming up**. Roam's Inbox shows them all alike.
 - A question from a thread with several pieces of work, whose agent doesn't say which, stands under the thread's name.
 - Nobody is told when you add or move work. An agent sees it when it next looks.
 - An agent may still ask in its answer's text. The thread then stands under Finished.

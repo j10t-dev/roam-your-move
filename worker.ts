@@ -10,6 +10,7 @@ import {
 	type RequestId,
 	reportError,
 	sessionOf,
+	str,
 	Workspace,
 	WorkspaceId,
 	withTicks,
@@ -27,7 +28,8 @@ import {
 	thingTools,
 	WORKSPACE_FROM,
 } from "@earendil-works/pi-roam/v1/worker/harness";
-import { WorkChange, WorkId, WorkNow, YourMoveId, YourMoveKind } from "./contract.ts";
+import { Question, Until, WorkChange, WorkId, WorkNow, YourMoveId, YourMoveKind } from "./contract.ts";
+import { momentOf } from "./later.ts";
 import { doingNotes } from "./note-doing.ts";
 import { HOW_TO_ASK } from "./prompt.ts";
 
@@ -45,7 +47,7 @@ export default defineFacet((_host, self) => {
 		if (nearest === undefined) return {};
 		return {
 			description: DESCRIPTION,
-			tools: [lookTool(nearest), changeTool(nearest), removeTool(nearest)],
+			tools: [lookTool(nearest), changeTool(nearest), removeTool(nearest), laterTool(nearest), readyTool(nearest)],
 			hooks: [noteQuestion(nearest, here), noteDoing(nearest, agent)],
 			prompt: [{ key: "your-move", render: () => HOW_TO_ASK }],
 		};
@@ -131,6 +133,37 @@ function removeTool(list: HeldThing<typeof YourMoveKind>) {
 		scope: "main",
 		execute: async ({ id }, _api, context) => {
 			await usable(list).remove({ id }, context);
+			return answered({});
+		},
+	});
+}
+
+function laterTool(list: HeldThing<typeof YourMoveKind>) {
+	return defineTool({
+		name: agentTool(YourMoveKind.name, "later"),
+		description:
+			"Says that the person can't act on an open question yet: until `at`, a time with its zone as " +
+			"2027-01-01T23:00Z, it stands under Coming up and calls nobody. `until`: what has to be so first, to be read after " +
+			'"when", as "Plate F is printed". Called again, it moves the time. At `at` the question is theirs, with or ' +
+			"without `ready`. Answers `{}`.",
+		parameters: obj({ question: Question, at: str({ max: 40 }), until: Until }),
+		structuredOutputSchema: obj({}),
+		execute: async ({ question, at, until }, _api, context) => {
+			await usable(list).putOff({ question, at: momentOf(at), until }, context);
+			return answered({});
+		},
+	});
+}
+
+function readyTool(list: HeldThing<typeof YourMoveKind>) {
+	return defineTool({
+		name: agentTool(YourMoveKind.name, "ready"),
+		description:
+			"Says that the person can act now on a question put off with `later`: it calls them at once. Answers `{}`.",
+		parameters: obj({ question: Question }),
+		structuredOutputSchema: obj({}),
+		execute: async ({ question }, _api, context) => {
+			await usable(list).ready({ question }, context);
 			return answered({});
 		},
 	});

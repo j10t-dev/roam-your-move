@@ -2,11 +2,20 @@
 // `partsOf` makes of the chats and the questions. A piece of work takes its chats' place, under the name the person uses.
 // Every chat that isn't settled and every piece of work is somewhere, so none can be missed.
 
-import type { Work } from "./contract.ts";
+import type { Later, Work } from "./contract.ts";
+import { isComing } from "./later.ts";
 import { type Asked, type Parts, partsOf, type Thread } from "./threads.ts";
 
 /** A question, and the work it is about. */
-export type AskedAbout = { readonly asked: Asked; readonly work: Work | undefined };
+export type AskedAbout = {
+	readonly asked: Asked;
+	readonly work: Work | undefined;
+	/** Until when it was put off, where its agent hasn't said since that it is ready. */
+	readonly later: Later | undefined;
+};
+
+/** A question the person can't act on yet. */
+export type Coming = AskedAbout & { readonly later: Later };
 
 /** A chat that needs the person, and the work it does. */
 export type Trouble = { readonly thread: Thread; readonly work: Work | undefined };
@@ -14,6 +23,8 @@ export type Trouble = { readonly thread: Thread; readonly work: Work | undefined
 /** The list's parts, in the order they stand. */
 export type Board = {
 	readonly asked: readonly AskedAbout[];
+	/** What they can't act on yet, soonest first. It calls nobody. */
+	readonly coming: readonly Coming[];
 	/** Things to try that wait their turn: agents ask without knowing of each other. Each is live, so stands with that. */
 	readonly held: readonly AskedAbout[];
 	readonly failed: readonly Trouble[];
@@ -41,11 +52,26 @@ export type BoardFacts = {
 	readonly threads: readonly Thread[];
 	readonly asked: readonly Asked[];
 	readonly work: readonly Work[];
+	readonly later: readonly Later[];
 };
 
 /** The board at `now`. */
-export function boardOf({ threads, asked, work }: BoardFacts, now: number): Board {
-	const parts: Parts = partsOf(threads, asked, now);
+export function boardOf({ threads, asked, work, later }: BoardFacts, now: number): Board {
+	const about = (one: Asked): AskedAbout => ({
+		asked: one,
+		work: work.find(({ questions }) => questions.includes(one.request)),
+		later: later.find(({ question }) => question === one.request),
+	});
+	const coming = asked
+		.map(about)
+		.filter((one): one is Coming => one.later !== undefined && isComing(one.later, now))
+		.sort((a, b) => a.later.at - b.later.at);
+	const isForLater = new Set(coming.map((one) => one.asked));
+	const parts: Parts = partsOf(
+		threads,
+		asked.filter((one) => !isForLater.has(one)),
+		now,
+	);
 	const toDo = work.filter(({ standing }) => standing.kind !== "done");
 	const toDoIn = (chat: Thread["session"] | undefined) =>
 		toDo.filter(({ chats }) => chats.some((one) => one === chat));
@@ -54,10 +80,7 @@ export function boardOf({ threads, asked, work }: BoardFacts, now: number): Boar
 		const [only, ...more] = toDoIn(chat);
 		return more.length === 0 ? only : undefined;
 	};
-	const questions = parts.asked.map((one) => ({
-		asked: one,
-		work: work.find(({ questions }) => questions.includes(one.request)),
-	}));
+	const questions = parts.asked.map(about);
 	// Longest waiting first, as `partsOf` sorts them.
 	const held = questions.filter(({ asked: { text } }) => IS_TRY.test(text)).slice(TRIES_AT_ONCE);
 	const asks = questions.filter((one) => !held.includes(one));
@@ -65,7 +88,7 @@ export function boardOf({ threads, asked, work }: BoardFacts, now: number): Boar
 	const failed = troubled(parts.failed);
 	const long = troubled(parts.long);
 
-	const above = new Set([...asks, ...held, ...failed, ...long].map((one) => one.work));
+	const above = new Set([...asks, ...coming, ...held, ...failed, ...long].map((one) => one.work));
 	const below = toDo.filter((one) => !above.has(one));
 	const open = below.filter(({ standing }) => standing.kind === "open" || standing.kind === "waiting");
 	const atWork = new Map(parts.working.map((thread) => [thread.session, thread]));
@@ -75,9 +98,10 @@ export function boardOf({ threads, asked, work }: BoardFacts, now: number): Boar
 	}));
 	const shownAtWork = new Set(going.map(({ thread }) => thread));
 	// A row of work names its chats; a question's or a failure's names only the one it is from.
-	const named = new Set(below.flatMap(({ chats }) => chats));
+	const named = new Set([...below.flatMap(({ chats }) => chats), ...coming.map((one) => one.asked.session)]);
 	return {
 		asked: asks,
+		coming,
 		held,
 		failed,
 		long,

@@ -211,6 +211,23 @@ export function asking(question: string, choices: readonly string[] = ["Yes", "N
 	return callAnswer("codemode", { code: `return await ${call};` });
 }
 
+/** A thread's answer that asks the owner something they can act on in an hour, when "Plate F is printed". */
+export function askingForLater(question: string, choices: readonly string[] = ["Yes", "No"]): string {
+	const code = [
+		`const { request } = await tools.pi__things__workspace__ask(${JSON.stringify({ question, choices })});`,
+		"store('asked', request);",
+		"const at = new Date(Date.now() + 3600_000).toISOString();",
+		"await tools.j10t__your_move__list__later({ question: request, at, until: 'Plate F is printed' });",
+		"return (await tools.j10t__your_move__list__look({})).map(({ id, now }) => id + ' is ' + now).join();",
+	].join("\n");
+	return callAnswer("codemode", { code });
+}
+
+/** The same thread's answer once the owner can act on it. */
+export const SAYS_READY = callAnswer("codemode", {
+	code: "await tools.j10t__your_move__list__ready({ question: load('asked') }); return 'Said so.';",
+});
+
 /** Sends `text` to `session` as the owner, and waits until its answer contains `answer`. */
 export function say(world: World, session: SessionId, text: string, answer: string): Promise<void> {
 	return asOwner(world, async (ctx) => {

@@ -39,7 +39,8 @@ const CHATS_MAX = 20;
 export const WorkId = str({ min: 1, max: 60, pattern: "^[a-z0-9][a-z0-9-]*$" });
 const Title = str({ min: 1, max: 200 });
 const Note = str({ max: 8_000 });
-const Question = str<RequestId>();
+/** A question's id, as `ask` answers it. */
+export const Question = str<RequestId>();
 
 /**
  * What a person or the coordinator decided about a piece of work. `in-use`: it is live, and the person is to say whether
@@ -70,6 +71,18 @@ export const Work = obj(workFields);
 /** See `Work`. */
 export type Work = Static<typeof Work>;
 
+/** What has to be so before a question can be acted on, as "Plate F is printed". */
+export const Until = str({ min: 1, max: 80 });
+/** A question the person can't act on yet. */
+export const Later = obj({
+	question: Question,
+	/** When it is theirs, whether or not its agent said so by then. */
+	at: EpochMs,
+	until: Until,
+});
+/** See `Later`. */
+export type Later = Static<typeof Later>;
+
 /** What may be asked of a piece of work's standing: when it was done, the server says. */
 export const NewStanding = oneOf("open", "parked", "in-use", "done");
 
@@ -94,7 +107,17 @@ export type WorkChange = Static<typeof WorkChange>;
 /** A piece of work with how it stands now, as agents read it. */
 export const WorkNow = obj({
 	...workFields,
-	now: oneOf("your turn", "failed", "being worked on", "nobody is on it", "waiting", "parked", "in use", "done"),
+	now: oneOf(
+		"your turn",
+		"coming up",
+		"failed",
+		"being worked on",
+		"nobody is on it",
+		"waiting",
+		"parked",
+		"in use",
+		"done",
+	),
 });
 /** See `WorkNow`. */
 export type WorkNow = Static<typeof WorkNow>;
@@ -104,9 +127,9 @@ export const YourMoveView = yourMovePlugin.view("page");
 
 /** Your move in a place. */
 export const YourMoveKind = yourMovePlugin.thing("list", {
-	// Version 1 held nothing, version 2 no doings. Nothing but this plugin holds the kind, so neither is served to older
-	// holders.
-	version: 3,
+	// Version 1 held nothing, 2 no doings, 3 no questions for later. Nothing but this plugin holds the kind, so none is
+	// served to older holders.
+	version: 4,
 	// One in a place. It is beside the chats below that place, so a chat itself can't have one.
 	override: true,
 	appliesOnlyBelow: true,
@@ -114,6 +137,8 @@ export const YourMoveKind = yourMovePlugin.thing("list", {
 	state: {
 		/** The work in the order it is to be done, done work among it. */
 		work: arr(Work),
+		/** Which questions the person can't act on yet. */
+		later: arr(Later),
 		/** What the chats beside it were last seen doing. */
 		doings: map(oneOf(...DOINGS)),
 	},
@@ -124,16 +149,20 @@ export const YourMoveKind = yourMovePlugin.thing("list", {
 		remove: method(obj({ id: WorkId })),
 		/** Notes that `session` asked `question`: it is about the one piece of work that chat still does, if it is one. */
 		asked: method(obj({ session: SessionId, question: Question })),
+		/** Puts an open question off until something has happened; again: until another time. */
+		putOff: method(Later),
+		/** Says that `question` can be acted on now. */
+		ready: method(obj({ question: Question })),
 		/** Notes what the agent that calls it is doing now. */
 		noteDoing: method(obj({ doing: oneOf(...DOINGS) })),
 		/** All work with how it stands now. */
 		look: method(obj({}), arr(WorkNow)),
 	},
 	ticks: {
-		read: { label: messages.message("tickRead"), gives: ["work", "doings"], atLeast: viewer },
+		read: { label: messages.message("tickRead"), gives: ["work", "later", "doings"], atLeast: viewer },
 		plan: {
 			label: messages.message("tickPlan"),
-			gives: ["read", "change", "remove", "asked", "noteDoing", "look"],
+			gives: ["read", "change", "remove", "asked", "putOff", "ready", "noteDoing", "look"],
 			atLeast: participant,
 		},
 	},

@@ -1,6 +1,16 @@
 // The texts people read.
 
+import { formatTime } from "@earendil-works/pi-roam/v1";
 import { yourMovePlugin } from "./plugin.ts";
+
+const CLOCK: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
+const CLOCK_ON_DAY: Intl.DateTimeFormatOptions = { ...CLOCK, weekday: "short", day: "numeric", month: "short" };
+
+/** The time of day, with its day where that isn't today. */
+function clockOf(at: number): string {
+	const isToday = new Date(at).toDateString() === new Date().toDateString();
+	return formatTime(at, isToday ? CLOCK : CLOCK_ON_DAY);
+}
 
 export const messages = yourMovePlugin.messages({
 	en: {
@@ -11,6 +21,9 @@ export const messages = yourMovePlugin.messages({
 		hiddenLine: "Disabled here: chats here and below show no list.",
 		needYou: (count: number) => `${count} ${count === 1 ? "needs" : "need"} you`,
 		nothing: "Nothing needs you",
+		comingUp: "Coming up",
+		comingLine: (at: number, until: string) => `About ${clockOf(at)}, when ${until}`,
+		unconfirmed: (until: string, need: string) => `If ${until}: ${need}`,
 		going: "Build order",
 		progress: (done: number, all: number) => `${done} of ${all} done`,
 		next: "Next",

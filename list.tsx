@@ -95,7 +95,7 @@ function Ready({
 	settle,
 }: Extract<PartsHold, { readonly kind: "ready" }>) {
 	const { t } = useMessages(messages);
-	const { asked, held, failed, long, going, others, inUse, onHold, finished, done, total } = board;
+	const { asked, coming, held, failed, long, going, others, inUse, onHold, finished, done, total } = board;
 	const needs = needsYou(board);
 	// What the reader opened or closed. Until then a question is open only if nothing else needs them: open, it is long, and
 	// would push the rest out of sight.
@@ -130,7 +130,8 @@ function Ready({
 			thread={thread}
 		/>
 	);
-	const question = ({ asked: one, work }: AskedAbout, isHeld = false) => (
+	/** A question's row, and under it the question where it is open. `line`: why it calls nobody yet. */
+	const question = ({ asked: one, work, later }: AskedAbout, line?: string) => (
 		<Fragment key={one.request}>
 			<Row
 				end={
@@ -150,8 +151,8 @@ function Ready({
 						</ToChat>
 					)
 				}
-				line={isHeld ? t("askedLater") : needOf(one.text)}
-				mark={isHeld ? undefined : CALLS}
+				line={line ?? (later === undefined ? needOf(one.text) : t("unconfirmed", later.until, needOf(one.text)))}
+				mark={line === undefined ? CALLS : undefined}
 				name={work?.title ?? one.asker}
 				onOpen={() => setPicked(one.request === open ? null : one.request)}
 				open={one.request === open}
@@ -174,6 +175,11 @@ function Ready({
 					{failed.map((one) => trouble(one, t("failed")))}
 					{long.map((one) => trouble(one, t("long")))}
 				</section>
+			)}
+			{coming.length === 0 ? null : (
+				<Section part="coming" title={t("comingUp")}>
+					{coming.map((one) => question(one, t("comingLine", one.later.at, one.later.until)))}
+				</Section>
 			)}
 			{total === 0 ? null : (
 				<section data-your-move-part="going">
@@ -219,7 +225,7 @@ function Ready({
 					{inUse.map((work) => (
 						<WorkRow key={work.id} names={names} plan={plan} work={work} />
 					))}
-					{held.map((one) => question(one, true))}
+					{held.map((one) => question(one, t("askedLater")))}
 				</Section>
 			)}
 			{onHold.length === 0 ? null : (

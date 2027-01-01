@@ -25,12 +25,13 @@ function question(from: string, id = `${from}?`, text = "Which?", at = AT): Aske
 }
 
 /** Each part of the board by names alone: a piece of work's, or `chat:` and the chat's. */
-function parts({ asked, held, failed, long, going, others, inUse, onHold, finished, done }: Board) {
+function parts({ asked, coming, held, failed, long, going, others, inUse, onHold, finished, done }: Board) {
 	const named = ({ work, thread }: { readonly work: Work | undefined; readonly thread: Thread }) =>
 		work?.id ?? `chat:${thread.name}`;
 	const ids = (list: readonly Work[]) => list.map(({ id }) => id);
 	return {
 		asked: asked.map(({ asked, work }) => work?.id ?? `chat:${asked.asker}`),
+		coming: coming.map(({ asked, work }) => work?.id ?? `chat:${asked.asker}`),
 		held: held.map(({ asked, work }) => work?.id ?? `chat:${asked.asker}`),
 		failed: failed.map(named),
 		long: long.map(named),
@@ -44,6 +45,7 @@ function parts({ asked, held, failed, long, going, others, inUse, onHold, finish
 }
 const EMPTY = {
 	asked: [],
+	coming: [],
 	held: [],
 	failed: [],
 	long: [],
@@ -141,7 +143,7 @@ describe("the board of work and chats", () => {
 		},
 	])
 		it(`GIVEN ${what} WHEN the board is made THEN each stands where the person looks for it`, () => {
-			assert.deepEqual(parts(boardOf({ threads, asked, work: list }, AT)), { ...EMPTY, ...board });
+			assert.deepEqual(parts(boardOf({ threads, asked, work: list, later: [] }, AT)), { ...EMPTY, ...board });
 		});
 
 	it("GIVEN five things to try, asked one after the other, and a decision WHEN the board is made THEN the three that waited longest are asked, and the others wait, each in one place", () => {
@@ -152,7 +154,7 @@ describe("the board of work and chats", () => {
 		const four = work("4", ["four"], { standing: { kind: "in-use" }, questions: ["four?" as RequestId] });
 		const threads = [...tries, decision].map(({ asker }) => chat(asker));
 
-		const board = boardOf({ threads, asked: [decision, ...tries.toReversed()], work: [four] }, AT);
+		const board = boardOf({ threads, asked: [decision, ...tries.toReversed()], work: [four], later: [] }, AT);
 
 		assert.deepEqual(parts(board), {
 			...EMPTY,
@@ -162,12 +164,47 @@ describe("the board of work and chats", () => {
 		assert.equal(needsYou(board), 4);
 	});
 
+	describe("GIVEN a question to try that waits for a print", () => {
+		const threads = [chat("splint"), chat("busy", "working")];
+		const splint = work("splint", ["splint"], {
+			standing: { kind: "in-use" },
+			questions: ["fit" as RequestId],
+		});
+		const asked = [question("splint", "fit", "Try it: put it on"), question("busy", "other")];
+		const later = [
+			{ question: "fit" as RequestId, at: epochOf(AT + 60_000), until: "Plate F is printed" },
+			{ question: "other" as RequestId, at: epochOf(AT + 30_000), until: "the paint is here" },
+		];
+		const facts = { threads, asked, work: [splint], later };
+
+		it("WHEN it isn't time THEN it is coming up, soonest first, calls nobody, and its chat at work still shows", () => {
+			const board = boardOf(facts, AT);
+
+			assert.deepEqual(parts(board), { ...EMPTY, coming: ["chat:busy", "splint"], others: ["busy"] });
+			assert.equal(needsYou(board), 0);
+		});
+
+		it("WHEN its time has come THEN it is the person's, and known not to be confirmed", () => {
+			const board = boardOf(facts, AT + 60_000);
+
+			assert.deepEqual(parts(board), { ...EMPTY, asked: ["splint", "chat:busy"] });
+			assert.equal(board.asked[0]!.later?.until, "Plate F is printed");
+		});
+
+		it("WHEN its agent said that it is ready THEN it is the person's like any other", () => {
+			const board = boardOf({ ...facts, later: [] }, AT);
+
+			assert.deepEqual(parts(board), { ...EMPTY, asked: ["splint", "chat:busy"] });
+			assert.equal(board.asked[0]!.later, undefined);
+		});
+	});
+
 	it("GIVEN work done one after the other WHEN the board is made THEN the last done is first", () => {
 		const list = [
 			work("first", [], { standing: DONE }),
 			work("last", [], { standing: { ...DONE, at: epochOf(AT + 1) } }),
 		];
 
-		assert.deepEqual(parts(boardOf({ threads: [], asked: [], work: list }, AT)).done, ["last", "first"]);
+		assert.deepEqual(parts(boardOf({ threads: [], asked: [], work: list, later: [] }, AT)).done, ["last", "first"]);
 	});
 });

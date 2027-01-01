@@ -1,3 +1,11 @@
+## [0.8.0]
+
+### Added
+
+- **Coming up:** a question you can't act on yet, because something has to happen first, such as a print. It says when, and
+  calls nobody until then, also not in the sidebar. You can read and answer it early. Agents put a question off and say when
+  it is ready.
+
 ## [0.7.0]
 
 ### Added

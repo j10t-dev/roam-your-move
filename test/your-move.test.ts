@@ -22,11 +22,13 @@ import {
 	answerQuestionOf,
 	askFromPluginCode,
 	asking,
+	askingForLater,
 	hideFromAbove,
 	modelAnswering,
 	offersYourMove,
 	pluginFolders,
 	questionOf,
+	SAYS_READY,
 	say,
 	settleAll,
 	startWork,
@@ -391,6 +393,49 @@ describe("the work", () => {
 		await browser.wait(`${workRow("tabs")}?.textContent.startsWith("!Tabs openOpen a tab.")`);
 		await browser.wait(`${workRow("strip")}?.textContent === "1. Tab stripNext"`);
 		assert.equal(await browser.evaluate(`document.querySelectorAll("[data-your-move] [data-pose]").length`), 0);
+	});
+
+	it("GIVEN a question that waits for a print WHEN its agent puts it off, and later says that it is ready THEN it is quiet and can be read, and then it calls", async () => {
+		const answers = [askingForLater("Try it: put the splint on.", GOOD), "I asked.", SAYS_READY, "It is printed."];
+		const at = await workshop(world, [], answers);
+		const list = await addYourMove(world, at.place);
+		await withWork(world, { place: at.place, list }, async (plan, ctx) => {
+			await plan.change({ id: "fit", title: "Fit check", standing: "in-use", chats: [at.done] }, ctx);
+		});
+		await say(world, at.done, "Do it", "fit is coming up");
+		await openChat(at.coordinator);
+		await browser.click(CHIP);
+
+		await summary("Nothing needs you");
+		await number(0);
+		const quiet = `[data-your-move-part="coming"] [data-your-move-work="fit"]`;
+		await browser.wait(
+			`/^Fit checkAbout .*\\d\\d:\\d\\d, when Plate F is printed$/.test(document.querySelector('${quiet}')?.textContent)`,
+		);
+		assert.equal(await mark(at.done), "");
+		await browser.click(`${quiet} button`);
+		await browser.wait(`document.querySelector("${QUESTION}")?.textContent.includes("put the splint on")`);
+
+		await say(world, at.done, "Is it printed?", "It is printed.");
+
+		await number(1);
+		await browser.wait(`${SAID(at.done)} === "Fit check|Put the splint on."`);
+		assert.equal(await mark(at.done), "!");
+	});
+
+	it("GIVEN a question put off that is about no work WHEN the person answers it early THEN nothing of it is kept", async () => {
+		const at = await workshop(world, [], [askingForLater("Does it fit?"), "I asked.", "Thanks."]);
+		const list = await addYourMove(world, at.place);
+		await say(world, at.done, "Do it", "I asked.");
+		const keeps = (many: number) =>
+			withWork(world, { place: at.place, list }, (plan, ctx) =>
+				until(plan.later, (later) => later.length === many, within(`${many} put off`, ctx)),
+			);
+		await keeps(1);
+
+		await answerQuestionOf(world, at.done, "Yes");
+
+		await keeps(0);
 	});
 
 	it("GIVEN a thread that Coordinator has a line of WHEN the list opens THEN its work shows its note, and no line of a chat's is there", async () => {

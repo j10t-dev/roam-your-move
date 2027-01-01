@@ -15,9 +15,10 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { RequestOutcomeOf } from "@earendil-works/pi-roam/v1/server";
 import { YourMoveId } from "./contract.ts";
+import { withoutLater } from "./later.ts";
 import { yourMovePlugin } from "./plugin.ts";
 import { afterAnswer } from "./work-list.ts";
-import { WorkValue } from "./work-value.ts";
+import { LaterValue, WorkValue } from "./work-value.ts";
 
 /** The follower of one list's questions: holding it keeps it at work. */
 export const Answers = yourMovePlugin.local("answers", { version: 1, params: { list: YourMoveId }, members: {} });
@@ -29,6 +30,7 @@ const RETRY_MS = 30_000;
 export function serveAnswers(host: FacetHost<PiRoamPrincipal>): void {
 	host.serve(Answers, ({ list }, self) => {
 		const work = WorkValue.at(self, list);
+		const later = LaterValue.at(self, list);
 		const followed = new Set<RequestId>();
 		let live: Ctx<PiRoamPrincipal> | undefined;
 		const follow = async (question: RequestId, ctx: Ctx<PiRoamPrincipal>): Promise<void> => {
@@ -37,6 +39,7 @@ export function serveAnswers(host: FacetHost<PiRoamPrincipal>): void {
 				const outcome = await until(asked.outcome, ({ kind }) => kind !== "open", ctx);
 				const answer = outcome.kind === "resolved" ? textOf(outcome.result) : undefined;
 				await work.update((now) => [...afterAnswer(now, { question, answer }, epochNow())], ctx);
+				await later.update((now) => withoutLater(now, question), ctx);
 			} finally {
 				asked.release();
 			}
@@ -57,13 +60,18 @@ export function serveAnswers(host: FacetHost<PiRoamPrincipal>): void {
 		const followNew = (): void => {
 			if (live === undefined) return;
 			const ctx = live;
-			for (const question of work.value.value.flatMap(({ questions }) => questions)) {
+			const open = [
+				...work.value.value.flatMap(({ questions }) => questions),
+				...later.value.value.map(({ question }) => question),
+			];
+			for (const question of open) {
 				if (followed.has(question)) continue;
 				followed.add(question);
 				void followUntilTaken(question, ctx).finally(() => followed.delete(question));
 			}
 		};
 		self.on(work.value, followNew);
+		self.on(later.value, followNew);
 		self.onLive(async (ctx) => {
 			live = ctx;
 			followNew();

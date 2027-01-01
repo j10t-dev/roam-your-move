@@ -35,7 +35,7 @@ function stands(
 	}: { asked?: readonly Asked[]; chief?: Thread; doings?: Record<string, Doing> } = {},
 ) {
 	const all = chief?.state === "failed" ? [...threads, chief] : threads;
-	const board = boardOf({ threads: all, asked, work: [] }, NOW);
+	const board = boardOf({ threads: all, asked, work: [], later: [] }, NOW);
 	return Object.fromEntries(standsOf({ board, threads, chief, doings }));
 }
 
@@ -100,7 +100,7 @@ it("GIVEN a main chat that asks WHEN read THEN it stands as any other", () => {
 
 describe("the chat to go to first", () => {
 	const first = (threads: readonly Thread[], asked: readonly Asked[] = []) =>
-		firstWaiting(boardOf({ threads, asked, work: [] }, NOW))?.session;
+		firstWaiting(boardOf({ threads, asked, work: [], later: [] }, NOW))?.session;
 
 	it("GIVEN several questions and a failure WHEN looked for THEN it is the chat whose question waited longest", () => {
 		const threads = [thread("a", "failed"), thread("b", "resting"), thread("c", "resting")];

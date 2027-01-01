@@ -17,8 +17,10 @@ import {
 import {
 	addYourMove,
 	asking,
+	askingForLater,
 	plainWorkspace,
 	pluginFolders,
+	SAYS_READY,
 	say,
 	settleAll,
 	startWork,
@@ -67,12 +69,28 @@ describe("a chat's row in the sidebar", () => {
 		await browser.wait(`location.pathname.includes("/${at.done}")`);
 	});
 
+	it('GIVEN a chat whose question waits for a print WHEN the sidebar shows THEN it has no "!" until its agent says that it is ready', async () => {
+		const answers = [askingForLater("Does it fit?"), "I asked.", SAYS_READY, "It is printed."];
+		const at = await workshop(world, [], answers, [asking("Ship it?"), "I asked too."]);
+		await addYourMove(world, at.place);
+		await say(world, at.done, "Do it", "I asked.");
+		await say(world, at.open, "Do it", "I asked too.");
+		await openChat(at.coordinator);
+		await calls(at.open);
+		assert.equal(await browser.evaluate(CALLS(at.done)), false);
+
+		await say(world, at.done, "Is it printed?", "It is printed.");
+
+		await calls(at.done);
+	});
+
 	it('GIVEN a chat that asks WHEN its "!" is pointed at and pressed THEN it stays, and the chat opens', async () => {
 		const at = await workshop(world, [], [asking("Ship it?"), "I asked."]);
 		await addYourMove(world, at.place);
 		await say(world, at.done, "Do it", "I asked.");
 		await openChat(at.coordinator);
 		await calls(at.done);
+		await atRest(rowOf(at.done));
 		const sign = await browser.box(`div:has(> [data-coding-row="${at.done}"]) [data-coding-status]`);
 		const [x, y] = [sign.x + sign.width / 2, sign.y + sign.height / 2];
 
@@ -92,9 +110,9 @@ describe("a chat's row in the sidebar", () => {
 		await openChat(at.coordinator);
 
 		await browser.wait(`${signOf(at.done)}?.querySelector('[data-session-mark="failed"]') != null`);
-		await browser.click(`[data-coding-fold="${at.place}"]`);
+		await pressFold(at.place);
 		await browser.wait(FOLDED_CALLS(at.place));
-		await browser.click(`[data-coding-fold="${at.place}"]`);
+		await pressFold(at.place);
 
 		await browser.wait(`${signOf(at.done)}?.querySelector('[data-session-mark="failed"]') != null`);
 		assert.equal(await browser.evaluate(CALLS(at.done)), false);
@@ -119,7 +137,7 @@ describe("a workspace's row in the sidebar", () => {
 
 		await openChat(at.open);
 		await browser.wait(HAS_CREATURE(at.place));
-		await browser.click(`[data-coding-fold="${at.place}"]`);
+		await pressFold(at.place);
 		await browser.wait(`${rowOf(at.open)} === null`);
 		await browser.click(`[data-coding-row="${at.place}"]`);
 
@@ -154,12 +172,13 @@ describe("a workspace's row in the sidebar", () => {
 		await calls(at.coordinator);
 		const middle = (element: string) =>
 			`(() => { const { top, height } = ${element}.getBoundingClientRect(); return Math.round(top + height / 2); })()`;
-		assert.equal(
-			await browser.evaluate(middle(signOf(at.coordinator))),
-			await browser.evaluate(middle(`${rowOf(at.place)}.parentElement`)),
+		// Both at one moment: rows above may still come in.
+		const [sign, row] = await browser.evaluate<[number, number]>(
+			`[${middle(signOf(at.coordinator))}, ${middle(`${rowOf(at.place)}.parentElement`)}]`,
 		);
+		assert.equal(sign, row);
 
-		await browser.click(`[data-coding-fold="${at.place}"]`);
+		await pressFold(at.place);
 
 		await browser.wait(FOLDED_CALLS(at.place));
 	});
@@ -180,7 +199,7 @@ describe("a workspace's row in the sidebar", () => {
 		// Awake, since something in it works.
 		assert.equal(await browser.evaluate(IS_ASLEEP(at.place)), false);
 
-		await browser.click(`[data-coding-fold="${at.place}"]`);
+		await pressFold(at.place);
 
 		await browser.wait(`${kids} === 0`);
 	});
@@ -218,7 +237,7 @@ describe("a workspace's row in the sidebar", () => {
 		await say(world, at.open, "Do it", "I asked.");
 		await openChat(at.coordinator);
 		await browser.wait(HAS_CREATURE(at.place));
-		await browser.click(`[data-coding-fold="${at.place}"]`);
+		await pressFold(at.place);
 		await browser.wait(FOLDED_CALLS(at.place));
 
 		await pressSign(at.place);
@@ -248,7 +267,7 @@ describe("a workspace's row in the sidebar", () => {
 		await say(world, at.done, "Do it", "I asked.");
 		await openChat(at.open);
 		await browser.wait(HAS_CREATURE(at.place));
-		await browser.click(`[data-coding-fold="${at.place}"]`);
+		await pressFold(at.place);
 		await browser.wait(FOLDED_CALLS(at.place));
 		const item = (name: string) => `document.querySelector('[data-coding-action="j10t.your-move.${name}"]')`;
 
@@ -280,7 +299,7 @@ describe("a workspace's row in the sidebar", () => {
 		await calls(at.done);
 		assert.equal(await browser.evaluate(FOLDED_CALLS(at.place)), false);
 
-		await browser.click(`[data-coding-fold="${at.place}"]`);
+		await pressFold(at.place);
 
 		await browser.wait(FOLDED_CALLS(at.place));
 	});
@@ -315,7 +334,7 @@ it('GIVEN a phone WHEN the drawer opens THEN the chat that asks has its "!", the
 	assert.equal(await browser.evaluate(inside), true);
 	assert.equal(await browser.evaluate("document.documentElement.scrollWidth"), PHONE.width);
 
-	await browser.click(`[data-coding-fold="${at.place}"]`);
+	await pressFold(at.place);
 
 	await browser.wait(IS_MARK(`${rowOf(at.place)}?.parentElement.lastElementChild`, "::before"));
 
@@ -342,8 +361,29 @@ const FOLDED_CALLS = (id: string) =>
 const ROAMS_SIGN = (id: string) =>
 	`[...${signOf(id)}.parentElement.querySelectorAll("[data-session-mark], [data-coding-status] + *")].some((sign) => sign.getBoundingClientRect().width > 2)`;
 
+/** Brings `element` in sight and waits until it stands still: the other cases' workspaces above it change, and move it. */
+async function atRest(element: string): Promise<void> {
+	await browser.wait(`(() => {
+		const found = ${element};
+		if (!found) return false;
+		found.scrollIntoView({ block: "nearest" });
+		const { top } = found.getBoundingClientRect();
+		const now = performance.now();
+		if (window.stoodAt?.top !== top) window.stoodAt = { top, since: now };
+		return now - window.stoodAt.since > 300;
+	})()`);
+}
+
+/** Folds or unfolds `place`. Not with the mouse: the other cases' workspaces above it change, and it moves from under it. */
+async function pressFold(place: string): Promise<void> {
+	const arrow = `document.querySelector('[data-coding-fold="${place}"]')`;
+	await browser.wait(`${arrow} !== null`);
+	await browser.evaluate(`${arrow}.click()`);
+}
+
 /** Presses the sign at the end of the folded row of `place`, where it is seen. */
 async function pressSign(place: string): Promise<void> {
+	await atRest(rowOf(place));
 	// On a phone it stands before the cell of the ⋯, on a desktop in it.
 	const { x, y } = await browser.evaluate<{ x: number; y: number }>(
 		`(() => { const end = ${rowOf(place)}.parentElement.lastElementChild; const { left, right, top, height } = end.getBoundingClientRect(); const isInCell = end.querySelector(":scope > span > span > [data-coding-more]") !== null; return { x: isInCell ? right - 10 : left + 10, y: top + height / 2 }; })()`,

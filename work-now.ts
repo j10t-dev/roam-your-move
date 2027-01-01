@@ -3,6 +3,7 @@
 
 import {
 	type Ctx,
+	epochNow,
 	type PiRoamPrincipal,
 	type RequestId,
 	type SessionId,
@@ -13,17 +14,21 @@ import {
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { RequestOutcomeOf } from "@earendil-works/pi-roam/v1/server";
-import type { Work, WorkNow, YourMoveId } from "./contract.ts";
+import type { Later, Work, WorkNow, YourMoveId } from "./contract.ts";
+import { isComing } from "./later.ts";
 
 /** What a chat does, as far as its workspace's list says. */
 export type ChatState = "failed" | "working" | "resting";
 
-/** How `work` stands, `asks` while a question about it is open. */
+/** How `work` stands. `asks`: a question about it is open, and the person can act on it or will later. */
 export function nowOf(
 	{ standing, chats }: Pick<Work, "standing" | "chats">,
-	{ asks, stateOf }: { readonly asks: boolean; readonly stateOf: (chat: SessionId) => ChatState | undefined },
+	{
+		asks,
+		stateOf,
+	}: { readonly asks: "now" | "later" | undefined; readonly stateOf: (chat: SessionId) => ChatState | undefined },
 ): WorkNow["now"] {
-	if (asks) return "your turn";
+	if (asks !== undefined) return asks === "now" ? "your turn" : "coming up";
 	const states = chats.map(stateOf);
 	switch (standing.kind) {
 		case "done":
@@ -41,16 +46,21 @@ export function nowOf(
 }
 
 /** All of `work`, the list `thing`'s, with how it stands. */
-export async function lookAt(thing: YourMoveId, work: readonly Work[], root: Ctx<PiRoamPrincipal>): Promise<WorkNow[]> {
+export async function lookAt(
+	thing: YourMoveId,
+	{ work, later }: { readonly work: readonly Work[]; readonly later: readonly Later[] },
+	root: Ctx<PiRoamPrincipal>,
+): Promise<WorkNow[]> {
+	const now = epochNow();
+	const coming = new Set(later.filter((one) => isComing(one, now)).map(({ question }) => question));
 	const states = await chatStates(await placeOf(thing, root), root);
 	return Promise.all(
-		work.map(async (one) => ({
-			...one,
-			now: nowOf(one, {
-				asks: (await Promise.all(one.questions.map((question) => isOpen(question, root)))).includes(true),
-				stateOf: (chat) => states.get(chat),
-			}),
-		})),
+		work.map(async (one) => {
+			const isOpenNow = await Promise.all(one.questions.map((question) => isOpen(question, root)));
+			const open = one.questions.filter((_, at) => isOpenNow[at]);
+			const asks = open.length === 0 ? undefined : open.every((question) => coming.has(question)) ? "later" : "now";
+			return { ...one, now: nowOf(one, { asks, stateOf: (chat) => states.get(chat) }) };
+		}),
 	);
 }
 
@@ -69,7 +79,8 @@ async function chatStates(place: WorkspaceId, root: Ctx<PiRoamPrincipal>): Promi
 	}
 }
 
-async function isOpen(question: RequestId, root: Ctx<PiRoamPrincipal>): Promise<boolean> {
+/** Whether `question` still waits for an answer. */
+export async function isOpen(question: RequestId, root: Ctx<PiRoamPrincipal>): Promise<boolean> {
 	const asked = await root.get(RequestOutcomeOf, { request: question });
 	try {
 		return (await until(asked.outcome, () => true, root)).kind === "open";
