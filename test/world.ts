@@ -17,6 +17,7 @@ import {
 	Question,
 	type Reference,
 	Request,
+	type RequestId,
 	RequestInbox,
 	type SessionId,
 	sessionOf,
@@ -170,14 +171,21 @@ export function withWork<T>(
 type WorkPlan = NonNullable<ReturnType<typeof planOf>>;
 const planOf = (held: Reference<typeof YourMoveKind.contract>) => withTicks(held, "plan");
 
-/** Answers what `session` asks the owner with `text`, with no page. */
-export function answerQuestionOf(world: World, session: SessionId, text: string): Promise<void> {
+/** What `session` asks the owner. */
+export function questionOf(world: World, session: SessionId): Promise<RequestId> {
 	return asOwner(world, async (ctx) => {
 		const inbox = await ctx.get(RequestInbox, {});
 		const { rows } = await inbox.actionablePage({ limit: 100 }, ctx);
-		const asked = rows.find(({ conversation }) => conversation?.session === session)!;
-		await withTicks(await ctx.get(Request, { request: asked.request }), "respond")!.answer({ answer: { text } }, ctx);
+		return rows.find(({ conversation }) => conversation?.session === session)!.request;
 	});
+}
+
+/** Answers what `session` asks the owner with `text`, with no page. */
+export async function answerQuestionOf(world: World, session: SessionId, text: string): Promise<void> {
+	const request = await questionOf(world, session);
+	await asOwner(world, async (ctx) =>
+		withTicks(await ctx.get(Request, { request }), "respond")!.answer({ answer: { text } }, ctx),
+	);
 }
 
 /** Whether "+ New" offers the owner a Your move at `workspace`. */
