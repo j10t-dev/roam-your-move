@@ -6,14 +6,17 @@ import type { EpochMs, SessionId } from "@earendil-works/pi-roam/v1";
 import { useLinks, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { ReactNode } from "react";
-import type { Pose } from "./creature.ts";
+import type { Doing, Looks } from "./creature.ts";
 import { CreaturePicture } from "./creature-picture.tsx";
 import styles from "./list.module.css";
 import { messages } from "./messages.ts";
 import type { Thread } from "./threads.ts";
 
-/** What stands before a name. `calls`: it is the reader's turn; a pose: its chat is at work, and that is how it stands. */
-export type Mark = { readonly kind: "calls" } | { readonly kind: "working"; readonly pose: Pose };
+/** What stands before a name. `calls`: it is the reader's turn; `doing`: its chat is at work at
+ * that, drawn as its workspace's creature, whose `looks` they are. */
+export type Mark =
+	| { readonly kind: "calls" }
+	| { readonly kind: "working"; readonly looks: Looks; readonly doing: Doing };
 
 /** How it is going, and since when. */
 export type Going = { readonly words?: string; readonly since?: EpochMs };
@@ -48,9 +51,7 @@ export function Row({
 		<>
 			<span aria-hidden="true" className={styles.mark} data-your-move-mark="">
 				{mark?.kind === "calls" ? <b>!</b> : null}
-				{mark?.kind === "working" && session !== undefined ? (
-					<CreaturePicture pose={mark.pose} session={session} />
-				) : null}
+				{mark?.kind === "working" ? <CreaturePicture doing={mark.doing} looks={mark.looks} /> : null}
 			</span>
 			<span className={styles.words}>
 				<span className={styles.name}>{name}</span>

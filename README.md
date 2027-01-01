@@ -47,18 +47,20 @@ returns to the list. The other rows lead to their chats.
 - **A "!"** stands at the end of a chat's row when it asks you something, or has been at one job for 90 minutes. It takes the
   place of Roam's own sign, so a row never has two. A folded workspace has it when anything in it needs you, a failed run
   too. All other signs are Roam's: a red dot for a failed run, a blue one for news, the swirl for work.
-- **Each workspace has one creature,** in the place of its icon. Beside it, while the workspace is open, stands a child for
-  each thread at work, half its size. Above four it is three and a number. Folded, nothing moves.
+- **Each workspace has one creature,** in the place of its icon. It sleeps while nothing in the workspace works. In an open
+  workspace a child stands at its side for each thread at work. Above four it is three and a number. Folded, nothing moves.
 - **A workspace and its main chat,** which Coordinator makes, are one row. Press it to open the chat; the arrow beside the
   name folds the threads. The chat's own sign or time stands at the row's end.
 - **On the "!" of a folded workspace** a press opens the chat that has waited longest for you, at its question; without a
   question, one that failed, then one that may be stuck. In the row's menu (⋯, a right click or Shift+F10) this is **Open what
   needs you**. **Open Coordinator's overview** is there too, and nowhere else in the sidebar.
 
-In the list only a thread at work has a creature: who it is by body and colour, what it does by the squares round it. Nothing
-moves if your system asks for less motion.
+In the list only a thread at work has a creature: its workspace's, and the squares round it say what it does. Nothing moves
+if your system asks for less motion.
 
-Nothing moves if your system asks for less motion.
+**A creature of its own** for a workspace is a drawing in text, in `creature-bodies.ts` (`DESIGNS`): an entry with a word of
+the workspace's name, its colours, 12 by 11 squares for it and 8 by 7 for its child. Ask an agent for one: a machine that is
+what the workspace does. A workspace without one gets a machine by its id.
 
 ## How it works
 

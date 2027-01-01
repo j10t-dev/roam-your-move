@@ -1,23 +1,63 @@
-// The creatures' bodies, in cells. Our own drawings. Each has one thing of its own that is not the same on both sides, so
-// that they are told apart by outline, and a screen for a face.
+// The creatures' bodies, in cells. Our own drawings, and all of them machines. Each has one thing of its own that is not the
+// same on both sides, so that they are told apart by outline, and a screen for a face.
+
+import { type Paint, paintOf } from "./creature-paint.ts";
 
 /** One body. `rows`: `m` its colour, `d` the darker, `s` the screen, `.` nothing. */
 export type Body = {
+	/** 12 by at most 11. */
 	readonly rows: readonly string[];
 	/** The eyes' upper row, and the left cell of the left one. */
 	readonly eyes: { readonly x: number; readonly y: number };
 	/** The first of the two rows that go when it sinks down. */
 	readonly fold: number;
+	/** Its children: 8 by 7. */
+	readonly small: Small;
 };
 
-const body = (x: number, y: number, fold: number, ...rows: string[]): Body => ({ rows, eyes: { x, y }, fold });
+/** A body's child. `row` is drawn as one of `varied`, which is what it has of its own. */
+export type Small = {
+	readonly rows: readonly string[];
+	/** The eyes' upper row, and the cell of each. */
+	readonly eyes: { readonly y: number; readonly left: number; readonly right: number };
+	readonly row: number;
+	readonly varied: readonly string[];
+};
 
+const body = (x: number, y: number, fold: number, small: Small, ...rows: string[]): Body => ({
+	rows,
+	eyes: { x, y },
+	fold,
+	small,
+});
+const small = (left: number, right: number, y: number, row: number, varied: string[], ...rows: string[]): Small => ({
+	rows,
+	eyes: { y, left, right },
+	row,
+	varied,
+});
+
+/** For workspaces nobody has drawn one for yet, and for chats: picked by their id. */
 export const BODIES: readonly Body[] = [
 	// A machine with one bent aerial.
 	body(
 		3,
 		5,
 		7,
+		small(
+			2,
+			5,
+			2,
+			0,
+			["......d.", ".d......", "...d...."],
+			"......d.",
+			".mmmmmm.",
+			"mssssssm",
+			"mssssssm",
+			"mmmmmmmm",
+			".mmmmmm.",
+			".d....d.",
+		),
 		".........dd.",
 		".........d..",
 		".mmmmmmmmmm.",
@@ -30,28 +70,25 @@ export const BODIES: readonly Body[] = [
 		".mmmmmmmmmm.",
 		"..dd....dd..",
 	),
-	// A ghost whose hem has come loose on one side.
-	body(
-		3,
-		4,
-		6,
-		"...mmmmm....",
-		"..mmmmmmmm..",
-		".mmmmmmmmmm.",
-		".mssssssssm.",
-		".mssssssssm.",
-		".mssssssssm.",
-		".mmmmmmmmmm.",
-		".mmmmmmmmmm.",
-		".mmmmmmmmmm.",
-		".mm.mmm.mmmm",
-		".m...m...mmm",
-	),
 	// A box with one horn.
 	body(
 		3,
 		5,
 		8,
+		small(
+			2,
+			5,
+			2,
+			0,
+			[".d......", "....d...", "......d."],
+			".d......",
+			"mmmmmmmm",
+			"mssssssm",
+			"mssssssm",
+			"mmmmmmmm",
+			"mmmmmmmm",
+			"mm...m..",
+		),
 		".d..........",
 		".ddd........",
 		".mmmmmmmmmm.",
@@ -69,6 +106,20 @@ export const BODIES: readonly Body[] = [
 		3,
 		3,
 		1,
+		small(
+			2,
+			5,
+			2,
+			6,
+			[".d....d.", "..d..d..", ".d..d..."],
+			"...mm...",
+			".mmmmmm.",
+			"mssssssm",
+			"mssssssm",
+			"mmmmmmmm",
+			"dddddddd",
+			".d....d.",
+		),
 		"....mmmm....",
 		"..mmmmmmmm..",
 		".mmssssssmm.",
@@ -85,6 +136,20 @@ export const BODIES: readonly Body[] = [
 		2,
 		5,
 		8,
+		small(
+			1,
+			4,
+			2,
+			0,
+			["...dd...", "..d.....", "...d...."],
+			"...dd...",
+			".mmmmm.m",
+			"ssssssmm",
+			"ssssssm.",
+			"mmmmmmm.",
+			"mmmmmmm.",
+			".ddddd..",
+		),
 		"....dd......",
 		"..mmmmmm....",
 		".mmmmmmmm.mm",
@@ -102,6 +167,20 @@ export const BODIES: readonly Body[] = [
 		3,
 		5,
 		8,
+		small(
+			2,
+			5,
+			2,
+			0,
+			[".d...d..", "..d.....", ".....d.."],
+			".d...d..",
+			"mmmmmmmm",
+			"mssssssd",
+			"mssssssm",
+			"mmmmmmmm",
+			"mmmmmmmm",
+			".d....d.",
+		),
 		".d..........",
 		"..d....d....",
 		"mmmmmmmmmmmm",
@@ -113,38 +192,159 @@ export const BODIES: readonly Body[] = [
 		"mmmmmmmmmmmm",
 		".dd......dd.",
 	),
-	// A mushroom whose cap sits askew.
-	body(
-		4,
-		6,
-		2,
-		"...mmmmm....",
-		"..mmmmmmmm..",
-		".mmmmmmmmmmm",
-		"mmmmmmmmmmmm",
-		"mmmmmmmmmmm.",
-		"mm.dssssssd.",
-		"...dssssssd.",
-		"...dssssssd.",
-		"...dssssssd.",
-		"...dddddddd.",
-		"...dddddd...",
-	),
-	// A comb that has lost a tooth.
-	body(
-		3,
-		5,
-		7,
-		".m.m....m.m.",
-		".m.m.m..m.m.",
-		".mmmmmmmmmm.",
-		".mssssssssm.",
-		".mssssssssm.",
-		".mssssssssm.",
-		".mssssssssm.",
-		".mmmmmmmmmm.",
-		".mmmmmmmmmm.",
-		".dddddddddd.",
-		".d.d.d...d..",
-	),
+];
+
+/** A creature drawn for one workspace. */
+export type Design = {
+	/** Found in the workspace's name, in small letters. */
+	readonly word: string;
+	readonly body: Body;
+	readonly paint: Paint;
+};
+
+/**
+ * The creatures drawn for a workspace, j10t's picks. To make one for a new workspace, add it here: a machine that is what
+ * the workspace does, told by its outline alone at 24 by 22 pixels, and its child. Then look at it in the sidebar.
+ */
+export const DESIGNS: readonly Design[] = [
+	{
+		// A crane, which reaches over its head and holds a hook.
+		word: "workshop",
+		paint: paintOf(80, 0.2, 135),
+		body: body(
+			1,
+			5,
+			4,
+			small(
+				1,
+				3,
+				3,
+				3,
+				["sssss.dd", "sssss..d", "sssssddd"],
+				"..dddddd",
+				"..d....d",
+				"mmmmm..d",
+				"sssss.dd",
+				"sssss...",
+				"mmmmm...",
+				"dddddd..",
+			),
+			".ddddddddddd",
+			"..d........d",
+			"mmmmmmmm...d",
+			"mmmmmmmm...d",
+			"ssssssss.ddd",
+			"ssssssss.d..",
+			"ssssssss.ddd",
+			"ssssssss....",
+			"mmmmmmmm....",
+			"mmmmmmmm....",
+			"dddddddddd..",
+		),
+	},
+	{
+		// A printer, its head running along the top. In Prusa's orange and black, as light as black can be and still be seen.
+		word: "printing",
+		paint: { main: "#fa6831", deep: "#4b4b4f", light: "#ffffff" },
+		body: body(
+			3,
+			5,
+			4,
+			small(
+				2,
+				5,
+				2,
+				1,
+				["d...mm.d", "dmm....d", "d..mm..d", "d....mmd"],
+				"dddddddd",
+				"d...mm.d",
+				"dssssssd",
+				"dssssssd",
+				"mmmmmmmm",
+				"mmmmmmmm",
+				"d......d",
+			),
+			"dddddddddddd",
+			"d.....mmm..d",
+			"d......m...d",
+			"d..........d",
+			"dssssssssssd",
+			"dssssssssssd",
+			"dssssssssssd",
+			"dssssssssssd",
+			"mmmmmmmmmmmm",
+			"mmmmmmmmdmmm",
+			"dd........dd",
+		),
+	},
+	{
+		// A drop, in the red and white of Blood's own site.
+		word: "blood",
+		paint: { main: "#dc1f3a", deep: "#8a1024", light: "#ffffff" },
+		body: body(
+			3,
+			5,
+			4,
+			small(
+				2,
+				5,
+				3,
+				0,
+				["...mm...", "..mm....", "...m....", "...mm..m"],
+				"...mm...",
+				"..mmmm..",
+				".mmmmmm.",
+				"mssssssm",
+				"mssssssm",
+				"mmmmmmmm",
+				".mmmmdd.",
+			),
+			".....mm.....",
+			"....mmmm....",
+			"..mmmmmmmm..",
+			".mmmmmmmmmm.",
+			"mssssssssssm",
+			"mssssssssssm",
+			"mssssssssssm",
+			"mssssssssssm",
+			"mmmmmmmmmmmm",
+			".mmmmmmmmdd.",
+			"...mmmmdd...",
+		),
+	},
+	{
+		// A mailbox on its post, the flag up.
+		word: "mail",
+		paint: paintOf(72, 0.16, 262),
+		body: body(
+			2,
+			5,
+			4,
+			small(
+				2,
+				5,
+				2,
+				0,
+				["......dd", "........", "....dddd"],
+				"......dd",
+				".mmmmmd.",
+				"mssssssm",
+				"mssssssm",
+				"mmmmmmmm",
+				"...dd...",
+				"...dd...",
+			),
+			".........ddd",
+			".........ddd",
+			"..mmmmmmmd..",
+			".mmmmmmmmd..",
+			"mssssssssmm.",
+			"mssssssssmm.",
+			"mssssssssmm.",
+			"mssssssssmm.",
+			"mmmmmmmmmmm.",
+			".....dd.....",
+			".....dd.....",
+		),
+	},
 ];

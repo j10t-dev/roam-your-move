@@ -3,39 +3,56 @@
 // sidebar is Roam's own again. A row stays one line with at most one sign at its end, and only a main chat's is higher.
 
 import type { SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { BODY_SIZE, bodyUrl } from "./creature.ts";
+import { BODY_SIZE, bodyUrl, type Looks } from "./creature.ts";
 import type { Kids } from "./kids.ts";
+
+/** How a workspace's row looks. */
+export type RowLooks = {
+	readonly looks: Looks;
+	/** Nothing in it works. */
+	readonly isAsleep: boolean;
+	/** A child for each thread at work, while the workspace is open; `undefined`: none. */
+	readonly kids: Kids | undefined;
+};
 
 /**
  * The rules for a workspace's row: its creature before the name, where Roam has its icon, and Roam's arrow for folding
- * after it. `kids`: a child for each thread at work, while the workspace is open.
+ * after it. The children stand at its feet, right beside it, under the name.
  */
-export function creatureRules(place: WorkspaceId, kids: Kids | undefined): string {
+export function creatureRules(place: WorkspaceId, { looks, isAsleep, kids }: RowLooks): string {
 	const row = rowOf(place);
 	const fold = `${row} > [data-coding-fold]`;
 	return [
-		`${row}{grid-template-columns:${ICON} minmax(0,max-content) ${ICON} minmax(0,1fr) fit-content(40%)}`,
+		`${row}{grid-template-columns:${ICON} minmax(0,max-content) ${ICON} minmax(max-content,1fr)}`,
 		// Wider than the icon: it ends where that does, so that the name stays where it is.
-		`${row}::before{content:"";justify-self:end;inline-size:${BODY_SIZE.width}px;block-size:${BODY_SIZE.height}px;background:url("${bodyUrl(place)}") center/contain no-repeat}`,
-		`${fold}{order:1}${row}::after{content:"";order:2}${row} > :last-child{order:3}`,
+		`${row}::before{content:"";justify-self:end;inline-size:${BODY_SIZE.width}px;block-size:${BODY_SIZE.height}px;background:url("${bodyUrl(looks, isAsleep)}") center/contain no-repeat}`,
+		`${fold}{order:1}${row} > :last-child{order:2;justify-self:end}`,
 		`${fold} > span:not([aria-hidden]){display:none}${fold} > span[aria-hidden]{display:inline-flex}`,
 		// At rest the arrow is only where something is unfolded, or where nothing can point at the row.
 		`@media (hover:hover){${row}${FOLDED}:not(:hover):not(:has(:focus-visible)) > [data-coding-fold]{opacity:0}}`,
+		// As high with children as without, so that nothing moves when a thread begins or ends its work.
+		`${row}:not(${FOLDED}){min-block-size:${OPEN_HEIGHT}px}`,
 		kids === undefined ? "" : kidsRules(`${row}:not(${FOLDED})`, kids),
 	].join("");
 }
 
 function kidsRules(row: string, kids: Kids): string {
 	const more = kids.more === 0 ? "" : `+${kids.more}`;
+	// Its feet and theirs stand on one line.
+	const foot = (OPEN_HEIGHT - BODY_SIZE.height) / 2 - FEET_DOWN;
 	return [
-		`${row}::after{content:${text(more)};justify-self:start;max-inline-size:100%;overflow:hidden;box-sizing:border-box;block-size:${kids.height}px;padding-inline-start:${kids.width + (more === "" ? 0 : 4)}px;white-space:nowrap;font:var(--semantic-typography-ui-tertiary);line-height:${kids.height}px;color:var(--semantic-color-text-secondary);background:url("${kids.picture(false)}") left center/${kids.width}px ${kids.height}px no-repeat}`,
+		`${row}::before{align-self:end;margin-block-end:${foot}px}`,
+		`${row} > :is([data-coding-row],[data-coding-fold],:has(> [data-coding-rename])){align-self:start;margin-block-start:2px}`,
+		// Roam's button is higher than a line of text.
+		`${row} > [data-coding-fold]{margin-block-start:0}`,
+		// Under the name: the row's own cell from there on is what its place is told from.
+		`${row}::after{content:${text(more)};position:absolute;grid-column:2/-1;inset-inline-start:${KIDS_LEFT}px;inset-block-end:${foot - (kids.height - KID_TALL)}px;block-size:${kids.height}px;padding-inline-start:${kids.width + (more === "" ? 0 : 4)}px;pointer-events:none;white-space:nowrap;font:var(--semantic-typography-ui-tertiary);line-height:${KID_TALL}px;color:var(--semantic-color-text-secondary);background:url("${kids.picture(false)}") left top/${kids.width}px ${kids.height}px no-repeat}`,
 		`@media (prefers-reduced-motion:no-preference){${row}::after{background-image:url("${kids.picture(true)}")}}`,
 	].join("");
 }
 
 /**
- * The rules that make one row of a workspace and its `main` chat: the creature stands larger while it is open, and the
- * chat's own row lies under the workspace's with only its sign or time, and its highlight, to be seen. What is pressed is
+ * The rules that make one row of a workspace and its `main` chat: the chat's own row lies under the workspace's with only its sign or time, and its highlight, to be seen. What is pressed is
  * the workspace's row (`useMainChatPress`).
  */
 export function mainChatRules(place: WorkspaceId, main: SessionId, isCalling: boolean): string {
@@ -44,13 +61,11 @@ export function mainChatRules(place: WorkspaceId, main: SessionId, isCalling: bo
 	const chat = `${item} [data-coding-item="${main}"]`;
 	const sign = `${chat} [data-coding-status]`;
 	return [
-		`${open}{min-block-size:${MAIN_HEIGHT}px}`,
-		`${open}::before{inline-size:${BODY_SIZE.width * 1.5}px;block-size:${BODY_SIZE.height * 1.5}px;margin-inline-end:-4px}`,
 		// It opens the chat now, and no longer Coordinator's own screen.
 		`${rowOf(place)} > [data-coding-row] > :has([data-coding-opens-in]){display:none}`,
 		`${item}{position:relative;isolation:isolate}`,
 		`${chat}{position:absolute;inset-block-start:0;inset-inline:0;z-index:-1;pointer-events:none}`,
-		`${chat} > :has(> [data-coding-row]){min-block-size:${MAIN_HEIGHT}px}`,
+		`${chat} > :has(> [data-coding-row]){min-block-size:${OPEN_HEIGHT}px}`,
 		// Neither seen nor met a second time by the keyboard or a screen reader.
 		`${chat} > :not(:has(> [data-coding-row])){display:none}`,
 		`${chat} :is([data-coding-row],[data-coding-fold],[data-coding-more]){visibility:hidden}`,
@@ -63,8 +78,14 @@ export function mainChatRules(place: WorkspaceId, main: SessionId, isCalling: bo
 	].join("");
 }
 
-/** What a workspace with a main chat is high while it is open. */
-const MAIN_HEIGHT = 46;
+/** What a workspace's row is high while it is open. */
+const OPEN_HEIGHT = 42;
+/** How far the creature goes down to make room for its children's line. */
+const FEET_DOWN = 5;
+/** The children begin this far before the name: two pixels from their parent. */
+const KIDS_LEFT = -6;
+/** A child's own height, without the row it bobs into. */
+const KID_TALL = 14;
 
 /** The rules for a workspace's row while it is folded and something in it needs the person, which is read out as `needs`. */
 export function foldedRules(place: WorkspaceId, needs: string): string {

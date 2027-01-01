@@ -20,6 +20,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import { type Board, boardOf, needsYou } from "./board.ts";
 import { type YourMoveId, YourMoveKind } from "./contract.ts";
 import { CoordinatorKind } from "./coordinator-contract/contract.ts";
+import { type Looks, workspaceLooks } from "./creature.ts";
 import { listAt, listFor, type Place, type SeenList } from "./place.ts";
 import { isSettled, settle } from "./settled.ts";
 import { type Stand, standsOf } from "./stands.ts";
@@ -37,6 +38,8 @@ export type PartsHold =
 			readonly board: Board;
 			/** How each chat stands, the coordinator's own among them. */
 			readonly stands: ReadonlyMap<SessionId, Stand>;
+			/** The workspace's creature. */
+			readonly looks: Looks;
 			/** The coordinator's own chat. */
 			readonly chief: SessionId | undefined;
 			/** The chats' names. */
@@ -63,7 +66,7 @@ export type PlaceHold =
 
 const IN_EFFECT = { kind: YourMoveKind } as const;
 const COORDINATOR_HERE = { kind: CoordinatorKind, from: "here" } as const;
-const CHILDREN = ["children"] as const;
+const PLACE = ["children", "info"] as const;
 const INFO = ["info"] as const;
 const SESSION = ["session"] as const;
 const NO_READ = [] as const;
@@ -111,7 +114,7 @@ export function useParts(place: Place): PartsHold {
 /** The list of `place`, given the reader's questions: for several places at once, which share one read of the Inbox. */
 export function usePartsWith({ rows, error, retry }: AskedHold, { place, list }: Place): PartsHold {
 	const held = useThing(YourMoveKind, place, list, LIST);
-	const workspace = useWorkspace(place, CHILDREN);
+	const workspace = useWorkspace(place, PLACE);
 	const coordinator = useCoordinator(place);
 	const marks = useHeld(MyMarks, {}, NO_READ);
 	const myMarks = marks.kind === "ready" ? marks.held.plain : undefined;
@@ -134,6 +137,7 @@ export function usePartsWith({ rows, error, retry }: AskedHold, { place, list }:
 			kind: "ready",
 			board,
 			stands: standsOf({ board, threads, chief, doings }),
+			looks: workspaceLooks(place, workspace.held.data.info.name),
 			chief: chief?.session,
 			names,
 			plan: held.held.can.plan,
@@ -199,6 +203,11 @@ function askedOf(view: RequestView, names: ReadonlyMap<WorkspaceId, string>): As
 		at: view.raisedAt,
 		message: askedAt(view),
 	};
+}
+
+/** Whether `row` is a chat at work. */
+export function isAtWork({ kind, presence }: ChildRow): boolean {
+	return kind === SessionWorkspace.name && presence.kind === "present" && stateOf(presence) === "working";
 }
 
 function stateOf(row: RowStatus): Thread["state"] {

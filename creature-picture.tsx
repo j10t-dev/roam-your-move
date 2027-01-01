@@ -1,15 +1,14 @@
-// A chat's creature in the list: the same picture as in the sidebar.
+// A chat at work in the list: its workspace's creature, as in the sidebar, doing what the chat does.
 
-import type { SessionId } from "@earendil-works/pi-roam/v1";
-import { CREATURE_SIZE, creatureUrl, type Pose } from "./creature.ts";
+import { CREATURE_SIZE, childUrl, type Doing, type Looks } from "./creature.ts";
 import styles from "./list.module.css";
 
 /** Decorative: the words beside it say the same. */
-export function CreaturePicture({ session, pose }: { readonly session: SessionId; readonly pose: Pose }) {
+export function CreaturePicture({ looks, doing }: { readonly looks: Looks; readonly doing: Doing }) {
 	return (
-		<picture className={styles.creature} data-pose={pose}>
-			<source media="(prefers-reduced-motion: no-preference)" srcSet={creatureUrl(session, pose, true)} />
-			<img alt="" src={creatureUrl(session, pose, false)} {...CREATURE_SIZE} />
+		<picture className={styles.creature} data-pose={doing}>
+			<source media="(prefers-reduced-motion: no-preference)" srcSet={childUrl(looks, doing, true)} />
+			<img alt="" src={childUrl(looks, doing, false)} {...CREATURE_SIZE} />
 		</picture>
 	);
 }

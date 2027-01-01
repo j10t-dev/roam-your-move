@@ -177,10 +177,23 @@ describe("a workspace's row in the sidebar", () => {
 
 		const kids = `(decodeURIComponent(getComputedStyle(${rowOf(at.place)}.parentElement, "::after").backgroundImage).match(/class="kid"/g) ?? []).length`;
 		await browser.wait(`${kids} === 2`);
+		// Awake, since something in it works.
+		assert.equal(await browser.evaluate(IS_ASLEEP(at.place)), false);
 
 		await browser.click(`[data-coding-fold="${at.place}"]`);
 
 		await browser.wait(`${kids} === 0`);
+	});
+
+	it("GIVEN nothing at work in a workspace WHEN a thread begins THEN its creature wakes up", async () => {
+		const at = await workshop(world, [], [callAnswer("bash", { command: "sleep 60" })]);
+		await addYourMove(world, at.place);
+		await openChat(at.open);
+		await browser.wait(IS_ASLEEP(at.place));
+
+		await startWork(world, at.done, "Do it");
+
+		await browser.wait(`!${IS_ASLEEP(at.place)}`);
 	});
 
 	it("GIVEN a settled thread WHEN Settled is unfolded THEN it is only there", async () => {
@@ -317,6 +330,9 @@ const signOf = (id: string) => `${rowOf(id)}?.parentElement.querySelector("[data
 const HEIGHT = (id: string) => `${rowOf(id)}.parentElement.getBoundingClientRect().height`;
 const HAS_CREATURE = (id: string) =>
 	`getComputedStyle(${rowOf(id)}?.parentElement ?? document.body, "::before").backgroundImage.startsWith('url("data:image/svg')`;
+/** Its creature is there and faint. */
+const IS_ASLEEP = (id: string) =>
+	`decodeURIComponent(getComputedStyle(${rowOf(id)}?.parentElement ?? document.body, "::before").backgroundImage).includes('opacity=".5"')`;
 const IS_MARK = (element: string, part: string) =>
 	`getComputedStyle(${element} ?? document.body, "${part}").backgroundImage.startsWith("linear-gradient")`;
 const CALLS = (id: string) => IS_MARK(signOf(id), "::after");

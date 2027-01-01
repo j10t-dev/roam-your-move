@@ -1,3 +1,16 @@
+## [0.7.0]
+
+### Added
+
+- Creatures of their own for four kinds of workspace: a crane for a workshop, a printer for 3D printing, a drop for Blood and a
+  mailbox for mail.
+- A workspace's creature sleeps while nothing in it works.
+
+### Changed
+
+- The children stand right at their parent's side, under the workspace's name.
+- All creatures are machines now, and drawn in squares of one size. A thread at work in the list shows its workspace's.
+
 ## [0.6.0]
 
 ### Changed

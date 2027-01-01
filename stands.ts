@@ -3,13 +3,14 @@
 
 import type { EpochMs, SessionId } from "@earendil-works/pi-roam/v1";
 import type { Board } from "./board.ts";
-import type { Doing, Pose } from "./creature.ts";
+import type { Doing } from "./creature.ts";
 import type { Thread } from "./threads.ts";
 import type { AskedAt } from "./to-chat.tsx";
 
 /** How a chat stands. */
 export type Stand = {
-	readonly pose: Pose;
+	/** What it is at; `undefined`: it isn't at work, or its question comes first. */
+	readonly doing: Doing | undefined;
 	/** Why it needs the person; `undefined`: it doesn't. */
 	readonly calls: "asks" | "failed" | "long" | undefined;
 	/** What to say under its name; `undefined`: its name is enough. */
@@ -41,33 +42,28 @@ export function standsOf({ board, threads, chief, doings }: StandFacts): Readonl
 		if (asked.session !== undefined && !questions.has(asked.session)) questions.set(asked.session, asked.text);
 	const failed = new Set(board.failed.map(({ thread }) => thread.session));
 	const long = new Set(board.long.map(({ thread }) => thread.session));
-	const isAnyAtWork = threads.some(({ state, settled }) => state === "working" && !settled);
 
 	const standOf = (thread: Thread): Stand => {
-		const { session, state, reason, unread, settled } = thread;
+		const { session, state, reason } = thread;
 		const question = questions.get(session);
-		if (question !== undefined) return { pose: "asks", calls: "asks", line: { kind: "question", text: question } };
-		if (failed.has(session)) return { pose: "failed", calls: "failed", line: { kind: "failure", reason } };
+		if (question !== undefined)
+			return { doing: undefined, calls: "asks", line: { kind: "question", text: question } };
+		if (failed.has(session)) return { doing: undefined, calls: "failed", line: { kind: "failure", reason } };
 		if (state === "working") {
 			const doing = doings[session];
 			const isLong = long.has(session);
 			return {
 				// Sparks say no more than that it is at work.
-				pose: doing ?? "running",
+				doing: doing ?? "running",
 				calls: isLong ? "long" : undefined,
 				line: isLong ? { kind: "long", since: thread.since } : { kind: "doing", doing },
 			};
 		}
-		return { pose: unread && !settled ? "finished" : "resting", calls: undefined, line: undefined };
+		return { doing: undefined, calls: undefined, line: undefined };
 	};
 
-	const stands = new Map(threads.map((thread) => [thread.session, standOf(thread)]));
-	if (chief !== undefined) {
-		const own = standOf(chief);
-		// At rest itself while others work for it, it shows them.
-		stands.set(chief.session, own.pose === "resting" && isAnyAtWork ? { ...own, pose: "helpers" } : own);
-	}
-	return stands;
+	const all = chief === undefined ? threads : [...threads, chief];
+	return new Map(all.map((thread) => [thread.session, standOf(thread)]));
 }
 
 /** The chat to go to first, and where in it: the question that waited longest, else a failure, else what may be stuck. */

@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { DESIGNS } from "../creature-bodies.ts";
 import { kidsOf } from "../kids.ts";
 import { callRules, creatureRules, foldedRules, mainChatRules } from "../rail-rules.ts";
 
 const PLACE = "01a2d237-0000-733b-8f3e-713dca000001" as WorkspaceId;
 const CHAT = "01a2d237-0000-733b-8f3e-713dca000002" as SessionId;
+
+const ROW = { looks: DESIGNS[0]!, isAsleep: false, kids: kidsOf(DESIGNS[0]!, [CHAT]) };
 
 describe("the sidebar's rules", () => {
 	it("GIVEN words with quotes, a backslash, a bracket and a line break WHEN written as a rule THEN they stay one text", () => {
@@ -23,21 +26,19 @@ describe("the sidebar's rules", () => {
 	it("GIVEN what needs the person and what doesn't WHEN written THEN only the first is yellow", () => {
 		for (const found of [callRules(CHAT, "Needs you"), foldedRules(PLACE, "1 needs you")])
 			assert.match(found, /color-text-warning/);
-		for (const found of [creatureRules(PLACE, kidsOf(PLACE, [CHAT])), mainChatRules(PLACE, CHAT, true)])
+		for (const found of [creatureRules(PLACE, ROW), mainChatRules(PLACE, CHAT, true)])
 			assert.doesNotMatch(found, /warning|ffab14/);
 	});
 
 	it("GIVEN less motion is asked for WHEN read THEN the children's moving picture is only under the rule for those who don't", () => {
-		const [still, moving] = creatureRules(PLACE, kidsOf(PLACE, [CHAT])).split(
-			"@media (prefers-reduced-motion:no-preference)",
-		);
+		const [still, moving] = creatureRules(PLACE, ROW).split("@media (prefers-reduced-motion:no-preference)");
 
 		assert.deepEqual([still!.includes("keyframes"), moving!.includes("keyframes")], [false, true]);
 	});
 
 	it("GIVEN rules WHEN read THEN none looks for what has something that has something, which browsers refuse", () => {
 		const all = [
-			creatureRules(PLACE, kidsOf(PLACE, [CHAT])),
+			creatureRules(PLACE, ROW),
 			mainChatRules(PLACE, CHAT, true),
 			mainChatRules(PLACE, CHAT, false),
 			callRules(CHAT, "Needs you"),

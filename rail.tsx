@@ -2,12 +2,12 @@
 // and its main chat, and a "!" where a chat needs the reader. This part draws nothing itself: it puts rules for the rows on
 // the page while the sidebar is there. Who needs the reader comes from where the list's rows come from.
 
-import { idOf, reportError, type SessionId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { idOf, reportError, sessionOf, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { useLinks, useMessages, useSelection, useWorkspace } from "@earendil-works/pi-roam/v1/web";
 import { Component, type ReactNode, useLayoutEffect } from "react";
 import { YourMoveKind, YourMoveLists } from "./contract.ts";
-import { isDoing } from "./creature.ts";
+import { workspaceLooks } from "./creature.ts";
 import { kidsOf } from "./kids.ts";
 import { messages } from "./messages.ts";
 import type { Place } from "./place.ts";
@@ -17,7 +17,7 @@ import { useStandWords } from "./stand-words.ts";
 import { firstWaiting, type Waiting } from "./stands.ts";
 import { ToChat } from "./to-chat.tsx";
 import { type AskedHold, useAsked } from "./use-asked.ts";
-import { countOf, useCoordinator, usePartsWith } from "./use-parts.ts";
+import { countOf, isAtWork, useCoordinator, usePartsWith } from "./use-parts.ts";
 
 /** See the file's head. `root`: where the sidebar begins. */
 export function RailSigns({ root }: { readonly root: WorkspaceId }) {
@@ -32,18 +32,16 @@ export function RailSigns({ root }: { readonly root: WorkspaceId }) {
 const SCREEN = { screen: "j10t.your-move.rail" };
 const CHILDREN = ["children"] as const;
 
-/** For each workspace the sidebar begins with a creature, those further in keep Roam's icon; for each list its "!"s. */
+/** For each workspace the sidebar begins with a creature, while those further in keep Roam's icon; for each list its "!"s. */
 function EveryPlace({ root }: { readonly root: WorkspaceId }) {
 	const children = useWorkspace(root, CHILDREN);
 	const lists = useSelection(YourMoveLists, { workspace: root, ...SCREEN });
 	const asked = useAsked();
 	usePresses();
-	const workspaces =
-		children.kind === "ready"
-			? children.held.data.children.rows
-					.filter(({ kind }) => kind !== SessionWorkspace.name)
-					.map(({ workspace }) => workspace)
-			: [];
+	const workspaces = new Map<WorkspaceId, string>();
+	if (children.kind === "ready")
+		for (const { workspace, kind, name } of children.held.data.children.rows)
+			if (kind !== SessionWorkspace.name) workspaces.set(workspace, name);
 	const places: readonly Place[] =
 		lists.kind === "ready"
 			? lists.rows.flatMap(({ row, kind, parent }) => {
@@ -54,42 +52,45 @@ function EveryPlace({ root }: { readonly root: WorkspaceId }) {
 	const listed = new Set(places.map(({ place }) => place));
 	return (
 		<>
-			{workspaces
-				.filter((workspace) => !listed.has(workspace))
-				.map((workspace) => (
-					<Contained key={workspace}>
-						<WorkspaceRow atWork={NONE} isCalling={false} place={workspace} />
-						<Leads place={workspace} waiting={undefined} />
-					</Contained>
-				))}
+			{[...workspaces].map(([workspace, name]) => (
+				<Contained key={workspace}>
+					<WorkspaceRow name={name} place={workspace} />
+					{listed.has(workspace) ? null : (
+						<>
+							<MainChat isCalling={false} place={workspace} />
+							<Leads place={workspace} waiting={undefined} />
+						</>
+					)}
+				</Contained>
+			))}
 			{places.map((place) => (
 				<Contained key={place.list}>
-					<PlaceRows asked={asked} isTop={workspaces.includes(place.place)} place={place} />
+					<PlaceRows asked={asked} isTop={workspaces.has(place.place)} place={place} />
 				</Contained>
 			))}
 		</>
 	);
 }
 
-const NONE: readonly SessionId[] = [];
-
-/** The row of `place`: its creature, a child for each thread `atWork`, and its main chat, which may be the one calling. */
-function WorkspaceRow({
-	place,
-	atWork,
-	isCalling,
-}: {
-	readonly place: WorkspaceId;
-	readonly atWork: readonly SessionId[];
-	readonly isCalling: boolean;
-}) {
+/** The row of `place`: its creature, asleep while nothing in it works, and a child for each thread at work. */
+function WorkspaceRow({ place, name }: { readonly place: WorkspaceId; readonly name: string }) {
+	const hold = useWorkspace(place, CHILDREN);
 	const main = useCoordinator(place);
-	return (
-		<>
-			<Rules rules={creatureRules(place, kidsOf(place, atWork))} />
-			{main === undefined ? null : <Rules rules={mainChatRules(place, main, isCalling)} />}
-		</>
+	const rows = hold.kind === "ready" ? hold.held.data.children.rows : undefined;
+	const atWork = (rows ?? []).filter(isAtWork).map(({ workspace }) => sessionOf(workspace));
+	const looks = workspaceLooks(place, name);
+	const kids = kidsOf(
+		looks,
+		atWork.filter((session) => session !== main),
 	);
+	// One that can't be looked into isn't called asleep.
+	return <Rules rules={creatureRules(place, { looks, isAsleep: rows !== undefined && atWork.length === 0, kids })} />;
+}
+
+/** One row of `place` and its main chat, where it has one. `isCalling`: that chat needs the reader. */
+function MainChat({ place, isCalling }: { readonly place: WorkspaceId; readonly isCalling: boolean }) {
+	const main = useCoordinator(place);
+	return main === undefined ? null : <Rules rules={mainChatRules(place, main, isCalling)} />;
 }
 
 /** Where a press on the row of `place` leads: its main chat, or on its "!" the chat `waiting` for the reader. */
@@ -126,20 +127,13 @@ function PlaceRows({
 	// Where the questions can't be read, nothing is said rather than something wrong: the signs are Roam's own.
 	const stands = [...(hold.kind === "ready" && typeof count === "number" ? hold.stands : [])];
 	const main = hold.kind === "ready" ? hold.chief : undefined;
-	const atWork = stands.flatMap(([session, { pose }]) => (session !== main && isDoing(pose) ? [session] : []));
 	// A failed one has Roam's own red sign.
 	const calling = stands.flatMap(([session, { calls }]) =>
 		calls === undefined || calls === "failed" ? [] : [{ session, needs: words.call(calls) }],
 	);
 	return (
 		<>
-			{isTop ? (
-				<WorkspaceRow
-					atWork={atWork}
-					isCalling={calling.some(({ session }) => session === main)}
-					place={place.place}
-				/>
-			) : null}
+			{isTop ? <MainChat isCalling={calling.some(({ session }) => session === main)} place={place.place} /> : null}
 			<Leads
 				place={place.place}
 				waiting={hold.kind === "ready" && typeof count === "number" ? firstWaiting(hold.board) : undefined}

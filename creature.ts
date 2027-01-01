@@ -1,31 +1,31 @@
-// The little creature of a chat or a workspace as a picture: who it is by body and colour, how it stands by its outline and
-// by the loose squares round it. Pure. At rest it has sunk and is faint, failed it is red with squares fallen off, one that
-// asks stands in an amber ring. At work, lines of squares grow (writing), a light runs over them (reading) or sparks fly
-// (running). Without any movement each of these still looks different.
+// The little creature of a workspace as a picture: who it is by body and colours, how it is by its eyes, its height and the
+// loose squares round it. Pure. Asleep it has sunk, is faint and its eyes are shut. At work, lines of squares grow
+// (writing), a light runs over them (reading), sparks fly (running) or two small rings stand there (helpers).
 
 import type { SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { BODIES } from "./creature-bodies.ts";
+import { BODIES, type Body, DESIGNS } from "./creature-bodies.ts";
+import { COLOURS, type Paint, SCREEN } from "./creature-paint.ts";
 
 /** What a chat at work is doing. */
 export const DOINGS = ["writing", "reading", "running", "helpers"] as const;
 /** See `DOINGS`. */
 export type Doing = (typeof DOINGS)[number];
 
-/** How a creature stands. `finished`: with something the person hasn't read; `resting`: read, or nothing yet. */
-export type Pose = Doing | "asks" | "failed" | "finished" | "resting";
-
 /** A picture's cells across and down. */
 export const CREATURE_CELLS = { wide: 20, tall: 14 } as const;
 /** A creature's width and height in CSS pixels, 2 to a cell. */
 export const CREATURE_SIZE = { width: 40, height: 28 } as const;
 
-/** Whose creature it is. */
-export type Owner = SessionId | WorkspaceId;
+/** Who a creature is: its body and colours. */
+export type Looks = { readonly body: Body; readonly paint: Paint };
 
-/** The picture of `owner`'s creature, as an address. `moves`: with its movements. */
-export function creatureUrl(owner: Owner, pose: Pose, moves: boolean): string {
-	const key = `${owner} ${pose} ${moves}`;
-	const made = URLS.get(key) ?? `data:image/svg+xml,${encodeURIComponent(creatureSvg(owner, pose, moves))}`;
+/**
+ * The picture of a chat of the workspace that `looks` are of, at work at `doing`: its workspace's creature, doing that.
+ * As an address. `moves`: with its movements.
+ */
+export function childUrl(looks: Looks, doing: Doing, moves: boolean): string {
+	const key = `${looks.body.rows.join("")} ${looks.paint.main} ${doing} ${moves}`;
+	const made = URLS.get(key) ?? `data:image/svg+xml,${encodeURIComponent(childSvg(looks, doing, moves))}`;
 	URLS.set(key, made);
 	return made;
 }
@@ -34,33 +34,43 @@ const URLS = new Map<string, string>();
 /** A body's width and height in CSS pixels, with nothing round it. */
 export const BODY_SIZE = { width: 24, height: 22 } as const;
 
-/** The picture of a workspace's creature, as an address: awake, still, and with nothing round it. */
-export function bodyUrl(place: WorkspaceId): string {
+/** The picture of a workspace's creature, as an address: still, with nothing round it, and `asleep` or not. */
+export function bodyUrl(looks: Looks, asleep: boolean): string {
 	const [wide, tall] = [BODY_SIZE.width / 2, BODY_SIZE.height / 2];
 	// It stands one row above the foot of a chat's picture.
 	const room = `0 ${CREATURE_CELLS.tall - 1 - tall} ${wide} ${tall}`;
-	return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${room}" width="${wide * 6}" height="${tall * 6}" shape-rendering="crispEdges">${figureOf(place, "finished").figure}</svg>`)}`;
+	return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${room}" width="${wide * 6}" height="${tall * 6}" shape-rendering="crispEdges"><g${asleep ? ' opacity=".5"' : ""}>${figureOf(looks, asleep ? "asleep" : "awake").figure}</g></svg>`)}`;
 }
 
-/** The body and colour of `owner`'s creature: the same wherever and whenever it is drawn. */
-export function looksOf(owner: Owner): { readonly body: number; readonly colour: number } {
+/** The looks of the workspace `place`: those drawn for it, by its `name`, else some by its id. */
+export function workspaceLooks(place: WorkspaceId, name: string): Looks {
+	return DESIGNS.find(({ word }) => name.toLowerCase().includes(word)) ?? looksOf(place);
+}
+
+/** The looks that come from an id: the same wherever and whenever it is drawn. */
+export function looksOf(id: WorkspaceId): Looks {
+	const random = randomOf(id);
+	return {
+		body: BODIES[random % BODIES.length]!,
+		paint: COLOURS[Math.floor(random / BODIES.length) % COLOURS.length]!,
+	};
+}
+
+/** A number that is `id`'s own. */
+export function randomOf(id: SessionId | WorkspaceId): number {
 	// The id's last digits are random, its first ones the time it was made. Agents name a work's chats, so one may be no id.
-	const random = Number.parseInt(owner.slice(-6), 16) || 0;
-	return { body: random % BODIES.length, colour: Math.floor(random / BODIES.length) % COLOURS.length };
+	return Number.parseInt(id.slice(-6), 16) || 0;
 }
 
-/** The creature itself, the cells it takes up, and its colour. */
-function figureOf(owner: Owner, pose: Pose) {
-	const looks = looksOf(owner);
-	const { rows, eyes, fold } = BODIES[looks.body]!;
-	const colour = COLOURS[looks.colour]!;
-	const paint = pose === "failed" ? RED : colour;
-	const sinks = pose === "resting" || pose === "failed";
+/** The creature itself, and the cells it takes up. */
+function figureOf({ body, paint }: Looks, how: Doing | "awake" | "asleep") {
+	const { rows, eyes, fold } = body;
+	const sinks = how === "asleep";
+	const atWork = how !== "asleep" && how !== "awake";
 	const shown = sinks ? rows.filter((_, y) => y !== fold && y !== fold + 1) : rows;
 	const top = CREATURE_CELLS.tall - 1 - shown.length;
-	const atWork = isDoing(pose);
-	/** How far row `y` of the body is pushed right: it leans into its work, its feet stay, and a ring needs room. */
-	const shift = (y: number) => (pose === "asks" ? 2 : atWork && y < shown.length - 4 ? 1 : 0);
+	/** How far row `y` of the body is pushed right: it leans into its work, and its feet stay. */
+	const shift = (y: number) => (atWork && y < shown.length - 4 ? 1 : 0);
 	const cells = shown.flatMap((row, y) =>
 		[...row].flatMap((part, x) => (part === "." ? [] : [{ x: x + shift(y), y: top + y, part }])),
 	);
@@ -72,53 +82,22 @@ function figureOf(owner: Owner, pose: Pose) {
 		shape(ofPart("m"), paint.main),
 		shape(ofPart("d"), paint.deep),
 		shape(ofPart("s"), SCREEN),
-		shape(eyesAt(eyeX, eyeY, pose), paint.light),
+		shape(eyesAt(eyeX, eyeY, sinks), paint.light),
 	].join("");
-	return { figure, taken: new Set(cells.map(({ x, y }) => keyOf(x, y))), colour };
+	return { figure, taken: new Set(cells.map(({ x, y }) => keyOf(x, y))) };
 }
 
-/** See `creatureUrl`. */
-export function creatureSvg(owner: Owner, pose: Pose, moves: boolean): string {
-	const { figure, taken, colour } = figureOf(owner, pose);
+/** See `childUrl`. */
+export function childSvg(looks: Looks, doing: Doing, moves: boolean): string {
+	const { figure, taken } = figureOf(looks, doing);
 	const { wide, tall } = CREATURE_CELLS;
 	return [
 		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${wide} ${tall}" width="${wide * 6}" height="${tall * 6}" shape-rendering="crispEdges">`,
 		moves ? `<style>${MOVEMENTS}</style>` : "",
-		`<g class="${pose}"${pose === "resting" ? ' opacity=".5"' : ""}>${figure}</g>`,
-		ROUND[pose]?.(taken, colour.main) ?? "",
+		`<g class="body">${figure}</g>`,
+		ROUND[doing](taken, looks.paint.main),
 		"</svg>",
 	].join("");
-}
-
-/** Whether `pose` is one at work. */
-export function isDoing(pose: Pose): pose is Doing {
-	return (DOINGS as readonly string[]).includes(pose);
-}
-
-/** A creature's shades: its body, its darker parts, its eyes. */
-export type Paint = { readonly main: string; readonly deep: string; readonly light: string };
-const paint = (lightness: number, chroma: number, hue: number): Paint => {
-	const at = (l: number, c: number) => `oklch(${l}% ${c} ${hue})`;
-	return { main: at(lightness, chroma), deep: at(lightness - 20, chroma), light: at(lightness + 12, chroma / 2) };
-};
-/** Far apart, and none near the red of a failure or the amber of a call. */
-const COLOURS: readonly Paint[] = [
-	paint(80, 0.2, 135),
-	paint(80, 0.14, 205),
-	paint(76, 0.17, 345),
-	paint(72, 0.16, 262),
-	paint(80, 0.15, 165),
-	paint(74, 0.17, 300),
-	paint(86, 0.02, 90),
-];
-const RED: Paint = { main: "#ff5a52", deep: "#c2332f", light: "#ff8f88" };
-const AMBER = "#ffab14";
-/** What a creature has for a face. */
-export const SCREEN = "#14171b";
-
-/** The shades of colour `index` (`looksOf`). */
-export function paintOf(index: number): Paint {
-	return COLOURS[index]!;
 }
 
 // Cells ---------------------------------------------------------------------------------------------------------------
@@ -137,18 +116,9 @@ function shape(outline: string, fill: string, more = ""): string {
 
 const box = (x: number, y: number, width: number, height: number) => `M${x} ${y}h${width}v${height}h-${width}z`;
 
-function eyesAt(x: number, y: number, pose: Pose): string {
-	const both = (eye: (at: number) => string) => eye(x) + eye(x + 4);
-	switch (pose) {
-		case "resting":
-			return both((at) => box(at, y + 1, 2, 1));
-		case "failed":
-			return box(x - 1, y + 1, 3, 1) + box(x + 4, y + 1, 3, 1);
-		case "asks":
-			return both((at) => box(at, y - 1, 2, 3));
-		default:
-			return both((at) => box(at, y, 2, 2));
-	}
+function eyesAt(x: number, y: number, areShut: boolean): string {
+	const eye = (at: number) => (areShut ? box(at, y + 1, 2, 1) : box(at, y, 2, 2));
+	return eye(x) + eye(x + 4);
 }
 
 // The loose squares round it ----------------------------------------------------------------------------------------------
@@ -170,11 +140,18 @@ function lines(move: string, fill: string): string {
 }
 
 /** What stands round a creature, given the cells it takes up itself and its colour. */
-const ROUND: Readonly<Partial<Record<Pose, (taken: ReadonlySet<number>, main: string) => string>>> = {
+const ROUND: Readonly<Record<Doing, (taken: ReadonlySet<number>, main: string) => string>> = {
 	writing: (_, main) => lines("grow", main),
 	reading: (_, main) => lines("light", main),
 	running: (taken, main) => {
-		const loose = around(taken, 3).filter(({ x, y, far }) => (x * 7 + y * 5) % (far + 1) === 0);
+		// Outside of it alone: in a gap of its own, as under a crane's arm, they would hide what it is.
+		const columns = [...taken].map((key) => key % 100);
+		const rows = [...taken].map((key) => Math.floor(key / 100));
+		const isInside = ({ x, y }: Cell) =>
+			x >= Math.min(...columns) && x <= Math.max(...columns) && y >= Math.min(...rows) && y <= Math.max(...rows);
+		const loose = around(taken, 3).filter(
+			(cell) => !isInside(cell) && (cell.x * 7 + cell.y * 5) % (cell.far + 1) === 0,
+		);
 		return [0, 1, 2]
 			.map((turn) =>
 				shape(
@@ -196,26 +173,6 @@ const ROUND: Readonly<Partial<Record<Pose, (taken: ReadonlySet<number>, main: st
 				),
 			)
 			.join(""),
-	asks: (taken) =>
-		`<g class="call">${shape(squares(around(taken, 2).filter(({ far }) => far === 2)), AMBER)}${shape(box(17, 1, 3, 7) + box(17, 10, 3, 3), AMBER)}</g>`,
-	failed: () =>
-		shape(
-			squares(
-				[
-					[13, 12],
-					[14, 12],
-					[16, 12],
-					[17, 12],
-					[19, 12],
-					[14, 11],
-					[16, 11],
-					[15, 10],
-					[13, 7],
-					[17, 5],
-				].map(([x, y]) => ({ x: x!, y: y! })),
-			),
-			RED.main,
-		),
 };
 
 /** The free cells at most `most` from the creature, with how far each is. */
@@ -238,10 +195,9 @@ function distance(taken: ReadonlySet<number>, x: number, y: number, most: number
 	return most + 1;
 }
 
-/** Steps, as befits cells. A call hops four times and is still; the others at work go on, a little. */
+/** Steps, as befits cells. */
 const MOVEMENTS = [
-	"@keyframes hop{40%{transform:translateY(-1px)}}.asks,.call{animation:hop .5s steps(2) 4}",
-	"@keyframes bob{50%{transform:translateY(1px)}}.writing,.running,.helpers{animation:bob 1.4s steps(1) infinite}",
+	"@keyframes bob{50%{transform:translateY(1px)}}.body{animation:bob 1.4s steps(1) infinite}",
 	"@keyframes grow{0%{opacity:0}2%,90%{opacity:1}100%{opacity:0}}.grow{animation:grow 3s steps(1) infinite both}",
 	"@keyframes light{0%{opacity:1}14%{opacity:.35}}.light{opacity:.35;animation:light 2.4s steps(1) infinite}",
 	"@keyframes spark{0%{opacity:1}40%{opacity:.4}70%{opacity:0}}.spark{animation:spark 1.5s steps(1) infinite}",

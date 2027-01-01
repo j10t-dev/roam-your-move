@@ -1,59 +1,77 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { bodyUrl, creatureSvg, creatureUrl, DOINGS, looksOf, type Pose } from "../creature.ts";
+import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { bodyUrl, childSvg, childUrl, DOINGS, type Looks, looksOf, workspaceLooks } from "../creature.ts";
+import { BODIES, DESIGNS } from "../creature-bodies.ts";
+import { COLOURS } from "../creature-paint.ts";
 
-const session = (end: string) => `01a2d237-fd7c-733b-8f3e-713dca${end}` as SessionId;
-const POSES: readonly Pose[] = [...DOINGS, "asks", "failed", "finished", "resting"];
+const place = (end: number) => `01a2d237-fd7c-733b-8f3e-713dca${end.toString(16).padStart(6, "0")}` as WorkspaceId;
 
-describe("a chat's creature", () => {
-	it("GIVEN many chats WHEN drawn THEN every body and colour is in use, and each chat keeps its own", () => {
-		const chats = Array.from({ length: 400 }, (_, n) =>
-			session((n * 40_503).toString(16).padStart(6, "0").slice(-6)),
-		);
-		const looks = chats.map(looksOf);
+describe("a workspace's creature", () => {
+	it("GIVEN many workspaces without one drawn for them WHEN drawn THEN every body and colour is in use, and each keeps its own", () => {
+		const places = Array.from({ length: 400 }, (_, n) => place((n * 40_503) % 0xffffff));
+		const looks = places.map(looksOf);
 
-		assert.deepEqual(looks, chats.map(looksOf));
-		assert.equal(new Set(looks.map(({ body }) => body)).size, 8);
-		assert.equal(new Set(looks.map(({ colour }) => colour)).size, 7);
+		assert.deepEqual(looks, places.map(looksOf));
+		assert.equal(new Set(looks.map(({ body }) => body)).size, BODIES.length);
+		assert.equal(new Set(looks.map(({ paint }) => paint)).size, COLOURS.length);
 	});
 
-	it("GIVEN something that is no chat's id WHEN drawn THEN there is still a creature", () => {
-		assert.match(creatureSvg("shelf-thread" as SessionId, "resting", false), /^<svg/);
-	});
-
-	it("GIVEN one chat WHEN nothing may move THEN each way it stands still looks different", () => {
-		const still = POSES.map((pose) => creatureSvg(session("000001"), pose, false));
+	it("GIVEN a chat at work WHEN nothing may move THEN what it does still looks different", () => {
+		const still = DOINGS.map((doing) => childSvg(DESIGNS[0]!, doing, false));
 		// The light runs over the lines that writing lets grow: without movement these two are told by the words beside them.
-		const told = still.filter((_, at) => POSES[at] !== "reading");
+		const told = still.filter((_, at) => DOINGS[at] !== "reading");
 
 		assert.equal(new Set(told).size, told.length);
 		assert.equal(still.join("").includes("animation:"), false);
 	});
 
-	it("GIVEN all ways to stand WHEN drawn THEN only a failure is red, and only a call amber", () => {
-		const having = (colour: string) =>
-			POSES.filter((pose) => creatureSvg(session("000001"), pose, true).includes(colour));
+	it("GIVEN each body there is WHEN a workspace has it THEN all of it is in the picture, awake and asleep, and the two differ", () => {
+		const all: readonly Looks[] = [...DESIGNS, ...BODIES.map((body) => ({ body, paint: COLOURS[0]! }))];
 
-		assert.deepEqual([having("#ff5a52"), having("#ffab14")], [["failed"], ["asks"]]);
-	});
-
-	it("GIVEN a workspace WHEN its creature is drawn THEN all of it is in the picture, without the colours of a call or a failure", () => {
-		for (const end of Array.from({ length: 8 }, (_, n) => n.toString(16).padStart(6, "0"))) {
-			const drawn = decodeURIComponent(bodyUrl(session(end) as string as WorkspaceId));
-			const [left, top, wide, tall] = /viewBox="([\d ]+)"/.exec(drawn)![1]!.split(" ").map(Number);
-			const corners = [...drawn.matchAll(/M(\d+) (\d+)/g)].map(([, x, y]) => ({ x: Number(x), y: Number(y) }));
-
-			assert.ok(
-				corners.every(({ x, y }) => x >= left! && x < left! + wide! && y >= top! && y < top! + tall!),
-				end,
-			);
-			assert.doesNotMatch(drawn, /#ffab14|#ff5a52/);
+		for (const looks of all) {
+			const pictures = [false, true].map((asleep) => decodeURIComponent(bodyUrl(looks, asleep)));
+			for (const drawn of pictures) {
+				const [left, top, wide, tall] = /viewBox="([\d ]+)"/.exec(drawn)![1]!.split(" ").map(Number);
+				const corners = [...drawn.matchAll(/M(\d+) (\d+)/g)].map(([, x, y]) => ({ x: Number(x), y: Number(y) }));
+				assert.ok(
+					corners.every(({ x, y }) => x >= left! && x < left! + wide! && y >= top! && y < top! + tall!),
+					looks.body.rows.join("\n"),
+				);
+				assert.doesNotMatch(drawn, /#ffab14/);
+			}
+			assert.notEqual(pictures[0], pictures[1]);
 		}
 	});
 
+	it("GIVEN each body there is WHEN read THEN its rows are as wide as they must be", () => {
+		for (const { rows, small } of [...DESIGNS.map(({ body }) => body), ...BODIES]) {
+			assert.ok(rows.length <= 11 && rows.every((row) => row.length === 12), rows.join("\n"));
+			assert.ok(small.rows.length === 7, small.rows.join("\n"));
+			assert.ok(
+				[...small.rows, ...small.varied].every((row) => row.length === 8),
+				small.rows.join("\n"),
+			);
+		}
+	});
+
+	it("GIVEN a workspace's name WHEN it has a creature drawn for it THEN it gets that one, and any other one by its id", () => {
+		const named = (name: string) => workspaceLooks(place(1), name);
+
+		assert.equal(
+			named("3D printing"),
+			DESIGNS.find(({ word }) => word === "printing"),
+		);
+		assert.equal(
+			named("Email"),
+			DESIGNS.find(({ word }) => word === "mail"),
+		);
+		assert.deepEqual(named("Garden"), looksOf(place(1)));
+	});
+
 	it("GIVEN a picture's address WHEN put into a style sheet between quotes THEN nothing in it ends the quotes", () => {
-		for (const pose of POSES)
-			assert.match(creatureUrl(session("0000ff"), pose, true), /^data:image\/svg\+xml,[^"\\\n]+$/);
+		for (const looks of DESIGNS)
+			for (const url of [childUrl(looks, "writing", true), bodyUrl(looks, true)])
+				assert.match(url, /^data:image\/svg\+xml,[^"\\\n]+$/);
 	});
 });

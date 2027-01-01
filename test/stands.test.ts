@@ -45,21 +45,21 @@ describe("how a chat stands", () => {
 			asked: [question("a", "Second?", 1), question("a", "First?", 9)],
 		});
 
-		assert.deepEqual(found.a, { pose: "asks", calls: "asks", line: { kind: "question", text: "First?" } });
+		assert.deepEqual(found.a, { doing: undefined, calls: "asks", line: { kind: "question", text: "First?" } });
 	});
 
 	it("GIVEN a failed chat WHEN read THEN it says why", () => {
 		const found = stands([thread("a", "failed", { reason: "no_model" })]);
 
-		assert.deepEqual(found.a, { pose: "failed", calls: "failed", line: { kind: "failure", reason: "no_model" } });
+		assert.deepEqual(found.a, { doing: undefined, calls: "failed", line: { kind: "failure", reason: "no_model" } });
 	});
 
 	it("GIVEN chats at work WHEN read THEN each stands by what it was last seen doing, and one nobody saw just works", () => {
 		const found = stands([thread("a", "working"), thread("b", "working")], { doings: { a: "reading" } });
 
 		assert.deepEqual(found, {
-			a: { pose: "reading", calls: undefined, line: { kind: "doing", doing: "reading" } },
-			b: { pose: "running", calls: undefined, line: { kind: "doing", doing: undefined } },
+			a: { doing: "reading", calls: undefined, line: { kind: "doing", doing: "reading" } },
+			b: { doing: "running", calls: undefined, line: { kind: "doing", doing: undefined } },
 		});
 	});
 
@@ -67,25 +67,10 @@ describe("how a chat stands", () => {
 		const found = stands([thread("a", "working", { since: epochOf(NOW - LONG_MS) })], { doings: { a: "writing" } });
 
 		assert.deepEqual(found.a, {
-			pose: "writing",
+			doing: "writing",
 			calls: "long",
 			line: { kind: "long", since: epochOf(NOW - LONG_MS) },
 		});
-	});
-
-	it("GIVEN chats at rest WHEN read THEN only an unread one that isn't settled has something for the person", () => {
-		const found = stands([
-			thread("unread", "resting", { unread: true }),
-			thread("read", "resting"),
-			thread("settled", "resting", { unread: true, settled: true }),
-		]);
-
-		const poses = Object.entries(found).map(([name, { pose, line }]) => [name, pose, line]);
-		assert.deepEqual(poses, [
-			["unread", "finished", undefined],
-			["read", "resting", undefined],
-			["settled", "resting", undefined],
-		]);
 	});
 
 	it("GIVEN more things to try than are asked at once WHEN read THEN the chat whose turn hasn't come doesn't call", () => {
@@ -104,26 +89,13 @@ describe("how a chat stands", () => {
 	});
 });
 
-describe("how the main chat stands", () => {
-	const others = [thread("a", "working"), thread("b", "resting"), thread("c", "failed")];
-
-	it("GIVEN it rests while others work WHEN read THEN it shows them", () => {
-		const found = stands(others, { chief: thread("main", "resting") });
-
-		assert.deepEqual(found.main, { pose: "helpers", calls: undefined, line: undefined });
+it("GIVEN a main chat that asks WHEN read THEN it stands as any other", () => {
+	const found = stands([thread("a", "working")], {
+		chief: thread("main", "resting"),
+		asked: [question("main", "Which?")],
 	});
 
-	it("GIVEN it asks itself WHEN read THEN its question comes before the others", () => {
-		const found = stands(others, { chief: thread("main", "resting"), asked: [question("main", "Which?")] });
-
-		assert.deepEqual(found.main, { pose: "asks", calls: "asks", line: { kind: "question", text: "Which?" } });
-	});
-
-	it("GIVEN nothing goes on WHEN read THEN it rests, with nothing said", () => {
-		const found = stands([thread("b", "resting")], { chief: thread("main", "resting") });
-
-		assert.deepEqual(found.main, { pose: "resting", calls: undefined, line: undefined });
-	});
+	assert.deepEqual(found.main, { doing: undefined, calls: "asks", line: { kind: "question", text: "Which?" } });
 });
 
 describe("the chat to go to first", () => {

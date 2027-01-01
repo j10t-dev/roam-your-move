@@ -84,7 +84,16 @@ function Unread({ error, retry }: { readonly error: string; readonly retry: (() 
 	);
 }
 
-function Ready({ board, stands, names, plan, error, retry, settle }: Extract<PartsHold, { readonly kind: "ready" }>) {
+function Ready({
+	board,
+	stands,
+	looks,
+	names,
+	plan,
+	error,
+	retry,
+	settle,
+}: Extract<PartsHold, { readonly kind: "ready" }>) {
 	const { t } = useMessages(messages);
 	const { asked, held, failed, long, going, others, inUse, onHold, finished, done, total } = board;
 	const needs = needsYou(board);
@@ -105,7 +114,7 @@ function Ready({ board, stands, names, plan, error, retry, settle }: Extract<Par
 	const doing = ({ session }: Thread) => {
 		const stand = stands.get(session);
 		return {
-			mark: { kind: "working", pose: stand?.pose ?? "running" } as const,
+			mark: { kind: "working", looks, doing: stand?.doing ?? "running" } as const,
 			words: stand?.line === undefined ? t("working") : words.line(stand.line),
 		};
 	};
