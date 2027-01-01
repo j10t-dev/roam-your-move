@@ -26,6 +26,7 @@ import {
 	modelAnswering,
 	offersYourMove,
 	pluginFolders,
+	questionOf,
 	say,
 	settleAll,
 	startWork,
@@ -372,6 +373,24 @@ describe("the work", () => {
 		await browser.wait(
 			`document.querySelector('[data-your-move-details="sign"]')?.textContent.includes("Waits for: the name")`,
 		);
+	});
+
+	it("GIVEN a chat with two pieces of work that asks about one WHEN the list opens THEN only that one has the sign, and the other is just next", async () => {
+		const at = await workshop(world, [], [asking("Try it: open a tab.", GOOD), "I asked."]);
+		const list = await addYourMove(world, at.place);
+		await withWork(world, { place: at.place, list }, async (plan, ctx) => {
+			await plan.change({ id: "tabs", title: "Tabs open", standing: "in-use", chats: [at.done] }, ctx);
+			await plan.change({ id: "strip", title: "Tab strip", chats: [at.done] }, ctx);
+		});
+		await say(world, at.done, "Do it", "I asked.");
+		const question = await questionOf(world, at.done);
+		await withWork(world, { place: at.place, list }, (plan, ctx) => plan.change({ id: "tabs", question }, ctx));
+		await openChat(at.coordinator);
+		await browser.click(CHIP);
+
+		await browser.wait(`${workRow("tabs")}?.textContent.startsWith("!Tabs openOpen a tab.")`);
+		await browser.wait(`${workRow("strip")}?.textContent === "1. Tab stripNext"`);
+		assert.equal(await browser.evaluate(`document.querySelectorAll("[data-your-move] [data-pose]").length`), 0);
 	});
 
 	it("GIVEN a thread that Coordinator has a line of WHEN the list opens THEN its work shows its note, and no line of a chat's is there", async () => {
