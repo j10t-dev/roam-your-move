@@ -14,8 +14,6 @@ export type Thread = {
 	/** When its present job began, as far as the page can tell. */
 	readonly since: EpochMs;
 	readonly state: "failed" | "working" | "resting";
-	/** Where it says it stands; `""`: it doesn't. */
-	readonly line: string;
 	readonly settled: boolean;
 };
 

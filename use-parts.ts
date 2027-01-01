@@ -60,7 +60,7 @@ const IN_EFFECT = { kind: YourMoveKind } as const;
 const COORDINATOR_HERE = { kind: CoordinatorKind, from: "here" } as const;
 const CHILDREN = ["children"] as const;
 const INFO = ["info"] as const;
-const NOTES = ["session", "threads"] as const;
+const SESSION = ["session"] as const;
 const NO_READ = [] as const;
 const WORK = ["work"] as const;
 
@@ -102,7 +102,7 @@ const workingSince = new WorkingSince();
 export function useParts({ place, list }: Place): PartsHold {
 	const held = useThing(YourMoveKind, place, list, WORK);
 	const workspace = useWorkspace(place, CHILDREN);
-	const notes = useNotes(place);
+	const coordinator = useCoordinator(place);
 	const { rows, error, retry } = useAsked();
 	const marks = useHeld(MyMarks, {}, NO_READ);
 	const myMarks = marks.kind === "ready" ? marks.held.plain : undefined;
@@ -111,7 +111,7 @@ export function useParts({ place, list }: Place): PartsHold {
 		if (workspace.kind !== "ready") return workspace;
 		if (held.kind !== "ready") return held;
 		if (rows === undefined) return error === undefined ? { kind: "loading" } : { kind: "failed", error, retry };
-		const { threads, names } = threadsOf(workspace.held.data.children.rows, notes);
+		const { threads, names } = threadsOf(workspace.held.data.children.rows, coordinator);
 		const { work } = held.held.data;
 		const aboutWork = new Set(work.flatMap(({ questions }) => questions));
 		const here = rows.filter((view) => {
@@ -130,7 +130,7 @@ export function useParts({ place, list }: Place): PartsHold {
 				(({ session, touchedAt, state }, ctx) =>
 					settle(myMarks, { session, upTo: touchedAt, failed: state === "failed" }, ctx)),
 		};
-	}, [place, workspace, held, notes, rows, error, retry, myMarks, now]);
+	}, [place, workspace, held, coordinator, rows, error, retry, myMarks, now]);
 }
 
 /** What the number beside a chat can say: a count, or that it isn't known. */
@@ -147,7 +147,7 @@ export function countOf(hold: PartsHold): number | "loading" | "unknown" {
 }
 
 /** The sessions among a place's rows, and every session's name. */
-function threadsOf(rows: readonly ChildRow[], notes: Notes | undefined) {
+function threadsOf(rows: readonly ChildRow[], coordinator: SessionId | undefined) {
 	const names = new Map<WorkspaceId, string>();
 	const threads: Thread[] = [];
 	for (const { workspace, kind, name, presence } of rows) {
@@ -156,11 +156,10 @@ function threadsOf(rows: readonly ChildRow[], notes: Notes | undefined) {
 		const session = sessionOf(workspace);
 		const state = stateOf(presence);
 		// The coordinator at rest or at work is the chat itself: only its questions and failures are news.
-		if (session === notes?.session && state !== "failed") continue;
+		if (session === coordinator && state !== "failed") continue;
 		const { touchedAt } = presence;
-		const line = notes?.lines.get(session) ?? "";
 		const since = workingSince.seen({ session, working: state === "working", touchedAt }, epochNow());
-		threads.push({ session, name, touchedAt, since, state, line, settled: isSettled(presence, touchedAt) });
+		threads.push({ session, name, touchedAt, since, state, settled: isSettled(presence, touchedAt) });
 	}
 	return { threads, names };
 }
@@ -183,26 +182,15 @@ function stateOf(row: RowStatus): Thread["state"] {
 	return mark === "failed" || mark === "working" ? mark : "resting";
 }
 
-/** What Coordinator keeps of a place: its own session, and where each thread stands. */
-type Notes = { readonly session: SessionId | null; readonly lines: ReadonlyMap<SessionId, string> };
-
-/** See `Notes`; `undefined` where `place` isn't one of its workspaces, or once its contract has changed. */
-function useNotes(place: WorkspaceId): Notes | undefined {
+/** The coordinator's own chat; `undefined` where `place` has none, or once Coordinator's contract has changed. */
+function useCoordinator(place: WorkspaceId): SessionId | undefined {
 	const things = useThings(place, COORDINATOR_HERE);
 	const id =
 		things.kind === "ready"
 			? things.rows.map((row) => idOf(CoordinatorKind, row)).find((found) => found !== undefined)
 			: undefined;
-	const hold = useThing(CoordinatorKind, place, id, NOTES);
-	const data = hold.kind === "ready" ? hold.held.data : undefined;
-	return useMemo(
-		() =>
-			data && {
-				session: data.session,
-				lines: new Map(data.threads.rows.map(({ session, line }) => [session, line])),
-			},
-		[data],
-	);
+	const hold = useThing(CoordinatorKind, place, id, SESSION);
+	return hold.kind === "ready" ? (hold.held.data.session ?? undefined) : undefined;
 }
 
 const MINUTE = 60_000;

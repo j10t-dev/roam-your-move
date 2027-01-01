@@ -1,3 +1,11 @@
+## [0.2.4]
+
+### Changed
+
+- Work being built shows the first line of its note. What agents say to each other about a thread is no longer shown.
+- Three questions that begin with "Try it" are asked at a time, those that waited longest first. The others wait behind a
+  button under them, and don't count towards the number beside the chat.
+
 ## [0.2.3]
 
 ### Changed

@@ -85,11 +85,11 @@ export function WorkRow({ work, thread, above, below, names, plan }: WorkRowProp
 	);
 }
 
-function useStandingWords({ standing }: Work, thread: Thread | undefined): string {
+function useStandingWords({ standing, note }: Work, thread: Thread | undefined): string {
 	const { t } = useMessages(messages);
 	switch (standing.kind) {
 		case "open":
-			return thread === undefined ? t("nobody") : thread.line || t("building");
+			return thread === undefined ? t("nobody") : note.split("\n", 1)[0] || t("building");
 		case "in-use":
 			return t("using");
 		case "parked":

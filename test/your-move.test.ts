@@ -82,7 +82,8 @@ describe("a question from a thread", () => {
 
 		await summary("Nothing needs you · 2 finished");
 		await number(0);
-		await browser.wait(`${SAID(at.done)} === "Choose a shelf|Shipping it."`);
+		await openChat(at.done);
+		await browser.wait(`document.body.innerText.includes("Shipping it.")`);
 	});
 
 	it("GIVEN two threads that ask, on a phone WHEN the list opens THEN both rows are in sight, and each opens its question under it", async () => {
@@ -243,8 +244,9 @@ describe("a thread at rest", () => {
 		await say(world, at.done, "Do it", "see the page.");
 		await openChat(at.done);
 		await browser.click(CHIP);
-		// What Coordinator keeps of it: the two plugins' contracts meet.
-		await browser.wait(`${SAID(at.done)} === "Choose a shelf|All done: see the page."`);
+		await browser.wait(`${SAID(at.done)} === "Choose a shelf|At rest"`);
+		// Known from Coordinator, whose contract this one's copy meets: its own chat is no thread.
+		assert.equal(await browser.evaluate(`document.querySelector('${row(at.coordinator)}') === null`), true);
 
 		await browser.click(`[aria-label="Settle Choose a shelf"]`);
 
@@ -295,6 +297,52 @@ describe("the work", () => {
 		const stands = "busy is being worked on, rests is nobody is on it, broken is failed";
 		await say(world, at.coordinator, "Look", stands);
 		await say(world, at.done, "Look", stands);
+	});
+
+	it("GIVEN four things to try WHEN the list opens THEN three are asked, the fourth waits behind a button, and an answer lets it in", async () => {
+		const at = await workshop(world, []);
+		await addYourMove(world, at.place);
+		const names = ["First", "Second", "Third", "Fourth"];
+		const threads = await threadsIn(
+			world,
+			at.place,
+			names.map((name) => ({ name, answers: [asking(`Try it: ${name}`, GOOD), "I asked.", "Good."] })),
+		);
+		for (const thread of threads) await say(world, thread, "Do it", "I asked.");
+		await openChat(at.coordinator);
+		await number(3);
+		await browser.click(CHIP);
+		await summary("3 questions · 2 finished");
+		const fourth = `document.querySelector('${row(threads[3]!)}') !== null`;
+		assert.equal(await browser.evaluate(fourth), false);
+
+		await press("1 more to try after these");
+		await browser.wait(fourth);
+		await press("1 more to try after these");
+		await browser.wait(`!(${fourth})`);
+		await answerQuestionOf(world, threads[0]!, GOOD[0]!);
+
+		await browser.wait(fourth);
+		await number(3);
+	});
+
+	it("GIVEN a thread that Coordinator has a line of WHEN the list opens THEN its work shows its note, and no line of a chat's is there", async () => {
+		const note = callAnswer("codemode", {
+			code: "await tools.badlogic__coordinator__coordinator__note({ line: 'Words for the coordinator' }); return 'Noted.';",
+		});
+		const at = await workshop(world, [], [note, callAnswer("bash", { command: "sleep 30" })], [note, "Noted it."]);
+		const list = await addYourMove(world, at.place);
+		await withWork(world, { place: at.place, list }, async (plan, ctx) => {
+			const about = "Turns without a squeak.\nThen it gets paint.";
+			await plan.change({ id: "shelf", title: "The shelf", note: about, chats: [at.done] }, ctx);
+		});
+		await say(world, at.open, "Do it", "Noted it.");
+		await startWork(world, at.done, "Message to a thread");
+		await openChat(at.coordinator);
+		await browser.click(CHIP);
+
+		await browser.wait(`${SAID(at.done)} === "The shelf|Turns without a squeak."`);
+		await browser.wait(`${SAID(at.open)} === "Write the notes|At rest"`);
 	});
 
 	it("GIVEN work a thread asks about WHEN the person says it's good with no page open THEN the work is done by their word", async () => {

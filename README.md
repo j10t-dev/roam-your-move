@@ -21,9 +21,10 @@ and a picture.
 ## What is where
 
 - **Needs you:** each open question you may answer, each thread whose run failed, and each thread at one job for 90 minutes
-  or more. The one that waited longest comes first. Pressing a question opens it right there.
-- **Being built and next, in order:** the work that is open. You add, rename, note, move and put off pieces of it. Each says
-  what its thread is doing, or that nobody is on it.
+  or more. The one that waited longest comes first. Pressing a question opens it right there. Three that begin with "Try it"
+  are asked at a time; the others wait behind a button under them.
+- **Being built and next, in order:** the work that is open. You add, rename, note, move and put off pieces of it. Each
+  shows the first line of its note, or that nobody is on it.
 - **Also at work:** threads at something that isn't on the list.
 - **In use:** work that is live, until you say that it's good.
 - **On hold:** what you put off, and what waits for something.
@@ -54,14 +55,14 @@ no page has to be open.
 
 - Roam doesn't say whether a job is stuck or only long, nor when it began. The list goes by what the open page saw, else by
   the thread's last message. A thread you answered hours after it asked can look long once the page is loaded again.
-- The line of a thread at work can be from before its present job.
+- Three "Try it" questions are asked at a time here. Roam's Inbox shows them all.
 - A question from a thread with several pieces of work, whose agent doesn't say which, stands under the thread's name.
 - Nobody is told when you add or move work. An agent sees it when it next looks.
 - An agent may still ask in its answer's text. The thread then stands under Finished.
 - Lists the sessions right below the workspace, not those of places inside it.
 - A thread that fails after it was settled comes back to this list, but stays in Settled in the sidebar.
 - **Settle** doesn't mark a thread resolved in Coordinator.
-- `coordinator-contract/` is a copy of Coordinator's contract at `88d1c89`. Should that change its version, the lines go and
+- `coordinator-contract/` is a copy of Coordinator's contract at `88d1c89`. Should that change its version,
   the coordinator's own chat is listed among the threads; the rest stays.
 - Roam's Coding app has no place for a plugin's item in a chat's header. The number reaches the title bar through a side
   view's `commands`, which Roam means for commands. Run the tests after an update: they check it in a real page.

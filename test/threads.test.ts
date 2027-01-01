@@ -7,7 +7,7 @@ const NOW = 1_800_000_000_000;
 
 function thread(name: string, state: Thread["state"], minutesAgo: number, more: Partial<Thread> = {}): Thread {
 	const touchedAt = epochOf(NOW - minutesAgo * 60_000);
-	return { session: name as SessionId, name, touchedAt, since: touchedAt, state, line: "", settled: false, ...more };
+	return { session: name as SessionId, name, touchedAt, since: touchedAt, state, settled: false, ...more };
 }
 
 function question(session: string, minutesAgo: number): Asked {

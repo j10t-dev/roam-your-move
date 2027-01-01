@@ -14,7 +14,7 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { Fragment, type ReactNode, useState } from "react";
-import { type Board, needsYou } from "./board.ts";
+import { type AskedAbout, type Board, needsYou } from "./board.ts";
 import type { YourMoveKind } from "./contract.ts";
 import type { Pose } from "./fella.tsx";
 import styles from "./list.module.css";
@@ -87,13 +87,14 @@ function Unread({ error, retry }: { readonly error: string; readonly retry: (() 
 
 function Ready({ board, names, plan, error, retry, settle }: Extract<PartsHold, { readonly kind: "ready" }>) {
 	const { t } = useMessages(messages);
-	const { asked, failed, long, going, others, inUse, onHold, finished, done } = board;
+	const { asked, held, failed, long, going, others, inUse, onHold, finished, done } = board;
 	// What the reader opened or closed. Until then a question is open only if nothing else needs them: open, it is long, and
 	// would push the rest out of sight.
 	const [picked, setPicked] = useState<RequestId | null>();
 	const only = needsYou(board) === 1 ? (asked[0]?.asked.request ?? null) : null;
 	const open = picked === undefined ? only : picked;
 	const [showsDone, setShowsDone] = useState(false);
+	const [showsHeld, setShowsHeld] = useState(false);
 	const action = useAction();
 	const settling = (threads: readonly Thread[]) =>
 		settle &&
@@ -112,6 +113,39 @@ function Ready({ board, names, plan, error, retry, settle }: Extract<PartsHold, 
 			thread={thread}
 		/>
 	);
+	const question = ({ asked: one, work }: AskedAbout) => (
+		<Fragment key={one.request}>
+			<Row
+				at={one.at}
+				end={
+					one.session && (
+						<ToChat at={one.message} session={one.session}>
+							{(href) => (
+								<ButtonLink
+									aria-label={t("openInChatNamed", one.text)}
+									density="compact"
+									hierarchy="tertiary"
+									href={href}
+									title={t("openInChat")}
+								>
+									<ChatBubbleIcon />
+								</ButtonLink>
+							)}
+						</ToChat>
+					)
+				}
+				line={one.text}
+				mine
+				name={work?.title ?? one.asker}
+				onOpen={() => setPicked(one.request === open ? null : one.request)}
+				open={one.request === open}
+				pose="asks"
+				session={one.session}
+				work={work?.id}
+			/>
+			{one.request === open ? <OpenQuestion asked={one} /> : null}
+		</Fragment>
+	);
 	return (
 		<div className={styles.list} data-your-move="">
 			<Summary board={board} />
@@ -119,41 +153,22 @@ function Ready({ board, names, plan, error, retry, settle }: Extract<PartsHold, 
 			<ErrorLine text={action.error} />
 			{needsYou(board) === 0 ? null : (
 				<Section part="yours" title={t("needsYou")}>
-					{asked.map(({ asked: one, work }) => (
-						<Fragment key={one.request}>
-							<Row
-								at={one.at}
-								end={
-									one.session && (
-										<ToChat at={one.message} session={one.session}>
-											{(href) => (
-												<ButtonLink
-													aria-label={t("openInChatNamed", one.text)}
-													density="compact"
-													hierarchy="tertiary"
-													href={href}
-													title={t("openInChat")}
-												>
-													<ChatBubbleIcon />
-												</ButtonLink>
-											)}
-										</ToChat>
-									)
-								}
-								line={one.text}
-								mine
-								name={work?.title ?? one.asker}
-								onOpen={() => setPicked(one.request === open ? null : one.request)}
-								open={one.request === open}
-								pose="asks"
-								session={one.session}
-								work={work?.id}
-							/>
-							{one.request === open ? <OpenQuestion asked={one} /> : null}
-						</Fragment>
-					))}
+					{asked.map(question)}
 					{failed.map(({ thread, work }) => row(thread, "failed", t("failed"), work?.title))}
 					{long.map(({ thread, work }) => row(thread, "long", t("long"), work?.title))}
+					{held.length === 0 ? null : (
+						<div>
+							<Button
+								aria-expanded={showsHeld}
+								density="compact"
+								hierarchy="tertiary"
+								onClick={() => setShowsHeld(!showsHeld)}
+							>
+								{t("held", held.length)}
+							</Button>
+						</div>
+					)}
+					{showsHeld ? held.map(question) : null}
 				</Section>
 			)}
 			{going.length === 0 ? null : (
@@ -174,7 +189,7 @@ function Ready({ board, names, plan, error, retry, settle }: Extract<PartsHold, 
 			{plan === undefined ? null : <AddWork plan={plan} />}
 			{others.length === 0 ? null : (
 				<Section part="others" title={t("others")}>
-					{others.map((thread) => row(thread, "working", thread.line || t("working")))}
+					{others.map((thread) => row(thread, "working", t("working")))}
 				</Section>
 			)}
 			{inUse.length === 0 ? null : (
@@ -208,7 +223,7 @@ function Ready({ board, names, plan, error, retry, settle }: Extract<PartsHold, 
 					part="finished"
 					title={t("finished")}
 				>
-					{finished.map((thread) => row(thread, "finished", thread.line || t("atRest")))}
+					{finished.map((thread) => row(thread, "finished", t("atRest")))}
 				</Section>
 			)}
 			{done.length === 0 ? null : (

@@ -1,36 +1,37 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { epochOf, type RequestId, type SessionId } from "@earendil-works/pi-roam/v1";
-import { type Board, boardOf } from "../board.ts";
+import { type Board, boardOf, needsYou } from "../board.ts";
 import type { Work } from "../contract.ts";
 import type { Asked, Thread } from "../threads.ts";
 
 const AT = epochOf(1_800_000_000_000);
 
 function chat(name: string, state: Thread["state"] = "resting", settled = false): Thread {
-	return { session: name as SessionId, name, touchedAt: AT, since: AT, state, line: "", settled };
+	return { session: name as SessionId, name, touchedAt: AT, since: AT, state, settled };
 }
 function work(id: string, chats: readonly string[], more: Partial<Work> = {}): Work {
 	return { id, title: id, note: "", standing: { kind: "open" }, chats: chats as SessionId[], questions: [], ...more };
 }
-function question(from: string, id = `${from}?`): Asked {
+function question(from: string, id = `${from}?`, text = "Which?", at = AT): Asked {
 	return {
 		request: id as RequestId,
 		session: from as SessionId,
 		asker: from,
-		text: "Which?",
-		at: AT,
+		text,
+		at,
 		message: undefined,
 	};
 }
 
 /** Each part of the board by names alone: a piece of work's, or `chat:` and the chat's. */
-function parts({ asked, failed, long, going, others, inUse, onHold, finished, done }: Board) {
+function parts({ asked, held, failed, long, going, others, inUse, onHold, finished, done }: Board) {
 	const named = ({ work, thread }: { readonly work: Work | undefined; readonly thread: Thread }) =>
 		work?.id ?? `chat:${thread.name}`;
 	const ids = (list: readonly Work[]) => list.map(({ id }) => id);
 	return {
 		asked: asked.map(({ asked, work }) => work?.id ?? `chat:${asked.asker}`),
+		held: held.map(({ asked, work }) => work?.id ?? `chat:${asked.asker}`),
 		failed: failed.map(named),
 		long: long.map(named),
 		going: going.map(({ work, thread }) => `${work.id}${thread === undefined ? ", nobody on it" : ""}`),
@@ -41,7 +42,18 @@ function parts({ asked, failed, long, going, others, inUse, onHold, finished, do
 		done: ids(done),
 	};
 }
-const EMPTY = { asked: [], failed: [], long: [], going: [], others: [], inUse: [], onHold: [], finished: [], done: [] };
+const EMPTY = {
+	asked: [],
+	held: [],
+	failed: [],
+	long: [],
+	going: [],
+	others: [],
+	inUse: [],
+	onHold: [],
+	finished: [],
+	done: [],
+};
 const DONE = { kind: "done", by: "person", at: AT } as const;
 
 describe("the board of work and chats", () => {
@@ -125,6 +137,25 @@ describe("the board of work and chats", () => {
 		it(`GIVEN ${what} WHEN the board is made THEN each stands where the person looks for it`, () => {
 			assert.deepEqual(parts(boardOf({ threads, asked, work: list }, AT)), { ...EMPTY, ...board });
 		});
+
+	it("GIVEN five things to try, asked one after the other, and a decision WHEN the board is made THEN the three that waited longest are asked, and the others wait where their work stands", () => {
+		const tries = ["one", "two", "three", "four", "five"].map((name, i) =>
+			question(name, `${name}?`, `Try it: ${name}`, epochOf(AT + i)),
+		);
+		const decision = question("decision", "decision?", "Which?", epochOf(AT + 9));
+		const four = work("4", ["four"], { standing: { kind: "in-use" }, questions: ["four?" as RequestId] });
+		const threads = [...tries, decision].map(({ asker }) => chat(asker));
+
+		const board = boardOf({ threads, asked: [decision, ...tries.toReversed()], work: [four] }, AT);
+
+		assert.deepEqual(parts(board), {
+			...EMPTY,
+			asked: ["chat:one", "chat:two", "chat:three", "chat:decision"],
+			held: ["4", "chat:five"],
+			inUse: ["4"],
+		});
+		assert.equal(needsYou(board), 4);
+	});
 
 	it("GIVEN work done one after the other WHEN the board is made THEN the last done is first", () => {
 		const list = [

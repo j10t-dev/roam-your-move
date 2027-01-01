@@ -5,12 +5,17 @@
 import type { Work } from "./contract.ts";
 import { type Asked, type Parts, partsOf, type Thread } from "./threads.ts";
 
+/** A question, and the work it is about. */
+export type AskedAbout = { readonly asked: Asked; readonly work: Work | undefined };
+
 /** A chat that needs the person, and the work it does. */
 export type Trouble = { readonly thread: Thread; readonly work: Work | undefined };
 
 /** The list's parts, in the order they stand. */
 export type Board = {
-	readonly asked: readonly { readonly asked: Asked; readonly work: Work | undefined }[];
+	readonly asked: readonly AskedAbout[];
+	/** Things to try that wait their turn: agents ask without knowing of each other. Their work stands in its own part. */
+	readonly held: readonly AskedAbout[];
 	readonly failed: readonly Trouble[];
 	readonly long: readonly Trouble[];
 	/** Open work in its order, with the chat at it now; `undefined`: nobody is. */
@@ -24,6 +29,10 @@ export type Board = {
 	/** Done work, the last done first. */
 	readonly done: readonly Work[];
 };
+
+/** How many things to try are asked at once. */
+const TRIES_AT_ONCE = 3;
+const IS_TRY = /^try it\b/i;
 
 /** What the board is made from. */
 export type BoardFacts = {
@@ -43,10 +52,13 @@ export function boardOf({ threads, asked, work }: BoardFacts, now: number): Boar
 		const [only, ...more] = toDoIn(chat);
 		return more.length === 0 ? only : undefined;
 	};
-	const asks = parts.asked.map((one) => ({
+	const questions = parts.asked.map((one) => ({
 		asked: one,
 		work: work.find(({ questions }) => questions.includes(one.request)),
 	}));
+	// Longest waiting first, as `partsOf` sorts them.
+	const held = questions.filter(({ asked: { text } }) => IS_TRY.test(text)).slice(TRIES_AT_ONCE);
+	const asks = questions.filter((one) => !held.includes(one));
 	const troubled = (list: readonly Thread[]) => list.map((thread) => ({ thread, work: onlyWorkOf(thread.session) }));
 	const failed = troubled(parts.failed);
 	const long = troubled(parts.long);
@@ -64,6 +76,7 @@ export function boardOf({ threads, asked, work }: BoardFacts, now: number): Boar
 	const named = new Set(below.flatMap(({ chats }) => chats));
 	return {
 		asked: asks,
+		held,
 		failed,
 		long,
 		going,
