@@ -97,11 +97,8 @@ function Ready({
 	const { t } = useMessages(messages);
 	const { asked, coming, held, failed, long, going, others, inUse, onHold, finished, done, total } = board;
 	const needs = needsYou(board);
-	// What the reader opened or closed. Until then a question is open only if nothing else needs them: open, it is long, and
-	// would push the rest out of sight.
-	const [picked, setPicked] = useState<RequestId | null>();
-	const only = needs === 1 ? (asked[0]?.asked.request ?? null) : null;
-	const open = picked === undefined ? only : picked;
+	// Only the reader opens a question, also where it is the only one: more is shown on a press, never by itself.
+	const [open, setOpen] = useState<RequestId | null>(null);
 	const action = useAction();
 	const settling = (threads: readonly Thread[]) =>
 		settle &&
@@ -154,7 +151,7 @@ function Ready({
 				line={line ?? (later === undefined ? needOf(one.text) : t("unconfirmed", later.until, needOf(one.text)))}
 				mark={line === undefined ? CALLS : undefined}
 				name={work?.title ?? one.asker}
-				onOpen={() => setPicked(one.request === open ? null : one.request)}
+				onOpen={() => setOpen(one.request === open ? null : one.request)}
 				open={one.request === open}
 				session={one.session}
 				work={work?.id}

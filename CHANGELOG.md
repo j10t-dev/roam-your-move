@@ -1,3 +1,9 @@
+## [0.8.1]
+
+### Changed
+
+- No question opens by itself any more, also not where it is the only one. A press opens it.
+
 ## [0.8.0]
 
 ### Added

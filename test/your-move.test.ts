@@ -80,6 +80,7 @@ describe("a question from a thread", () => {
 		assert.equal(await text(row(at.done)), "Choose a shelf|Ship it?");
 		assert.equal(await mark(at.done), "!");
 
+		await browser.click(`${row(at.done)} button`);
 		await browser.click(`[data-your-move-question] [data-coding-answer="Yes"]`);
 		await browser.click("[data-your-move-question] button[type=submit]");
 
@@ -113,18 +114,25 @@ describe("a question from a thread", () => {
 	});
 });
 
-it("GIVEN one question and a thread that failed WHEN the list opens THEN the question stays closed, so that it can't hide the failure", async () => {
-	const at = await workshop(world, [], "fails", [asking("Ship it?"), "I asked."]);
+it("GIVEN a single question WHEN the list opens THEN it stays closed until it is pressed, and is closed again when the list is opened anew", async () => {
+	const at = await workshop(world, [], [asking("Ship it?"), "I asked."]);
 	await addYourMove(world, at.place);
-	await say(world, at.done, "Do it", "no_model");
-	await say(world, at.open, "Do it", "I asked.");
+	await say(world, at.done, "Do it", "I asked.");
+	const isClosed = `document.querySelector("${QUESTION}") === null`;
 	await openChat(at.coordinator);
-	await number(2);
+	await number(1);
 
 	await browser.click(CHIP);
 
-	await summary("2 need you");
-	assert.equal(await browser.evaluate(`document.querySelector("${QUESTION}") === null`), true);
+	await summary("1 needs you");
+	await browser.wait(`${SAID(at.done)} === "Choose a shelf|Ship it?"`);
+	assert.equal(await browser.evaluate(isClosed), true);
+	await browser.click(`${row(at.done)} button`);
+	await browser.wait(`!(${isClosed})`);
+	await openChat(at.open);
+	await browser.click(CHIP);
+	await browser.wait(`${SAID(at.done)} === "Choose a shelf|Ship it?"`);
+	assert.equal(await browser.evaluate(isClosed), true);
 });
 
 describe("the way from a question to its chat", () => {
@@ -143,6 +151,7 @@ describe("the way from a question to its chat", () => {
 			await number(1);
 			await browser.click(CHIP);
 
+			await browser.click(`${row(at.done)} button`);
 			await browser.click(OPEN_IN_CHAT);
 
 			await litUp(at.done, "Ship it?");
@@ -160,6 +169,7 @@ describe("the way from a question to its chat", () => {
 		await openChat(at.coordinator);
 		await browser.click(CHIP);
 
+		await browser.click(`${row(at.done)} button`);
 		await browser.click(OPEN_IN_CHAT);
 
 		await litUp(at.done, "Ship it?");
@@ -176,6 +186,7 @@ describe("the way from a question to its chat", () => {
 		await number(1);
 		await browser.click(CHIP);
 
+		await browser.click(`${row(at.done)} button`);
 		await browser.click(OPEN_IN_CHAT);
 
 		await litUp(at.done, "Ship it?");
@@ -187,6 +198,7 @@ describe("the way from a question to its chat", () => {
 		await askFromPluginCode(world, at.done, "Renew the licence?");
 		await openChat(at.coordinator);
 		await browser.click(CHIP);
+		await browser.click(`${row(at.done)} button`);
 		await browser.wait(
 			`document.querySelector("${QUESTION}")?.textContent.includes("The question itself isn't in it")`,
 		);
@@ -235,6 +247,7 @@ describe("a question asked by a plugin's own code", () => {
 		await browser.click(CHIP);
 
 		await browser.wait(`${SAID(at.done)} === "Choose a shelf|Renew the licence?"`);
+		await browser.click(`${row(at.done)} button`);
 		await browser.click(`${QUESTION} [data-coding-answer="Yes"]`);
 		await browser.click(`${QUESTION} button[type=submit]`);
 		await number(0);
@@ -493,6 +506,7 @@ describe("the work", () => {
 		await browser.click(CHIP);
 		await browser.wait(`${SAID(at.done)} === "The shelf|Turn the shelf."`);
 
+		await browser.click(`${row(at.done)} button`);
 		await browser.click(`${QUESTION} [data-coding-answer^="It's good"]`);
 		await browser.click(`${QUESTION} button[type=submit]`);
 
@@ -557,6 +571,7 @@ describe("an agent opening the list for the person", () => {
 		await say(world, at.open, "Open your move", "It is in its tab.");
 
 		await summary("1 needs you");
+		await browser.click(`${row(at.done)} button`);
 		await browser.click(`${QUESTION} [data-coding-answer="Yes"]`);
 		await browser.click(`${QUESTION} button[type=submit]`);
 		await summary("Nothing needs you");
