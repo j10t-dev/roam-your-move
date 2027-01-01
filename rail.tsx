@@ -5,14 +5,17 @@
 import { idOf, reportError, type SessionId, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { useLinks, useMessages, useSelection, useWorkspace } from "@earendil-works/pi-roam/v1/web";
-import { Component, type ReactNode, useEffect, useLayoutEffect } from "react";
+import { Component, type ReactNode, useLayoutEffect } from "react";
 import { YourMoveKind, YourMoveLists } from "./contract.ts";
 import { isDoing } from "./creature.ts";
 import { kidsOf } from "./kids.ts";
 import { messages } from "./messages.ts";
 import type { Place } from "./place.ts";
+import { usePresses, useWays, type Ways } from "./rail-press.tsx";
 import { callRules, creatureRules, foldedRules, mainChatRules } from "./rail-rules.ts";
 import { useStandWords } from "./stand-words.ts";
+import { firstWaiting, type Waiting } from "./stands.ts";
+import { ToChat } from "./to-chat.tsx";
 import { type AskedHold, useAsked } from "./use-asked.ts";
 import { countOf, useCoordinator, usePartsWith } from "./use-parts.ts";
 
@@ -34,6 +37,7 @@ function EveryPlace({ root }: { readonly root: WorkspaceId }) {
 	const children = useWorkspace(root, CHILDREN);
 	const lists = useSelection(YourMoveLists, { workspace: root, ...SCREEN });
 	const asked = useAsked();
+	usePresses();
 	const workspaces =
 		children.kind === "ready"
 			? children.held.data.children.rows
@@ -55,6 +59,7 @@ function EveryPlace({ root }: { readonly root: WorkspaceId }) {
 				.map((workspace) => (
 					<Contained key={workspace}>
 						<WorkspaceRow atWork={NONE} isCalling={false} place={workspace} />
+						<Leads place={workspace} waiting={undefined} />
 					</Contained>
 				))}
 			{places.map((place) => (
@@ -82,32 +87,26 @@ function WorkspaceRow({
 	return (
 		<>
 			<Rules rules={creatureRules(place, kidsOf(place, atWork))} />
-			{main === undefined ? null : (
-				<>
-					<Rules rules={mainChatRules(place, main, isCalling)} />
-					<PressOpens main={main} place={place} />
-				</>
-			)}
+			{main === undefined ? null : <Rules rules={mainChatRules(place, main, isCalling)} />}
 		</>
 	);
 }
 
-/** A plain press on the row of `place`, or Enter, opens its `main` chat; with a key held it stays the browser's. */
-function PressOpens({ place, main }: { readonly place: WorkspaceId; readonly main: SessionId }) {
+/** Where a press on the row of `place` leads: its main chat, or on its "!" the chat `waiting` for the reader. */
+function Leads({ place, waiting }: { readonly place: WorkspaceId; readonly waiting: Waiting | undefined }) {
 	const links = useLinks();
-	useEffect(() => {
-		const press = (event: MouseEvent) => {
-			const hasKey = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
-			if (event.button !== 0 || hasKey || !(event.target instanceof Element)) return;
-			if (event.target.closest(`[data-coding-rail] a[data-coding-row="${place}"]`) === null) return;
-			// Before Roam's own link takes it to the workspace.
-			event.preventDefault();
-			event.stopPropagation();
-			links.open({ kind: "workspace", workspace: main });
-		};
-		document.addEventListener("click", press, { capture: true });
-		return () => document.removeEventListener("click", press, { capture: true });
-	}, [links, place, main]);
+	const chat = useCoordinator(place);
+	const main = chat && links.href({ kind: "workspace", workspace: chat });
+	if (waiting === undefined) return <Led main={main} place={place} waiting={undefined} />;
+	return (
+		<ToChat at={waiting.at} session={waiting.session}>
+			{(href) => <Led main={main} place={place} waiting={href} />}
+		</ToChat>
+	);
+}
+
+function Led({ place, ...ways }: Ways & { readonly place: WorkspaceId }) {
+	useWays(place, ways);
 	return null;
 }
 
@@ -141,6 +140,10 @@ function PlaceRows({
 					place={place.place}
 				/>
 			) : null}
+			<Leads
+				place={place.place}
+				waiting={hold.kind === "ready" && typeof count === "number" ? firstWaiting(hold.board) : undefined}
+			/>
 			{calling.map(({ session, needs }) => (
 				<Rules key={session} rules={callRules(session, needs)} />
 			))}

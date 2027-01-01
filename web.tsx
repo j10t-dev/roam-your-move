@@ -3,7 +3,7 @@
 
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { type RouteShape, TaskAltIcon, thingPage } from "@earendil-works/pi-roam/v1/web";
-import { CodingRailSections } from "@earendil-works/pi-roam/v1/web/coding";
+import { CodingRailActions, CodingRailSections } from "@earendil-works/pi-roam/v1/web/coding";
 import { SessionParts, sidePart } from "@earendil-works/pi-roam/v1/web/transcript";
 import { YourMoveChip, YourMoveTabName } from "./chip.tsx";
 import { YourMoveKind, YourMoveView } from "./contract.ts";
@@ -12,6 +12,7 @@ import { YourMoveList, YourMovePage } from "./list.tsx";
 import { messages } from "./messages.ts";
 import { yourMovePlugin } from "./plugin.ts";
 import { RailSigns } from "./rail.tsx";
+import { MENU_ITEMS } from "./rail-press.tsx";
 
 /** The list has nothing of its own in the address. */
 const LIST_ROUTE: RouteShape<"list"> = {
@@ -32,6 +33,7 @@ export default defineFacet((_host, self) => {
 	self.contribute(CodingRailSections, [
 		{ slot: "body", part: yourMovePlugin.id("creatures"), order: 99, component: RailSigns },
 	]);
+	self.contribute(CodingRailActions, MENU_ITEMS);
 	self.contribute(SessionParts, [
 		sidePart({
 			token: YourMovePane,

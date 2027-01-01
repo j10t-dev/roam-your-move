@@ -5,6 +5,7 @@ import type { EpochMs, SessionId } from "@earendil-works/pi-roam/v1";
 import type { Board } from "./board.ts";
 import type { Doing, Pose } from "./creature.ts";
 import type { Thread } from "./threads.ts";
+import type { AskedAt } from "./to-chat.tsx";
 
 /** How a chat stands. */
 export type Stand = {
@@ -68,6 +69,16 @@ export function standsOf({ board, threads, chief, doings }: StandFacts): Readonl
 	}
 	return stands;
 }
+
+/** The chat to go to first, and where in it: the question that waited longest, else a failure, else what may be stuck. */
+export function firstWaiting({ asked, failed, long }: Pick<Board, "asked" | "failed" | "long">): Waiting | undefined {
+	for (const { asked: one } of asked) if (one.session !== undefined) return { session: one.session, at: one.message };
+	const trouble = failed[0] ?? long[0];
+	return trouble && { session: trouble.thread.session, at: undefined };
+}
+
+/** A chat that waits for the person; `at`: its question, where it has one they can be brought to. */
+export type Waiting = { readonly session: SessionId; readonly at: AskedAt | undefined };
 
 /** How the creature of `chat` stands; one the person can't see into rests. */
 export function poseIn(stands: ReadonlyMap<SessionId, Stand>, chat: SessionId | undefined): Pose {

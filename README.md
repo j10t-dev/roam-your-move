@@ -49,8 +49,10 @@ returns to the list. The other rows lead to their chats.
 - **Each workspace has one creature,** in the place of its icon. Beside it, while the workspace is open, stands a child for
   each thread at work, half its size. Above four it is three and a number. Folded, nothing moves.
 - **A workspace and its main chat,** which Coordinator makes, are one row. Press it to open the chat; the arrow beside the
-  name folds the threads. The chat's own sign or time stands at the row's end. With Ctrl held, a press opens Coordinator's own
-  screen in a new tab.
+  name folds the threads. The chat's own sign or time stands at the row's end.
+- **On the "!" of a folded workspace** a press opens the chat that has waited longest for you, at its question; without a
+  question, one that failed, then one that may be stuck. In the row's menu (⋯, a right click or Shift+F10) this is **Open what
+  needs you**. **Open Coordinator's overview** is there too, and nowhere else in the sidebar.
 
 In the list each thread has a creature of its own: who it is by body and colour, how it stands by the same squares, an
 amber ring when it asks, red when it failed.
@@ -67,8 +69,9 @@ A question belongs to the one piece of work its thread still does. If it does se
 work in use, the answer **It's good** makes it done and **Something's not right** makes it open again. The server does this, so
 no page has to be open.
 
-In the sidebar nothing of Roam's is replaced: style rules on Roam's own rows draw all of it, so their links and menus stay as
-they are. What a thread is doing is told from the tools its agent calls, and kept in the server's memory only.
+In the sidebar nothing of Roam's is replaced: style rules on Roam's own rows draw all of it, so they stay as they are. Only a
+press on a workspace's name is taken before Roam's own link gets it (`rail-press.tsx`). What a thread is doing is told from
+the tools its agent calls, and kept in the server's memory only.
 
 ## Limits
 

@@ -58,6 +58,8 @@ export const messages = yourMovePlugin.messages({
 		reading: "Reading",
 		running: "Running a command",
 		helpers: "Has helpers at work",
+		openWaiting: "Open what needs you",
+		openOverview: "Open Coordinator's overview",
 		callAsks: "Needs you",
 		callLong: "Stuck?",
 		asks: (who: string) => `${who} asks`,

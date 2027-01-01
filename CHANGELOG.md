@@ -1,3 +1,15 @@
+## [0.5.1]
+
+### Added
+
+- A press on the "!" of a folded workspace opens the chat that has waited longest for you, at its question. The row's menu has
+  it too, as **Open what needs you**.
+
+### Changed
+
+- No press in the sidebar leads to Coordinator's overview any more, also not with Ctrl or the middle button. It is in the row's
+  menu: **Open Coordinator's overview**.
+
 ## [0.5.0]
 
 ### Changed

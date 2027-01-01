@@ -17,6 +17,7 @@ import {
 import {
 	addYourMove,
 	asking,
+	plainWorkspace,
 	pluginFolders,
 	say,
 	settleAll,
@@ -197,6 +198,67 @@ describe("a workspace's row in the sidebar", () => {
 		assert.equal(await browser.evaluate(inTree), false);
 	});
 
+	it('GIVEN two chats that wait, in a folded workspace WHEN its "!" is pressed THEN the one that waited longest opens, at its question', async () => {
+		const at = await workshop(world, [], [asking("Old?"), "I asked."], [asking("New?"), "I asked."]);
+		await addYourMove(world, at.place);
+		await say(world, at.done, "Do it", "I asked.");
+		await say(world, at.open, "Do it", "I asked.");
+		await openChat(at.coordinator);
+		await browser.wait(HAS_CREATURE(at.place));
+		await browser.click(`[data-coding-fold="${at.place}"]`);
+		await browser.wait(FOLDED_CALLS(at.place));
+
+		await pressSign(at.place);
+
+		await browser.wait(`location.href.includes("/${at.done}") && /entry|#/.test(location.href)`);
+		await browser.wait(`document.body.innerText.includes("Old?")`);
+	});
+
+	it("GIVEN a folded workspace with a main chat WHEN pressed with Ctrl THEN another tab is asked for, with the main chat and not Coordinator's overview", async () => {
+		const at = await workshop(world, []);
+		await addYourMove(world, at.place);
+		await openChat(at.open);
+		await browser.wait(`getComputedStyle(${rowOf(at.coordinator)}).visibility === "hidden"`);
+		await browser.evaluate(`void (window.open = (to) => { window.askedFor = String(to); return null; })`);
+
+		await browser.evaluate(
+			`void ${rowOf(at.place)}.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true, clientX: 60 }))`,
+		);
+
+		assert.equal(await browser.evaluate(`window.askedFor?.includes("/${at.coordinator}")`), true);
+		assert.equal(await browser.evaluate(`location.pathname.includes("/${at.open}")`), true);
+	});
+
+	it("GIVEN a question in a folded workspace WHEN the row's menu is opened by keyboard THEN it leads to what waits, and to Coordinator's overview", async () => {
+		const at = await workshop(world, [], [asking("Ship it?"), "I asked."]);
+		await addYourMove(world, at.place);
+		await say(world, at.done, "Do it", "I asked.");
+		await openChat(at.open);
+		await browser.wait(HAS_CREATURE(at.place));
+		await browser.click(`[data-coding-fold="${at.place}"]`);
+		await browser.wait(FOLDED_CALLS(at.place));
+		const item = (name: string) => `document.querySelector('[data-coding-action="j10t.your-move.${name}"]')`;
+
+		await browser.evaluate(`${rowOf(at.place)}.focus()`);
+		await press("ContextMenu", 93);
+		await browser.wait(`${item("open-waiting")} !== null && ${item("open-overview")} !== null`);
+		await browser.evaluate(`${item("open-waiting")}.focus()`);
+		await press("Enter", 13, "\r");
+
+		await browser.wait(`location.pathname.includes("/${at.done}")`);
+	});
+
+	it("GIVEN a workspace without a main chat WHEN its name is pressed THEN Roam opens it, as it does", async () => {
+		const at = await workshop(world, []);
+		const plain = await plainWorkspace(world, "Plain");
+		await openChat(at.open);
+		await browser.wait(HAS_CREATURE(plain));
+
+		await browser.click(`[data-coding-row="${plain}"]`);
+
+		await browser.wait(`location.pathname.includes("/${plain}")`);
+	});
+
 	it('GIVEN a question in it WHEN the workspace is folded THEN its row has the "!", and open it doesn\'t', async () => {
 		const at = await workshop(world, [], [asking("Ship it?"), "I asked."]);
 		await addYourMove(world, at.place);
@@ -232,6 +294,10 @@ it('GIVEN a phone WHEN the drawer opens THEN the chat that asks has its "!", the
 	await browser.click("[data-coding-rail-open]");
 
 	await calls(at.done);
+	// It slides in: a press on the way would land beside what it is for.
+	await browser.wait(
+		`(() => { const { left } = document.querySelector("[data-coding-rail]").getBoundingClientRect(); const rests = left === window.railWasAt; window.railWasAt = left; return rests && left >= 0; })()`,
+	);
 	const inside = `[...document.querySelectorAll("[data-coding-rail] [data-coding-row]")].every((row) => row.parentElement.getBoundingClientRect().right <= innerWidth)`;
 	assert.equal(await browser.evaluate(inside), true);
 	assert.equal(await browser.evaluate("document.documentElement.scrollWidth"), PHONE.width);
@@ -240,9 +306,9 @@ it('GIVEN a phone WHEN the drawer opens THEN the chat that asks has its "!", the
 
 	await browser.wait(IS_MARK(`${rowOf(at.place)}?.parentElement.lastElementChild`, "::before"));
 
-	await browser.click(`[data-coding-row="${at.place}"]`);
+	await pressSign(at.place);
 
-	await browser.wait(`location.pathname.includes("/${at.coordinator}")`);
+	await browser.wait(`location.pathname.includes("/${at.done}")`);
 	await browser.wait(`!(${rowOf(at.place)}?.checkVisibility() ?? false)`);
 });
 
@@ -259,6 +325,17 @@ const FOLDED_CALLS = (id: string) =>
 /** Whether Roam's own sign, or the time in its place, can be seen in the row of chat `id`. */
 const ROAMS_SIGN = (id: string) =>
 	`[...${signOf(id)}.parentElement.querySelectorAll("[data-session-mark], [data-coding-status] + *")].some((sign) => sign.getBoundingClientRect().width > 2)`;
+
+/** Presses the sign at the end of the folded row of `place`, where it is seen. */
+async function pressSign(place: string): Promise<void> {
+	// On a phone it stands before the cell of the ⋯, on a desktop in it.
+	const { x, y } = await browser.evaluate<{ x: number; y: number }>(
+		`(() => { const end = ${rowOf(place)}.parentElement.lastElementChild; const { left, right, top, height } = end.getBoundingClientRect(); const isInCell = end.querySelector(":scope > span > span > [data-coding-more]") !== null; return { x: isInCell ? right - 10 : left + 10, y: top + height / 2 }; })()`,
+	);
+	await browser.call("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+	for (const type of ["mousePressed", "mouseReleased"])
+		await browser.call("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+}
 
 /** Presses a key and lets it go. `text`: what it types. */
 async function press(key: string, windowsVirtualKeyCode: number, text?: string): Promise<void> {

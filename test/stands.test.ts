@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { epochOf, type RequestId, type SessionId } from "@earendil-works/pi-roam/v1";
 import { boardOf } from "../board.ts";
 import type { Doing } from "../creature.ts";
-import { standsOf } from "../stands.ts";
+import { firstWaiting, standsOf } from "../stands.ts";
 import { type Asked, LONG_MS, type Thread } from "../threads.ts";
 
 const NOW = 1_800_000_000_000;
@@ -123,5 +123,31 @@ describe("how the main chat stands", () => {
 		const found = stands([thread("b", "resting")], { chief: thread("main", "resting") });
 
 		assert.deepEqual(found.main, { pose: "resting", calls: undefined, line: undefined });
+	});
+});
+
+describe("the chat to go to first", () => {
+	const first = (threads: readonly Thread[], asked: readonly Asked[] = []) =>
+		firstWaiting(boardOf({ threads, asked, work: [] }, NOW))?.session;
+
+	it("GIVEN several questions and a failure WHEN looked for THEN it is the chat whose question waited longest", () => {
+		const threads = [thread("a", "failed"), thread("b", "resting"), thread("c", "resting")];
+
+		assert.equal(first(threads, [question("b", "New?", 1), question("c", "Old?", 9)]), "c");
+	});
+
+	it("GIVEN a question no chat shows WHEN looked for THEN the next one's chat is taken", () => {
+		const asked = [{ ...question("a", "From a place?", 9), session: undefined }, question("b", "Here?", 1)];
+
+		assert.equal(first([thread("b", "resting")], asked), "b");
+	});
+
+	it("GIVEN no question WHEN looked for THEN a failed chat comes before one at a job for long, and else there is none", () => {
+		const long = thread("long", "working", { since: epochOf(NOW - LONG_MS) });
+
+		assert.deepEqual(
+			[first([long, thread("failed", "failed")]), first([long]), first([thread("a", "resting")])],
+			["failed", "long", undefined],
+		);
 	});
 });

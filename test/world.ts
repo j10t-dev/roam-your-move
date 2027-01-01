@@ -119,6 +119,20 @@ export async function workshop(
 	return { place, coordinator, done, open };
 }
 
+/** A project, which has no main chat. */
+export async function plainWorkspace(world: World, name: string): Promise<WorkspaceId> {
+	const pi = await piOf(world);
+	return asOwner(world, async (ctx) => {
+		const at = withTicks(await ctx.get(Workspace, { workspace: pi }), "make")!;
+		return (
+			await at.makeWorkspace(
+				{ kind: "pi.coding.project" as KindName, name, input: { folder: tmpdir(), model: null } },
+				ctx,
+			)
+		).workspace;
+	});
+}
+
 /** Adds Your move to `place`, as its owner does from "+ New", and answers its id. */
 export function addYourMove(world: World, place: WorkspaceId): Promise<YourMoveId> {
 	const by = { kind: "person", person: world.owner.person } as const;
