@@ -90,6 +90,25 @@ describe("a question from a thread", () => {
 		await browser.wait(`document.body.innerText.includes("Shipping it.")`);
 	});
 
+	it("GIVEN a long need, on a phone WHEN the list opens THEN all of it can be read, and the number stands at the top and in the list, not on the tab", async () => {
+		await browser.size(PHONE);
+		const need = "Open the page of the finger splint and say what is still missing there";
+		const at = await workshop(world, [], [asking(need), "I asked."]);
+		await addYourMove(world, at.place);
+		await say(world, at.done, "Do it", "I asked.");
+		await openChat(at.coordinator);
+		await number(1);
+		await browser.click(CHIP);
+		await browser.wait(`${SAID(at.done)} === "Choose a shelf|${need}"`);
+
+		const line = `document.querySelector('${row(at.done)} button > span:nth-child(2) > span:last-child')`;
+		assert.equal(await browser.evaluate(`${line}.scrollWidth <= ${line}.clientWidth`), true);
+		assert.equal(await browser.evaluate(`${line}.scrollHeight <= ${line}.clientHeight`), true);
+		const tabs = `[...document.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent)`;
+		assert.equal(await browser.evaluate(`${tabs}.some((name) => name.includes("Your move"))`), true);
+		assert.equal(await browser.evaluate(`${tabs}.some((name) => name.includes("(1)"))`), false);
+	});
+
 	it("GIVEN two threads that ask, on a phone WHEN the list opens THEN both rows are in sight, and each opens its question under it", async () => {
 		await browser.size(PHONE);
 		const at = await workshop(world, [], [asking("First?"), "I asked."], [asking("Second?"), "I asked too."]);
@@ -129,6 +148,14 @@ it("GIVEN a single question WHEN the list opens THEN it stays closed until it is
 	assert.equal(await browser.evaluate(isClosed), true);
 	await browser.click(`${row(at.done)} button`);
 	await browser.wait(`!(${isClosed})`);
+	// Its sentence and the way to its chat are in the question now, and its name in the row.
+	assert.equal(await text(row(at.done)), "Choose a shelf");
+	const all = await browser.evaluate<string>(`document.querySelector("[data-your-move]").textContent`);
+	for (const words of ["Choose a shelf", "Ship it?"]) assert.equal(all.split(words).length - 1, 1, words);
+	assert.equal(
+		await browser.evaluate(`document.querySelectorAll('[data-your-move] a[href*="${at.done}"]').length`),
+		1,
+	);
 	await openChat(at.open);
 	await browser.click(CHIP);
 	await browser.wait(`${SAID(at.done)} === "Choose a shelf|Ship it?"`);
@@ -274,7 +301,7 @@ describe("a thread at rest", () => {
 		await browser.wait(`document.querySelector('[data-settled] [data-coding-row="${at.done}"]') !== null`);
 	});
 
-	it("GIVEN a thread whose run failed WHEN the chat opens THEN it counts as the person's move", async () => {
+	it("GIVEN a thread whose run failed WHEN the list opens THEN it says why, can't be put away unread, and a press opens the chat", async () => {
 		const at = await workshop(world, [], "fails");
 		await addYourMove(world, at.place);
 		await say(world, at.done, "Do it", "no_model");
@@ -285,6 +312,15 @@ describe("a thread at rest", () => {
 
 		await summary("1 needs you");
 		assert.equal(await mark(at.done), "!");
+		await browser.wait(`${SAID(at.done)} === "Choose a shelf|Failed: no model available"`);
+		assert.equal(
+			await browser.evaluate(`document.querySelector('[aria-label="Settle Choose a shelf"]') === null`),
+			true,
+		);
+
+		await browser.click(`${row(at.done)} a`);
+
+		await browser.wait(`location.pathname.endsWith("/${at.done}")`);
 	});
 });
 
@@ -428,6 +464,7 @@ describe("the work", () => {
 		assert.equal(await mark(at.done), "");
 		await browser.click(`${quiet} button`);
 		await browser.wait(`document.querySelector("${QUESTION}")?.textContent.includes("put the splint on")`);
+		await browser.click(`${quiet} button`);
 
 		await say(world, at.done, "Is it printed?", "It is printed.");
 
@@ -449,6 +486,43 @@ describe("the work", () => {
 		await answerQuestionOf(world, at.done, "Yes");
 
 		await keeps(0);
+	});
+
+	it("GIVEN rows with a sign and rows without WHEN the list opens THEN every heading, name and box begins at one line, and the signs stand left of it", async () => {
+		const at = await workshop(
+			world,
+			[],
+			[asking("Ship it?"), "I asked."],
+			[callAnswer("bash", { command: "sleep 30" })],
+		);
+		const list = await addYourMove(world, at.place);
+		await withWork(world, { place: at.place, list }, async (plan, ctx) => {
+			await plan.change({ id: "shelf", title: "Shelf", chats: [at.open] }, ctx);
+			await plan.change({ id: "sign", title: "Sign" }, ctx);
+			await plan.change({ id: "till", title: "Till", standing: "in-use" }, ctx);
+		});
+		await say(world, at.done, "Do it", "I asked.");
+		await startWork(world, at.open, "Do it");
+		await openChat(at.coordinator);
+		await browser.click(CHIP);
+		await browser.wait(`document.querySelector("[data-your-move] [data-pose]") !== null`);
+		await browser.wait(`${SAID(at.done)} === "Choose a shelf|Ship it?"`);
+
+		const starts = (selector: string) =>
+			browser.evaluate<number[]>(
+				`[...new Set([...document.querySelectorAll('[data-your-move] ${selector}')].map((e) => Math.round(e.getBoundingClientRect().left)))]`,
+			);
+		const [line, ...others] = await starts(":is(h3, [data-your-move-work] button > span:nth-child(2))");
+		assert.deepEqual(others, []);
+		assert.deepEqual(await starts("[data-your-move-row] :is(a, button) > span:nth-child(2)"), [line]);
+		const ends = `[...document.querySelectorAll("[data-your-move] [data-your-move-mark]")].every((e) => e.getBoundingClientRect().right <= ${line})`;
+		assert.equal(await browser.evaluate(ends), true);
+		assert.equal(
+			await browser.evaluate(
+				`(() => { const e = document.querySelector("[data-your-move]"); return e.scrollWidth <= e.clientWidth; })()`,
+			),
+			true,
+		);
 	});
 
 	it("GIVEN a thread that Coordinator has a line of WHEN the list opens THEN its work shows its note, and no line of a chat's is there", async () => {

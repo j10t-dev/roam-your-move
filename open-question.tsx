@@ -5,8 +5,8 @@ import { messages } from "./messages.ts";
 import type { Asked } from "./threads.ts";
 import { ToChat } from "./to-chat.tsx";
 
-/** The question whole, in Roam's own form, answered right there; above it who asks, and the way to their chat. */
-export function OpenQuestion({ asked: { request, session, asker, message } }: { readonly asked: Asked }) {
+/** The question whole, in Roam's own form, answered right there; above it the way to its chat. Who asks is in its row. */
+export function OpenQuestion({ asked: { request, session, message } }: { readonly asked: Asked }) {
 	const { t } = useMessages(messages);
 	const state = useRequest(request);
 	return (
@@ -14,7 +14,6 @@ export function OpenQuestion({ asked: { request, session, asker, message } }: { 
 			<RequestSheet
 				requester={
 					<div className={styles.asker}>
-						<span>{t("asks", asker)}</span>
 						{session === undefined ? null : (
 							<ToChat at={message} session={session}>
 								{(href, exact) => (

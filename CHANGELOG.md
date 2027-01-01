@@ -1,3 +1,15 @@
+## [0.8.2]
+
+### Changed
+
+- All text in the list begins at one line. The "!" and the creature stand in the margin left of it.
+- A question stands with the one piece of work its thread still does, also where its agent didn't say so. That piece no longer
+  stands a second time further down.
+- An open question says each thing once: its name is in the row, and its sentence and the way to its chat are in the question.
+- What needs you is never cut off: its line wraps.
+- A thread that failed says why. It can't be settled from the list any more, where nobody has read it yet.
+- The tab has no number any more: it stands at the top and in the list.
+
 ## [0.8.1]
 
 ### Changed

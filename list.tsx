@@ -115,50 +115,66 @@ function Ready({
 			words: stand?.line === undefined ? t("working") : words.line(stand.line),
 		};
 	};
-	const trouble = ({ thread, work }: Trouble, line: string) => (
-		<ThreadRow
-			key={thread.session}
-			line={line}
-			mark={CALLS}
-			name={work?.title}
-			settle={thread.state === "working" ? undefined : settling([thread])}
-			settling={action.pending}
-			since={thread.since}
-			thread={thread}
-		/>
-	);
-	/** A question's row, and under it the question where it is open. `line`: why it calls nobody yet. */
-	const question = ({ asked: one, work, later }: AskedAbout, line?: string) => (
-		<Fragment key={one.request}>
-			<Row
-				end={
-					one.session && (
-						<ToChat at={one.message} session={one.session}>
-							{(href) => (
-								<ButtonLink
-									aria-label={t("openInChatNamed", one.text)}
-									density="compact"
-									hierarchy="tertiary"
-									href={href}
-									title={t("openInChat")}
-								>
-									<ChatBubbleIcon />
-								</ButtonLink>
-							)}
-						</ToChat>
-					)
-				}
-				line={line ?? (later === undefined ? needOf(one.text) : t("unconfirmed", later.until, needOf(one.text)))}
-				mark={line === undefined ? CALLS : undefined}
-				name={work?.title ?? one.asker}
-				onOpen={() => setOpen(one.request === open ? null : one.request)}
-				open={one.request === open}
-				session={one.session}
-				work={work?.id}
+	/** A chat that failed or may be stuck: a press leads to it. It can't be put away here, where nobody has read why. */
+	const trouble = ({ thread, work }: Trouble) => {
+		const line = stands.get(thread.session)?.line;
+		return (
+			<ThreadRow
+				key={thread.session}
+				line={line === undefined ? t("failed") : words.line(line)}
+				mark={CALLS}
+				name={work?.title}
+				settle={undefined}
+				settling={false}
+				since={thread.since}
+				thread={thread}
 			/>
-			{one.request === open ? <OpenQuestion asked={one} /> : null}
-		</Fragment>
-	);
+		);
+	};
+	/** Under a question's name: what it wants, which the open question says itself, and what has to be so first. */
+	const need = ({ asked: one, later }: AskedAbout) => {
+		const isOpen = one.request === open;
+		if (later === undefined) return isOpen ? "" : needOf(one.text);
+		return isOpen ? t("unconfirmedOpen", later.until) : t("unconfirmed", later.until, needOf(one.text));
+	};
+	/** A question's row, and under it the question where it is open. `line`: why it calls nobody yet. */
+	const question = (about: AskedAbout, line?: string) => {
+		const { asked: one, work } = about;
+		const isOpen = one.request === open;
+		return (
+			<Fragment key={one.request}>
+				<Row
+					end={
+						// Open, the question has the same way in words.
+						one.session &&
+						!isOpen && (
+							<ToChat at={one.message} session={one.session}>
+								{(href) => (
+									<ButtonLink
+										aria-label={t("openInChatNamed", one.text)}
+										density="compact"
+										hierarchy="tertiary"
+										href={href}
+										title={t("openInChat")}
+									>
+										<ChatBubbleIcon />
+									</ButtonLink>
+								)}
+							</ToChat>
+						)
+					}
+					line={line ?? need(about)}
+					mark={line === undefined ? CALLS : undefined}
+					name={work?.title ?? one.asker}
+					onOpen={() => setOpen(isOpen ? null : one.request)}
+					open={isOpen}
+					session={one.session}
+					work={work?.id}
+				/>
+				{isOpen ? <OpenQuestion asked={one} /> : null}
+			</Fragment>
+		);
+	};
 	return (
 		<div className={styles.list} data-your-move="">
 			<output className={styles.summary} data-your-move-summary="">
@@ -169,8 +185,8 @@ function Ready({
 			{needs === 0 ? null : (
 				<section data-your-move-part="yours">
 					{asked.map((one) => question(one))}
-					{failed.map((one) => trouble(one, t("failed")))}
-					{long.map((one) => trouble(one, t("long")))}
+					{failed.map(trouble)}
+					{long.map(trouble)}
 				</section>
 			)}
 			{coming.length === 0 ? null : (

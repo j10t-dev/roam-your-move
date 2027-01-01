@@ -69,6 +69,7 @@ export function Row({
 		<div
 			className={styles.row}
 			data-open={open ? "" : undefined}
+			data-calls={mark?.kind === "calls" ? "" : undefined}
 			data-your-move-row={session}
 			data-your-move-work={work}
 		>

@@ -78,7 +78,7 @@ describe("the board of work and chats", () => {
 			threads: [chat("A")],
 			asked: [question("A")],
 			list: [work("a", ["A"])],
-			board: { asked: ["chat:A"], going: ["a, nobody on it"] },
+			board: { asked: ["a"] },
 		},
 		{
 			what: "a question from a chat with two, which says which it is about",

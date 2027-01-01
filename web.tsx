@@ -5,7 +5,7 @@ import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { type RouteShape, TaskAltIcon, thingPage } from "@earendil-works/pi-roam/v1/web";
 import { CodingRailActions, CodingRailSections } from "@earendil-works/pi-roam/v1/web/coding";
 import { SessionParts, sidePart } from "@earendil-works/pi-roam/v1/web/transcript";
-import { YourMoveChip, YourMoveTabName } from "./chip.tsx";
+import { YourMoveChip } from "./chip.tsx";
 import { YourMoveKind, YourMoveView } from "./contract.ts";
 import { YourMovePane } from "./contract.web.ts";
 import { YourMoveList, YourMovePage } from "./list.tsx";
@@ -42,7 +42,6 @@ export default defineFacet((_host, self) => {
 			component: YourMoveList,
 			// Opened from the chip: the "+" menu is in every chat, also where there is no Your move.
 			opens: "open",
-			tabName: YourMoveTabName,
 			commands: YourMoveChip,
 			route: LIST_ROUTE,
 		}),

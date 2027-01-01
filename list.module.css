@@ -2,7 +2,14 @@
 	display: flex;
 	flex-direction: column;
 	gap: var(--semantic-dimension-space-gap-medium);
+	/*
+	 * All text begins at one line. The signs hang in the margin left of it, up to the list's own edge: a creature's width, and
+	 * the room round it in its row.
+	 */
+	--sign: 40px;
+	--margin: calc(var(--sign) + 2 * var(--semantic-dimension-space-padding-x-small));
 	padding: var(--semantic-dimension-space-padding-medium);
+	padding-inline-start: var(--margin);
 	block-size: 100%;
 	overflow-y: auto;
 	box-sizing: border-box;
@@ -26,6 +33,9 @@
 	z-index: 1;
 	margin-block-start: calc(-1 * var(--semantic-dimension-space-padding-medium));
 	padding-block: var(--semantic-dimension-space-padding-small);
+	/* Over the margin too: signs pass under it. */
+	margin-inline-start: calc(-1 * var(--margin));
+	padding-inline-start: var(--margin);
 	background: var(--semantic-color-background-canvas);
 	font: var(--semantic-typography-ui-primary);
 	font-weight: 600;
@@ -63,6 +73,7 @@
 	align-items: center;
 	gap: var(--semantic-dimension-space-gap-small);
 	border-radius: var(--semantic-dimension-radius-medium);
+	margin-inline-start: calc(-1 * var(--margin));
 }
 
 .row:hover,
@@ -74,7 +85,7 @@
 	display: flex;
 	flex: 1;
 	align-items: center;
-	gap: var(--semantic-dimension-space-gap-small);
+	gap: var(--semantic-dimension-space-padding-x-small);
 	min-inline-size: 0;
 	padding: var(--semantic-dimension-space-padding-x-small);
 	border: 0;
@@ -101,6 +112,14 @@
 
 .name {
 	color: var(--semantic-color-text-primary);
+}
+
+/* What needs the reader is never cut in the middle of what it wants. */
+.row[data-calls] .line {
+	display: -webkit-box;
+	white-space: normal;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
 }
 
 .line,
@@ -148,7 +167,7 @@
 	display: flex;
 	flex: none;
 	align-items: center;
-	inline-size: 40px;
+	inline-size: var(--sign);
 	block-size: 28px;
 }
 
@@ -171,6 +190,7 @@
 	gap: var(--semantic-dimension-space-gap-small);
 	padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium)
 		var(--semantic-dimension-space-padding-medium);
+	padding-inline-start: 0;
 }
 
 .noteText {

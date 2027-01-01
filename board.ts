@@ -57,9 +57,18 @@ export type BoardFacts = {
 
 /** The board at `now`. */
 export function boardOf({ threads, asked, work, later }: BoardFacts, now: number): Board {
+	const toDo = work.filter(({ standing }) => standing.kind !== "done");
+	const toDoIn = (chat: Thread["session"] | undefined) =>
+		toDo.filter(({ chats }) => chats.some((one) => one === chat));
+	/** The one piece of work `chat` does; none where it does several, as nobody knows which. */
+	const onlyWorkOf = (chat: Thread["session"] | undefined) => {
+		const [only, ...more] = toDoIn(chat);
+		return more.length === 0 ? only : undefined;
+	};
 	const about = (one: Asked): AskedAbout => ({
 		asked: one,
-		work: work.find(({ questions }) => questions.includes(one.request)),
+		// Where nobody said which, it is the one piece its chat still does: that would stand here twice otherwise.
+		work: work.find(({ questions }) => questions.includes(one.request)) ?? onlyWorkOf(one.session),
 		later: later.find(({ question }) => question === one.request),
 	});
 	const coming = asked
@@ -72,14 +81,6 @@ export function boardOf({ threads, asked, work, later }: BoardFacts, now: number
 		asked.filter((one) => !isForLater.has(one)),
 		now,
 	);
-	const toDo = work.filter(({ standing }) => standing.kind !== "done");
-	const toDoIn = (chat: Thread["session"] | undefined) =>
-		toDo.filter(({ chats }) => chats.some((one) => one === chat));
-	/** The one piece of work `chat` does; none where it does several, as nobody knows which. */
-	const onlyWorkOf = (chat: Thread["session"] | undefined) => {
-		const [only, ...more] = toDoIn(chat);
-		return more.length === 0 ? only : undefined;
-	};
 	const questions = parts.asked.map(about);
 	// Longest waiting first, as `partsOf` sorts them.
 	const held = questions.filter(({ asked: { text } }) => IS_TRY.test(text)).slice(TRIES_AT_ONCE);
