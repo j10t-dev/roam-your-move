@@ -120,10 +120,15 @@
 	color: var(--semantic-color-text-secondary);
 }
 
-.noFella {
+.creature,
+.noCreature {
 	flex: none;
-	inline-size: 2.5rem;
-	block-size: 2.5rem;
+	inline-size: 40px;
+	block-size: 28px;
+}
+
+.creature > img {
+	display: block;
 }
 
 .details {

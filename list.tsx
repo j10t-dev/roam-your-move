@@ -16,12 +16,13 @@ import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { Fragment, type ReactNode, useState } from "react";
 import { type AskedAbout, type Board, needsYou } from "./board.ts";
 import type { YourMoveKind } from "./contract.ts";
-import type { Pose } from "./fella.tsx";
 import styles from "./list.module.css";
 import { messages } from "./messages.ts";
 import { OpenQuestion } from "./open-question.tsx";
 import type { Place } from "./place.ts";
 import { Row, ThreadRow } from "./rows.tsx";
+import { useStandWords } from "./stand-words.ts";
+import { poseIn } from "./stands.ts";
 import type { Thread } from "./threads.ts";
 import { ToChat } from "./to-chat.tsx";
 import { type PartsHold, type PlaceHold, useParts, usePlace, usePlaceOf } from "./use-parts.ts";
@@ -85,7 +86,7 @@ function Unread({ error, retry }: { readonly error: string; readonly retry: (() 
 	);
 }
 
-function Ready({ board, names, plan, error, retry, settle }: Extract<PartsHold, { readonly kind: "ready" }>) {
+function Ready({ board, stands, names, plan, error, retry, settle }: Extract<PartsHold, { readonly kind: "ready" }>) {
 	const { t } = useMessages(messages);
 	const { asked, held, failed, long, going, others, inUse, onHold, finished, done } = board;
 	// What the reader opened or closed. Until then a question is open only if nothing else needs them: open, it is long, and
@@ -102,13 +103,15 @@ function Ready({ board, names, plan, error, retry, settle }: Extract<PartsHold, 
 			void action.run(async (ctx) => {
 				for (const thread of threads) await settle(thread, ctx);
 			}));
-	const row = (thread: Thread, pose: Pose, line: string, name?: string) => (
+	const words = useStandWords();
+	const row = (thread: Thread, line: string, name?: string) => (
 		<ThreadRow
 			key={thread.session}
 			line={line}
+			mine={stands.get(thread.session)?.calls !== undefined}
 			name={name}
-			pose={pose}
-			settle={pose === "working" || pose === "long" ? undefined : settling([thread])}
+			pose={poseIn(stands, thread.session)}
+			settle={thread.state === "working" ? undefined : settling([thread])}
 			settling={action.pending}
 			thread={thread}
 		/>
@@ -154,8 +157,8 @@ function Ready({ board, names, plan, error, retry, settle }: Extract<PartsHold, 
 			{needsYou(board) === 0 ? null : (
 				<Section part="yours" title={t("needsYou")}>
 					{asked.map(question)}
-					{failed.map(({ thread, work }) => row(thread, "failed", t("failed"), work?.title))}
-					{long.map(({ thread, work }) => row(thread, "long", t("long"), work?.title))}
+					{failed.map(({ thread, work }) => row(thread, t("failed"), work?.title))}
+					{long.map(({ thread, work }) => row(thread, t("long"), work?.title))}
 					{held.length === 0 ? null : (
 						<div>
 							<Button
@@ -180,6 +183,7 @@ function Ready({ board, names, plan, error, retry, settle }: Extract<PartsHold, 
 							key={work.id}
 							names={names}
 							plan={plan}
+							stands={stands}
 							thread={thread}
 							work={work}
 						/>
@@ -189,20 +193,23 @@ function Ready({ board, names, plan, error, retry, settle }: Extract<PartsHold, 
 			{plan === undefined ? null : <AddWork plan={plan} />}
 			{others.length === 0 ? null : (
 				<Section part="others" title={t("others")}>
-					{others.map((thread) => row(thread, "working", t("working")))}
+					{others.map((thread) => {
+						const line = stands.get(thread.session)?.line;
+						return row(thread, line === undefined ? t("working") : words.line(line));
+					})}
 				</Section>
 			)}
 			{inUse.length === 0 ? null : (
 				<Section part="in-use" title={t("inUse")}>
 					{inUse.map((work) => (
-						<WorkRow key={work.id} names={names} plan={plan} work={work} />
+						<WorkRow key={work.id} names={names} plan={plan} stands={stands} work={work} />
 					))}
 				</Section>
 			)}
 			{onHold.length === 0 ? null : (
 				<Section part="on-hold" title={t("onHold")}>
 					{onHold.map((work) => (
-						<WorkRow key={work.id} names={names} plan={plan} work={work} />
+						<WorkRow key={work.id} names={names} plan={plan} stands={stands} work={work} />
 					))}
 				</Section>
 			)}
@@ -223,7 +230,7 @@ function Ready({ board, names, plan, error, retry, settle }: Extract<PartsHold, 
 					part="finished"
 					title={t("finished")}
 				>
-					{finished.map((thread) => row(thread, "finished", t("atRest")))}
+					{finished.map((thread) => row(thread, t("atRest")))}
 				</Section>
 			)}
 			{done.length === 0 ? null : (
@@ -242,7 +249,9 @@ function Ready({ board, names, plan, error, retry, settle }: Extract<PartsHold, 
 					part="done"
 					title={t("doneTitle", done.length)}
 				>
-					{showsDone ? done.map((work) => <WorkRow key={work.id} names={names} plan={plan} work={work} />) : null}
+					{showsDone
+						? done.map((work) => <WorkRow key={work.id} names={names} plan={plan} stands={stands} work={work} />)
+						: null}
 				</Section>
 			)}
 		</div>

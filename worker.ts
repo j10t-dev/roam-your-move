@@ -14,6 +14,7 @@ import {
 	WorkspaceId,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
+import { conversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { chord, hook, ToolTask } from "@earendil-works/pi-roam/v1/worker";
 import {
 	answered,
@@ -27,6 +28,7 @@ import {
 	WORKSPACE_FROM,
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import { WorkChange, WorkId, WorkNow, YourMoveId, YourMoveKind } from "./contract.ts";
+import { doingNotes } from "./note-doing.ts";
 import { HOW_TO_ASK } from "./prompt.ts";
 
 const DESCRIPTION =
@@ -37,14 +39,14 @@ const ASK = agentTool(Workspace.name, "ask");
 
 export default defineFacet((_host, self) => {
 	thingTools(self, YourMoveKind, { description: DESCRIPTION, tools: ({ here }) => [makeTool(here)] });
-	thingHarness(self, YourMoveKind, (added, { here }) => {
+	thingHarness(self, YourMoveKind, (added, { here, agent }) => {
 		// As on the page: a list in the chat itself (`depth` 0), which an earlier version let in, is beside no chats.
 		const nearest = added.findLast(({ depth }) => depth > 0);
 		if (nearest === undefined) return {};
 		return {
 			description: DESCRIPTION,
 			tools: [lookTool(nearest), changeTool(nearest), removeTool(nearest)],
-			hooks: [noteQuestion(nearest, here)],
+			hooks: [noteQuestion(nearest, here), noteDoing(nearest, agent)],
 			prompt: [{ key: "your-move", render: () => HOW_TO_ASK }],
 		};
 	});
@@ -62,6 +64,20 @@ function noteQuestion(list: HeldThing<typeof YourMoveKind>, here: SessionObjects
 			await plan
 				.asked({ session: sessionOf(here.info.value.workspace), question }, context)
 				.catch((error: unknown) => reportError("your move: a question's work", error, context));
+			return undefined;
+		},
+	});
+}
+
+/** Tells the list what the agent is doing: its creature shows it. */
+function noteDoing(list: HeldThing<typeof YourMoveKind>, agent: SessionObjects["agent"]) {
+	const note = doingNotes<string>({
+		isOwn: (conversation) => conversation === agent.main.value,
+		send: (doing, context) => withTicks(list.ref, "plan")?.noteDoing({ doing }, context),
+	});
+	return hook(ToolTask, {
+		beforeTool: async (call, { conversationId }) => {
+			note(call.name, conversationKey(conversationId));
 			return undefined;
 		},
 	});

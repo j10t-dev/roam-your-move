@@ -15,16 +15,17 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { type Access, useHeld, useThing, useThings, useWorkspace } from "@earendil-works/pi-roam/v1/web";
-import { markOf, type RowStatus } from "@earendil-works/pi-roam/v1/web/sessions";
+import { markOf, type RowStatus, reasonOf } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useMemo, useSyncExternalStore } from "react";
 import { type Board, boardOf, needsYou } from "./board.ts";
 import { type YourMoveId, YourMoveKind } from "./contract.ts";
 import { CoordinatorKind } from "./coordinator-contract/contract.ts";
 import { listAt, listFor, type Place, type SeenList } from "./place.ts";
 import { isSettled, settle } from "./settled.ts";
+import { type Stand, standsOf } from "./stands.ts";
 import type { Asked, Thread } from "./threads.ts";
 import { askedAt } from "./to-chat.tsx";
-import { useAsked } from "./use-asked.ts";
+import { type AskedHold, useAsked } from "./use-asked.ts";
 import { WorkingSince } from "./working-since.ts";
 
 /** Why there is no list to show, or the list. */
@@ -34,6 +35,10 @@ export type PartsHold =
 	| {
 			readonly kind: "ready";
 			readonly board: Board;
+			/** How each chat stands, the coordinator's own among them. */
+			readonly stands: ReadonlyMap<SessionId, Stand>;
+			/** The coordinator's own chat. */
+			readonly chief: SessionId | undefined;
 			/** The chats' names. */
 			readonly names: ReadonlyMap<WorkspaceId, string>;
 			/** What the reader changes the work with; `undefined` where they may only read. */
@@ -62,7 +67,7 @@ const CHILDREN = ["children"] as const;
 const INFO = ["info"] as const;
 const SESSION = ["session"] as const;
 const NO_READ = [] as const;
-const WORK = ["work"] as const;
+const LIST = ["work", "doings"] as const;
 
 /** The place whose threads the chat `session` lists: the nearest at or above its workspace with Your move. */
 export function usePlace(session: SessionId): PlaceHold {
@@ -99,11 +104,15 @@ function seenLists(rows: readonly ThingListRow[]): readonly SeenList[] {
 const workingSince = new WorkingSince();
 
 /** The list of `place`. */
-export function useParts({ place, list }: Place): PartsHold {
-	const held = useThing(YourMoveKind, place, list, WORK);
+export function useParts(place: Place): PartsHold {
+	return usePartsWith(useAsked(), place);
+}
+
+/** The list of `place`, given the reader's questions: for several places at once, which share one read of the Inbox. */
+export function usePartsWith({ rows, error, retry }: AskedHold, { place, list }: Place): PartsHold {
+	const held = useThing(YourMoveKind, place, list, LIST);
 	const workspace = useWorkspace(place, CHILDREN);
 	const coordinator = useCoordinator(place);
-	const { rows, error, retry } = useAsked();
 	const marks = useHeld(MyMarks, {}, NO_READ);
 	const myMarks = marks.kind === "ready" ? marks.held.plain : undefined;
 	const now = useMinute();
@@ -111,16 +120,21 @@ export function useParts({ place, list }: Place): PartsHold {
 		if (workspace.kind !== "ready") return workspace;
 		if (held.kind !== "ready") return held;
 		if (rows === undefined) return error === undefined ? { kind: "loading" } : { kind: "failed", error, retry };
-		const { threads, names } = threadsOf(workspace.held.data.children.rows, coordinator);
-		const { work } = held.held.data;
+		const { threads, chief, names } = threadsOf(workspace.held.data.children.rows, coordinator);
+		const { work, doings } = held.held.data;
 		const aboutWork = new Set(work.flatMap(({ questions }) => questions));
 		const here = rows.filter((view) => {
 			const from = view.conversation?.session ?? view.workspace;
 			return from === place || names.has(from) || aboutWork.has(view.request);
 		});
+		// The coordinator at rest or at work is the chat itself: on the board, only its questions and failures are news.
+		const onBoard = chief?.state === "failed" ? [...threads, chief] : threads;
+		const board = boardOf({ threads: onBoard, asked: here.map((view) => askedOf(view, names)), work }, now);
 		return {
 			kind: "ready",
-			board: boardOf({ threads, asked: here.map((view) => askedOf(view, names)), work }, now),
+			board,
+			stands: standsOf({ board, threads, chief, doings }),
+			chief: chief?.session,
 			names,
 			plan: held.held.can.plan,
 			error,
@@ -146,22 +160,32 @@ export function countOf(hold: PartsHold): number | "loading" | "unknown" {
 	}
 }
 
-/** The sessions among a place's rows, and every session's name. */
+/** The sessions among a place's rows, the coordinator's apart, and every session's name. */
 function threadsOf(rows: readonly ChildRow[], coordinator: SessionId | undefined) {
 	const names = new Map<WorkspaceId, string>();
 	const threads: Thread[] = [];
+	let chief: Thread | undefined;
 	for (const { workspace, kind, name, presence } of rows) {
 		if (kind !== SessionWorkspace.name || presence.kind !== "present") continue;
 		names.set(workspace, name);
 		const session = sessionOf(workspace);
 		const state = stateOf(presence);
-		// The coordinator at rest or at work is the chat itself: only its questions and failures are news.
-		if (session === coordinator && state !== "failed") continue;
 		const { touchedAt } = presence;
 		const since = workingSince.seen({ session, working: state === "working", touchedAt }, epochNow());
-		threads.push({ session, name, touchedAt, since, state, settled: isSettled(presence, touchedAt) });
+		const thread: Thread = {
+			session,
+			name,
+			touchedAt,
+			since,
+			state,
+			settled: isSettled(presence, touchedAt),
+			unread: markOf(presence) === "unread",
+			reason: reasonOf(presence),
+		};
+		if (session === coordinator) chief = thread;
+		else threads.push(thread);
 	}
-	return { threads, names };
+	return { threads, chief, names };
 }
 
 function askedOf(view: RequestView, names: ReadonlyMap<WorkspaceId, string>): Asked {

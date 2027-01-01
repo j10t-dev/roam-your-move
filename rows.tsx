@@ -1,11 +1,12 @@
-// The list's lines: a character, a name, where it stands and since when.
+// The list's lines: a creature, a name, where it stands and since when.
 
 import { Button } from "@earendil-works/elanor-react";
 import type { EpochMs, SessionId } from "@earendil-works/pi-roam/v1";
 import { useLinks, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { ReactNode } from "react";
-import { Fella, type Pose } from "./fella.tsx";
+import type { Pose } from "./creature.ts";
+import { CreaturePicture } from "./creature-picture.tsx";
 import styles from "./list.module.css";
 import { messages } from "./messages.ts";
 import type { Thread } from "./threads.ts";
@@ -28,7 +29,7 @@ export function Row({
 	readonly line: string;
 	/** Since when; `undefined`: nothing to say. */
 	readonly at?: EpochMs;
-	/** How the chat's character stands; `undefined`: no chat, and nothing in its place. */
+	/** How the chat's creature stands; `undefined`: no chat, and nothing in its place. */
 	readonly pose?: Pose;
 	/** The piece of work the line is about. */
 	readonly work?: string;
@@ -43,9 +44,9 @@ export function Row({
 	const inside = (
 		<>
 			{pose === undefined ? null : session === undefined ? (
-				<span className={styles.noFella} />
+				<span className={styles.noCreature} />
 			) : (
-				<Fella pose={pose} session={session} />
+				<CreaturePicture pose={pose} session={session} />
 			)}
 			<span className={styles.words}>
 				<span className={styles.name}>{name}</span>
@@ -81,6 +82,7 @@ export function ThreadRow({
 	name = chat,
 	line,
 	pose,
+	mine,
 	settle,
 	settling,
 }: {
@@ -88,6 +90,8 @@ export function ThreadRow({
 	readonly name?: string;
 	readonly line: string;
 	readonly pose: Pose;
+	/** Whether the line is something the reader is to do. */
+	readonly mine: boolean;
 	readonly settle: (() => void) | undefined;
 	/** Whether one is being settled now: a press would be lost. */
 	readonly settling: boolean;
@@ -110,7 +114,7 @@ export function ThreadRow({
 				)
 			}
 			line={line}
-			mine={pose === "failed" || pose === "long"}
+			mine={mine}
 			name={name}
 			pose={pose}
 			session={session}

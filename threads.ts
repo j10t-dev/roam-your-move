@@ -15,6 +15,10 @@ export type Thread = {
 	readonly since: EpochMs;
 	readonly state: "failed" | "working" | "resting";
 	readonly settled: boolean;
+	/** Whether it has an answer the person hasn't read. */
+	readonly unread: boolean;
+	/** Why it failed, as Roam names it. */
+	readonly reason?: string | undefined;
 };
 
 /** A question the reader may answer. */

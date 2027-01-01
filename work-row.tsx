@@ -1,7 +1,7 @@
 // A piece of work on the list: its line, and under it once pressed its note, its chats and what can be done with it.
 
 import { Button, Field, IconButton, Input, TextArea } from "@earendil-works/elanor-react";
-import { type Context, sessionOf, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { type Context, type SessionId, sessionOf, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
 	ErrorLine,
 	ExpandLessIcon,
@@ -12,12 +12,12 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { type KeyboardEvent, useState } from "react";
 import type { Work, WorkChange } from "./contract.ts";
-import type { Pose } from "./fella.tsx";
 import styles from "./list.module.css";
 import { messages } from "./messages.ts";
 import { newWorkId } from "./new-work-id.ts";
 import { Row } from "./rows.tsx";
 import { isSendKey } from "./send-key.ts";
+import { poseIn, type Stand } from "./stands.ts";
 import type { Thread } from "./threads.ts";
 import type { Plan } from "./use-parts.ts";
 
@@ -30,13 +30,15 @@ type WorkRowProps = {
 	readonly above?: string | undefined;
 	readonly below?: string | undefined;
 	readonly names: ReadonlyMap<WorkspaceId, string>;
+	readonly stands: ReadonlyMap<SessionId, Stand>;
 	readonly plan: Plan | undefined;
 };
 
 /** See the file's head. */
-export function WorkRow({ work, thread, above, below, names, plan }: WorkRowProps) {
+export function WorkRow({ work, thread, above, below, names, stands, plan }: WorkRowProps) {
 	const { t } = useMessages(messages);
 	const [open, setOpen] = useState(false);
+	const chat = thread?.session ?? work.chats[0];
 	const action = useAction(plan);
 	const change = (fields: Omit<WorkChange, "id">) =>
 		plan && (() => void action.run((ctx) => plan.change({ id: work.id, ...fields }, ctx)));
@@ -75,8 +77,9 @@ export function WorkRow({ work, thread, above, below, names, plan }: WorkRowProp
 				name={work.title}
 				onOpen={() => setOpen(!open)}
 				open={open}
-				pose={poseOf(work, thread)}
-				session={thread?.session ?? work.chats[0]}
+				// Done work has nobody at it. Else its chat stands here as it does in the sidebar.
+				pose={work.standing.kind === "done" ? undefined : poseIn(stands, chat)}
+				session={chat}
 				work={work.id}
 			/>
 			<ErrorLine text={action.error} />
@@ -98,20 +101,6 @@ function useStandingWords({ standing, note }: Work, thread: Thread | undefined):
 			return t("waitsFor", standing.for);
 		case "done":
 			return t(standing.by === "person" ? "saidGood" : "done");
-	}
-}
-
-function poseOf({ standing }: Work, thread: Thread | undefined): Pose | undefined {
-	switch (standing.kind) {
-		case "open":
-			return thread === undefined ? "asleep" : "working";
-		case "in-use":
-			return "finished";
-		case "parked":
-		case "waiting":
-			return "asleep";
-		case "done":
-			return undefined;
 	}
 }
 

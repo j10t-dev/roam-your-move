@@ -1,13 +1,17 @@
-// The page's part: the number at the top of a chat, the list beside it and as a page of its own, and the kind's words.
+// The page's part: the number at the top of a chat, the list beside it and as a page of its own, the creatures in the
+// sidebar, and the kind's words.
 
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { type RouteShape, TaskAltIcon, thingPage } from "@earendil-works/pi-roam/v1/web";
+import { CodingRailSections } from "@earendil-works/pi-roam/v1/web/coding";
 import { SessionParts, sidePart } from "@earendil-works/pi-roam/v1/web/transcript";
 import { YourMoveChip, YourMoveTabName } from "./chip.tsx";
 import { YourMoveKind, YourMoveView } from "./contract.ts";
 import { YourMovePane } from "./contract.web.ts";
 import { YourMoveList, YourMovePage } from "./list.tsx";
 import { messages } from "./messages.ts";
+import { yourMovePlugin } from "./plugin.ts";
+import { RailCreatures } from "./rail.tsx";
 
 /** The list has nothing of its own in the address. */
 const LIST_ROUTE: RouteShape<"list"> = {
@@ -24,6 +28,10 @@ export default defineFacet((_host, self) => {
 		configuration: true,
 		views: [{ id: YourMoveView, title: messages.message("title"), area: "main", component: YourMovePage, read: [] }],
 	});
+	// It draws nothing, so its place among the sections is of no matter.
+	self.contribute(CodingRailSections, [
+		{ slot: "body", part: yourMovePlugin.id("creatures"), order: 99, component: RailCreatures },
+	]);
 	self.contribute(SessionParts, [
 		sidePart({
 			token: YourMovePane,

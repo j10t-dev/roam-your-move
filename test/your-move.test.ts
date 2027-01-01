@@ -549,5 +549,5 @@ async function summary(words: string): Promise<void> {
 }
 
 function pose(session: SessionId): Promise<string> {
-	return browser.evaluate(`document.querySelector('${row(session)} svg').dataset.pose`);
+	return browser.evaluate(`document.querySelector('${row(session)} [data-pose]').dataset.pose`);
 }

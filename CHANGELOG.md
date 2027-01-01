@@ -1,3 +1,14 @@
+## [0.3.0]
+
+### Added
+
+- The sidebar shows how each thread stands: a small creature before its name, a word where it needs you or failed, and under
+  the name its question, why it failed or what it is doing. A folded workspace says how many need you.
+
+### Changed
+
+- New creatures, also in the list: pixel ones with a screen for a face. Each stands the same in both.
+
 ## [0.2.4]
 
 ### Changed

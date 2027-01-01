@@ -75,7 +75,9 @@ export async function pluginFolders(): Promise<string[]> {
 /** A plugin as it was at `commit` of its repository, in a folder of its own. */
 export async function fetched({ repository, commit }: typeof COORDINATOR): Promise<string> {
 	const folder = await mkdtemp(join(tmpdir(), "your-move-test-"));
-	const git = (...args: string[]) => execFileSync("git", ["-C", folder, ...args], { stdio: "pipe" });
+	// Run by a push from a worktree, git's own variables name that repository: these calls would change it.
+	const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")));
+	const git = (...args: string[]) => execFileSync("git", ["-C", folder, ...args], { stdio: "pipe", env });
 	git("init", "--quiet");
 	git("fetch", "--quiet", "--depth", "1", repository, commit);
 	git("checkout", "--quiet", "FETCH_HEAD");

@@ -8,7 +8,7 @@ import type { Asked, Thread } from "../threads.ts";
 const AT = epochOf(1_800_000_000_000);
 
 function chat(name: string, state: Thread["state"] = "resting", settled = false): Thread {
-	return { session: name as SessionId, name, touchedAt: AT, since: AT, state, settled };
+	return { session: name as SessionId, name, touchedAt: AT, since: AT, state, settled, unread: false };
 }
 function work(id: string, chats: readonly string[], more: Partial<Work> = {}): Work {
 	return { id, title: id, note: "", standing: { kind: "open" }, chats: chats as SessionId[], questions: [], ...more };

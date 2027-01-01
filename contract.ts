@@ -9,6 +9,7 @@ import {
 	editor,
 	type IdOf,
 	lit,
+	map,
 	method,
 	NO_TIME,
 	obj,
@@ -22,6 +23,7 @@ import {
 	union,
 	viewer,
 } from "@earendil-works/pi-roam/v1";
+import { DOINGS } from "./creature.ts";
 import { messages } from "./messages.ts";
 import { yourMovePlugin } from "./plugin.ts";
 
@@ -102,8 +104,9 @@ export const YourMoveView = yourMovePlugin.view("page");
 
 /** Your move in a place. */
 export const YourMoveKind = yourMovePlugin.thing("list", {
-	// Version 1 held nothing. Nothing but this plugin holds the kind, so none is served to older holders.
-	version: 2,
+	// Version 1 held nothing, version 2 no doings. Nothing but this plugin holds the kind, so neither is served to older
+	// holders.
+	version: 3,
 	// One in a place. It is beside the chats below that place, so a chat itself can't have one.
 	override: true,
 	appliesOnlyBelow: true,
@@ -111,6 +114,8 @@ export const YourMoveKind = yourMovePlugin.thing("list", {
 	state: {
 		/** The work in the order it is to be done, done work among it. */
 		work: arr(Work),
+		/** What the chats beside it were last seen doing. */
+		doings: map(oneOf(...DOINGS)),
 	},
 	methods: {
 		/** Changes or adds a piece of work. */
@@ -119,18 +124,27 @@ export const YourMoveKind = yourMovePlugin.thing("list", {
 		remove: method(obj({ id: WorkId })),
 		/** Notes that `session` asked `question`: it is about the one piece of work that chat still does, if it is one. */
 		asked: method(obj({ session: SessionId, question: Question })),
+		/** Notes what the agent that calls it is doing now. */
+		noteDoing: method(obj({ doing: oneOf(...DOINGS) })),
 		/** All work with how it stands now. */
 		look: method(obj({}), arr(WorkNow)),
 	},
 	ticks: {
-		read: { label: messages.message("tickRead"), gives: ["work"], atLeast: viewer },
+		read: { label: messages.message("tickRead"), gives: ["work", "doings"], atLeast: viewer },
 		plan: {
 			label: messages.message("tickPlan"),
-			gives: ["read", "change", "remove", "asked", "look"],
+			gives: ["read", "change", "remove", "asked", "noteDoing", "look"],
 			atLeast: participant,
 		},
 	},
 	input: obj({}),
+});
+
+/** Every list anywhere below a place. */
+export const YourMoveLists = yourMovePlugin.selection("lists", {
+	kinds: [YourMoveKind],
+	depth: "below",
+	sort: [{ by: "madeAt", dir: "asc" }],
 });
 
 /** Up to when a failed thread was settled as it is: one that fails after it was settled is the person's move again. */

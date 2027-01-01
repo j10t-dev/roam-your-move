@@ -1,9 +1,10 @@
 # Your move
 
 One list beside the chat: what needs you in a workspace, the work there in its order, and what its threads are doing. You
-answer there, and a number at the top of every chat says how much waits.
+answer there, and a number at the top of every chat says how much waits. In the sidebar, each thread's small creature shows
+which one needs you.
 
-![A chat with "2 need you" at the top and the list beside it: a question about a shelf, a thread that failed, the work in its order, what is in use and what waits](docs/desktop.png)
+![The sidebar with a creature for each thread, a chat, and the list beside it: three questions, a failed thread, two at one job for long, and the others](docs/desktop.png)
 
 ## Install
 
@@ -38,8 +39,29 @@ you. If the questions can't be read, it says so instead of showing nothing.
 **Open in chat**, on a question and at the end of its row, leads to the chat that asked, at the question itself, and Back
 returns to the list. The other rows lead to their chats.
 
-Each thread has a small character: who it is by shape and colour, how it stands by its pose. A thread that begins to ask
-waves, one at work breathes, the others are still. Nothing moves if your system asks for less motion.
+## The sidebar
+
+![The sidebar before, with names and Roam's own signs, and after, with a creature, a word and a line for each thread that matters](docs/sidebar.png)
+
+Each thread has a small creature, here and in the list: who it is by body and colour, how it stands by its outline and the
+loose squares round it.
+
+| It | Stands for |
+| --- | --- |
+| stands in an amber ring beside a "!" | it asks you something: **Needs you**, and the question under its name |
+| is red and sunk, squares fallen off | its run failed: **Failed**, and why |
+| has lines of squares growing beside it | writing |
+| has a light running over such lines | reading |
+| has sparks round it | running a command, or at work at something else |
+| has two small rings beside it | it has helpers at work |
+| stands still, in full colour | it has an answer you haven't read |
+| is faint and low | read, or settled |
+
+**Stuck?** stands at a thread at one job for 90 minutes or more. Roam's own signs stay as they are. The coordinator's chat
+shows a larger creature in place of its name, with how many threads need you and how many work. A folded workspace says how
+many need you.
+
+Nothing moves if your system asks for less motion.
 
 ## How it works
 
@@ -51,7 +73,18 @@ A question belongs to the one piece of work its thread still does. If it does se
 work in use, the answer **It's good** makes it done and **Something's not right** makes it open again. The server does this, so
 no page has to be open.
 
+In the sidebar nothing of Roam's is replaced: style rules on Roam's own rows draw all of it, so their links and menus stay as
+they are. What a thread is doing is told from the tools its agent calls, and kept in the server's memory only.
+
 ## Limits
+
+- **A Roam update can take the creatures away.** They find Roam's rows by its data attributes. Should those change, the
+  sidebar is Roam's own again and nothing else is lost. Run the tests after an update: `test/rail.test.ts` checks this in a
+  real page.
+- After a restart, and until its first tool call, a thread at work shows sparks and says "Working". One that starts again
+  shows what it did last until then.
+- The coordinator's name stays for a screen reader, but can't be seen.
+- Threads in places inside the workspace have no creature, as they aren't in the list either.
 
 - Roam doesn't say whether a job is stuck or only long, nor when it began. The list goes by what the open page saw, else by
   the thread's last message. A thread you answered hours after it asked can look long once the page is loaded again.
