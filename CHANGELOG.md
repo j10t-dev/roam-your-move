@@ -1,3 +1,11 @@
+## [0.18.1]
+
+### Fixed
+
+- A chat that wants others at work (`want_at_work`) is also woken where too few are and no open work is left: once, with where new
+  work comes from and what waits for what, and again only after the list or the number at work changed. It heard nothing then, so
+  all could lie still.
+
 ## [0.18.0]
 
 ### Added

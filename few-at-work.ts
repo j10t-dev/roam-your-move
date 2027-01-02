@@ -1,6 +1,7 @@
-// Wakes a chat that asked for it, as a coordinator does, while too few of the chats beside it are at work and the list has
-// work nobody is on. A plain condition, looked at once a minute: no model runs until it holds. How many are wanted is
-// stored; since when there are too few is in memory, so after a restart it takes ten minutes again.
+// Wakes a chat that asked for it, as a coordinator does, while too few of the chats beside it are at work: again and again
+// while the list has work nobody is on, once where it has none. A plain condition, looked at once a minute: no model runs
+// until it holds. How many are wanted is stored; since when there are too few, and what was told of it, is in memory, so
+// after a restart it takes ten minutes again, and what was told once is told once more.
 
 import {
 	arr,
@@ -88,10 +89,17 @@ export function serveFewAtWork(host: FacetHost<PiRoamPrincipal>): void {
 }
 
 /** Since when too few work, and when the chat was last woken for it (0: never). */
-export type Few = { readonly since: number; readonly wokenAt: number };
+export type Few = {
+	/** The chat that wants more at work. */
+	readonly session: SessionId;
+	readonly since: number;
+	readonly wokenAt: number;
+	/** What it was told last, where no work was free and nothing was seen to change since. */
+	readonly noneFree?: { readonly atWork: number; readonly list: string };
+};
 
 /** Whether the chat is to be woken at `now`. */
-export function isToWake({ since, wokenAt }: Few, now: number): boolean {
+export function isToWake({ since, wokenAt }: Pick<Few, "since" | "wokenAt">, now: number): boolean {
 	return now - since >= FEW_MS && now - wokenAt >= AGAIN_MS;
 }
 
@@ -100,6 +108,9 @@ export function fewAtWorkLook(host: Pick<Host<PiRoamPrincipal>, "root">): (now: 
 	const seen = new Map<YourMoveId, Few>();
 	return async (now) => {
 		const all = await host.root(async (root) => (await root.get(WantedAtWork, {})).all({}, root), BACKGROUND_CONTEXT);
+		// A wish that was taken back, or is another chat's now, begins anew.
+		for (const [list, { session }] of seen)
+			if (!all.some((wanted) => wanted.list === list && wanted.session === session)) seen.delete(list);
 		for (const wanted of all) {
 			const context = withAbortSignal(AbortSignal.timeout(LIST_MS), BACKGROUND_CONTEXT);
 			await host
@@ -125,19 +136,29 @@ async function lookAtList(
 		seen.delete(list);
 		return;
 	}
-	const few = seen.get(list) ?? { since: now, wokenAt: 0 };
+	const { noneFree, ...before } = seen.get(list) ?? { session, since: now, wokenAt: 0 };
+	const few: Few = noneFree?.atWork === atWork ? { ...before, noneFree } : before;
 	seen.set(list, few);
 	// At work itself, it may be giving out work right now.
 	if (!isToWake(few, now) || states.get(session) === "working") return;
 	if (await claudeIsUsedUp(now)) return;
 	const held = await root.get(YourMoveKind.contract, { workspace: place, thing: list });
 	const work = (await withTicks(held, "plan")?.look({}, root)) ?? [];
-	if (!work.some(isFree)) return;
+	const told = work.some(isFree) ? undefined : { atWork, list: standsOf(work) };
+	if (told !== undefined && told.list === few.noneFree?.list) return;
 	const control = await root.get(SessionControl, { session });
 	const author = { kind: "plugin", plugin: yourMovePlugin.name, name: "Few at work" } as const;
 	const text = fewText({ atWork, atLeast, work });
 	await control.send({ text, author, requestId: `few-at-work:${list}:${now}`, whenBusy: "followUp" }, root);
-	seen.set(list, { ...few, wokenAt: now });
+	seen.set(list, { session, since: few.since, wokenAt: now, ...(told && { noneFree: told }) });
+}
+
+/** How every piece of `work` stands. Not its words or its place: the chat that is woken may tidy those. */
+function standsOf(work: readonly WorkNow[]): string {
+	return work
+		.map(({ id, now, snoozedUntil }) => `${id}: ${now}${snoozedUntil === undefined ? "" : ", put off"}`)
+		.sort()
+		.join("\n");
 }
 
 /** Whether work can be given to somebody now. */
@@ -163,14 +184,34 @@ export function fewText({
 	readonly atLeast: number;
 	readonly work: readonly WorkNow[];
 }): string {
+	const free = work.filter(isFree);
 	const shared = sharing(work).map(({ title }) => title);
+	const few = `${atWork} ${atWork === 1 ? "thread is" : "threads are"} at work, and you want at least ${atLeast}.`;
 	return [
-		`${atWork} ${atWork === 1 ? "thread is" : "threads are"} at work, and you want at least ${atLeast}. Open in Your move, with nobody on it:`,
-		...work.filter(isFree).map(({ id, title }) => `- ${title} (${id})`),
+		...(free.length > 0
+			? [`${few} Open in Your move, with nobody on it:`, ...free.map(({ id, title }) => `- ${title} (${id})`)]
+			: [
+					`${few} Nothing in Your move is open with nobody on it, so find the next work:`,
+					"- What the threads' reports left over or couldn't check.",
+					"- The table of leftovers, where there is one.",
+					...waitingLine(work),
+				]),
 		...(shared.length === 0
 			? []
 			: [`Sharing a thread with other work, so that one of them lies still: ${shared.join(", ")}.`]),
-		"Begin what can be begun, in the list's order. Where one only waits, such as for its release, say so with `waitsFor`: " +
-			"then it isn't named again. You hear of this every 15 minutes for as long as it holds.",
+		free.length > 0
+			? "Begin what can be begun, in the list's order. Where one only waits, such as for its release, say so with `waitsFor`: " +
+				"then it isn't named again. You hear of this every 15 minutes for as long as it holds."
+			: "You hear of this once, and again only after work on the list came, went or stands otherwise, or another number is at work.",
 	].join("\n");
+}
+
+/** The work that waits, each with what for; none that the person put off. */
+function waitingLine(work: readonly WorkNow[]): string[] {
+	const waiting = work.flatMap(({ id, title, standing, now, snoozedUntil }) => {
+		if (standing.kind !== "waiting" || now !== "waiting" || snoozedUntil !== undefined) return [];
+		const other = work.find((one) => one.id === standing.for);
+		return [`${title} (${id}), for ${other?.title ?? standing.for}`];
+	});
+	return waiting.length === 0 ? [] : [`- What waits for something that may be there by now: ${waiting.join("; ")}.`];
 }

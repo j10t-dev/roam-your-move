@@ -212,8 +212,9 @@ function wantAtWorkTool(list: HeldThing<typeof YourMoveKind>) {
 		name: agentTool(YourMoveKind.name, "want_at_work"),
 		description:
 			"For whoever gives out the work: wakes this chat when fewer than `threads` others here have worked for ten minutes " +
-			"while open work has nobody on it, and every 15 minutes for as long as that holds. Never while Claude's five " +
-			"hours are used up. One chat a list; 0 ends it. Answers `{}`.",
+			"while open work has nobody on it, and every 15 minutes for as long as that holds; where no open work is left, " +
+			"once, until the list or the number at work changes. Never while Claude's five hours are used up. One chat a " +
+			"list; 0 ends it. Answers `{}`.",
 		parameters: obj({ threads: int({ min: 0, max: 20 }) }),
 		structuredOutputSchema: obj({}),
 		scope: "main",

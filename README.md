@@ -141,8 +141,9 @@ the tools its agent calls, and kept in the server's memory only.
 
 Where it is added: `look` answers all work with how it stands now, `change` changes one piece or adds it, `remove` takes one
 off, each as `j10t__your_move__list__<name>`. `want_at_work({ threads })` wakes the chat that
-calls it while fewer others work; 0 ends it. Anywhere, `make({ workspace })` adds the list to a place. `prompt.ts` holds what agents
-there are told.
+calls it while fewer others work: every 15 minutes while open work has nobody on it, and where none is left once, until the
+list or the number at work changes. 0 ends it. Anywhere, `make({ workspace })` adds the list to a place. `prompt.ts` holds what
+agents there are told.
 
 ## Develop
 

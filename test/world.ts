@@ -207,7 +207,8 @@ export function withWork<T>(
 		return act(withTicks(held, "plan")!, ctx);
 	});
 }
-type WorkPlan = NonNullable<ReturnType<typeof planOf>>;
+/** What changes the work of a list. */
+export type WorkPlan = NonNullable<ReturnType<typeof planOf>>;
 const planOf = (held: Reference<typeof YourMoveKind.contract>) => withTicks(held, "plan");
 
 /** Has the person put `of` off for so many hours, as "Later" on a question does. */
