@@ -117,7 +117,7 @@ function Ready({
 	const workRows = (rows: typeof inUse) =>
 		rows.map(({ part, one }) => (
 			<Fragment key={keyOf(part, one.id)}>
-				<WorkRow names={part.names} plan={part.plan} where={whereOf(part)} work={one} />
+				<WorkRow names={part.names} plan={part.plan} shows={part.shows[one.id]} where={whereOf(part)} work={one} />
 				<HoldsUp of={one} part={part} />
 			</Fragment>
 		));

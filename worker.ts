@@ -149,7 +149,8 @@ function changeTool(list: HeldThing<typeof YourMoveKind>) {
 			"the person uses for it. `standing`: open; in-use once it is live and the person is to judge it; done; parked " +
 			"when they put it off. `waitsFor` holds it until that is there: the id of other work, where it is that. `chats`: the sessions that do it, all of them. " +
 			"`question`: a request id from `ask` that is about this work, where the list doesn't know it. `before` " +
-			"or `after` another's id moves it. The person's \"It's good\" makes it done by itself. Answers `{}`.",
+			"or `after` another's id moves it. `shows`: the id of a widget you made, which stands in the opened row, where the " +
+			"work is a thing they can see or press; `null` takes it away. The person's \"It's good\" makes it done by itself. Answers `{}`.",
 		parameters: WorkChange,
 		structuredOutputSchema: obj({}),
 		scope: "main",

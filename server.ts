@@ -3,7 +3,7 @@
 // roam-test: keeps no state (the work is a stored value of its thing, a mark is its person's and its session's, and what a
 // chat is doing belongs to that chat)
 
-import { defineFacet, epochNow, forbidden, invalid } from "@earendil-works/pi-roam/v1";
+import { defineFacet, epochNow, forbidden, invalid, withAbortSignal } from "@earendil-works/pi-roam/v1";
 import { ServerRuntime, serveSelections, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { Answers, serveAnswers } from "./answers.ts";
 import { YourMoveKind, YourMoveLists } from "./contract.ts";
@@ -12,9 +12,21 @@ import { serveFewAtWork, WantedAtWork } from "./few-at-work.ts";
 import { withLater, withoutLater } from "./later.ts";
 import { withoutSnooze, withSnooze } from "./snooze.ts";
 import { serveTells } from "./tell.ts";
-import { withChange, withoutWork, withQuestion } from "./work-list.ts";
-import { isOpen, lookAt } from "./work-now.ts";
-import { LaterValue, RanksValue, SaidValue, SnoozesValue, ToldValue, TriesValue, WorkValue } from "./work-value.ts";
+import { withChange, withoutWork, withQuestion, withShown } from "./work-list.ts";
+import { isOpen, lookAt, shownAt } from "./work-now.ts";
+import {
+	LaterValue,
+	RanksValue,
+	SaidValue,
+	ShowsValue,
+	SnoozesValue,
+	ToldValue,
+	TriesValue,
+	WorkValue,
+} from "./work-value.ts";
+
+/** How long a thing may take to say where it is. */
+const PLACE_MS = 10_000;
 
 export default defineFacet((host) => {
 	serveSelections(host, [YourMoveLists]);
@@ -23,13 +35,14 @@ export default defineFacet((host) => {
 	serveFewAtWork(host);
 	const tells = serveTells(host);
 	thingServer(host, YourMoveKind, {
-		values: [WorkValue, LaterValue, TriesValue, SaidValue, SnoozesValue, RanksValue, ToldValue],
+		values: [WorkValue, LaterValue, TriesValue, SaidValue, SnoozesValue, RanksValue, ToldValue, ShowsValue],
 		implement: ({ thing, caller, self }) => {
 			const work = WorkValue.at(self, thing);
 			const later = LaterValue.at(self, thing);
 			const tries = TriesValue.at(self, thing);
 			const said = SaidValue.at(self, thing);
 			const snoozes = SnoozesValue.at(self, thing);
+			const shows = ShowsValue.at(self, thing);
 			const told = ToldValue.at(self, thing);
 			const ranks = RanksValue.at(self, thing);
 			const person = caller.kind === "person" ? caller.person : undefined;
@@ -45,10 +58,22 @@ export default defineFacet((host) => {
 				snoozes: () => snoozes.value,
 				ranks: () => self.derive([ranks.value], ([all]) => (person === undefined ? undefined : all[person]) ?? {}),
 				told: () => told.value,
+				shows: () => shows.value,
 				doings: () => seen.doings,
 				change: async (change, ctx) => {
 					const before = work.value.value;
 					await work.update((now) => withChange(now, change, { by, at: epochNow() }), ctx);
+					if (change.shows !== undefined) {
+						const thing = change.shows;
+						const shown =
+							thing === null
+								? undefined
+								: await runtime.value.host.root(
+										(root) => shownAt(thing, root),
+										withAbortSignal(AbortSignal.timeout(PLACE_MS), ctx),
+									);
+						await shows.update((now) => withShown(now, { id: change.id, shown }, work.value.value), ctx);
+					}
 					// An agent that adds or moves work is the one who knows of it.
 					if (by === "agent") return null;
 					const added = work.value.value.find(({ id }) => id === change.id);

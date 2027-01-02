@@ -1,17 +1,17 @@
-// A piece of work on the list: its line, and under it once pressed its note, its chats and what can be done with it.
+// A piece of work on the list: its line, and under it once pressed what it is; and the box that adds one.
 
-import { Button, Field, Input, Menu, TextArea } from "@earendil-works/elanor-react";
-import { type Context, sessionOf, type WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { ErrorLine, useAction, useLinks, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { Button, Field, Input, Menu } from "@earendil-works/elanor-react";
+import type { Context, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { ErrorLine, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { createContext, type KeyboardEvent, useContext, useId, useState } from "react";
 import { keepAddTo, lastAddTo } from "./add-to.ts";
-import type { Work, WorkChange, YourMoveId } from "./contract.ts";
+import type { Shown, Work, YourMoveId } from "./contract.ts";
 import styles from "./list.module.css";
 import { messages } from "./messages.ts";
 import { newWorkId } from "./new-work-id.ts";
+import { OpenedRow } from "./opened-row.tsx";
 import { purposeOf } from "./progress.ts";
 import { type Mark, Row } from "./rows.tsx";
-import { isSendKey } from "./send-key.ts";
 import type { Thread } from "./threads.ts";
 import type { Plan } from "./use-parts.ts";
 
@@ -35,6 +35,8 @@ type WorkRowProps = {
 				readonly mark: Mark;
 				/** What it is doing: in its agent's few words, or none, and as Roam sees it. */
 				readonly said: string;
+				/** All its agent says of it, however long. */
+				readonly all: string;
 				readonly roams: string;
 				/** How far it has got, where its agent says so. */
 				readonly count: string | undefined;
@@ -49,6 +51,8 @@ type WorkRowProps = {
 	readonly onPutOff?: () => void;
 	/** The workspace it is from. */
 	readonly where?: string | undefined;
+	/** What it shows once it is opened. */
+	readonly shows: Shown | undefined;
 	/** Whether the coordinator was told of it. */
 	readonly isTold?: boolean;
 	readonly names: ReadonlyMap<WorkspaceId, string>;
@@ -65,6 +69,7 @@ export function WorkRow({
 	moveDown,
 	onPutOff,
 	where,
+	shows,
 	isTold = false,
 	names,
 	plan,
@@ -73,11 +78,8 @@ export function WorkRow({
 	const own = useId();
 	const [openRow, setOpenRow] = useContext(OpenRow);
 	const open = openRow === own;
-	const action = useAction(plan);
 	const chat = work.chats.map((one) => names.get(one)).find((name) => name !== undefined);
 	const holder = chat ?? (isTold ? t("coordinator") : undefined);
-	const change = (fields: Omit<WorkChange, "id">) =>
-		plan && (() => void action.run((ctx) => plan.change({ id: work.id, ...fields }, ctx)));
 	const line = useLine(work) || at?.roams || (holder === undefined ? "" : t("hasIt", holder));
 	// What the person answered stands there until the agent says what it makes of it.
 	const now = said !== undefined && at?.saidAt === undefined ? t("said", said) : at?.said;
@@ -88,7 +90,7 @@ export function WorkRow({
 		<>
 			<Row
 				going={place === undefined ? undefined : going}
-				line={shown}
+				line={open ? "" : shown}
 				mark={at?.mark ?? (place === undefined ? undefined : { kind: "place", place })}
 				name={work.title}
 				onOpen={() => setOpenRow(open ? undefined : own)}
@@ -97,16 +99,16 @@ export function WorkRow({
 				where={where}
 				work={work.id}
 			/>
-			<ErrorLine text={action.error} />
 			{open ? (
-				<Details
-					change={change}
-					note={shown === purposeOf(work.note) ? work.note.split("\n").slice(1).join("\n").trim() : work.note}
+				<OpenedRow
+					at={at && { session: at.thread.session, line: at.all || at.roams, count: at.count }}
+					isTold={isTold}
 					moveDown={moveDown}
-					onPutOff={onPutOff}
 					moveUp={moveUp}
 					names={names}
+					onPutOff={onPutOff}
 					plan={plan}
+					shows={shows}
 					work={work}
 				/>
 			) : null}
@@ -121,180 +123,11 @@ function useLine({ standing, note }: Work): string {
 		case "open":
 		case "in-use":
 		case "waiting":
-			return purposeOf(note);
 		case "parked":
-			return t("parked");
+			return purposeOf(note);
 		case "done":
 			return t(standing.by === "person" ? "saidGood" : "done");
 	}
-}
-
-/** Brings what has just opened into sight: pressed near the lower edge, a row would unfold below it. */
-function intoSight(opened: HTMLElement | null): void {
-	opened?.scrollIntoView({ block: "nearest" });
-}
-
-function Details({
-	work,
-	note,
-	moveUp,
-	moveDown,
-	onPutOff,
-	names,
-	plan,
-	change,
-}: Pick<WorkRowProps, "work" | "moveUp" | "moveDown" | "onPutOff" | "names" | "plan"> & {
-	/** What the row doesn't say already. */
-	readonly note: string;
-	readonly change: (fields: Omit<WorkChange, "id">) => (() => void) | undefined;
-}) {
-	const { t } = useMessages(messages);
-	const links = useLinks();
-	const [edits, setEdits] = useState(false);
-	if (edits && plan !== undefined) return <EditWork done={() => setEdits(false)} plan={plan} work={work} />;
-	const { standing } = work;
-	const { kind } = standing;
-	return (
-		<div className={styles.details} data-your-move-details={work.id} ref={intoSight}>
-			{note === "" ? null : <p className={styles.noteText}>{note}</p>}
-			{standing.kind === "waiting" ? <p className={styles.noteText}>{t("waitsFor", standing.for)}</p> : null}
-			<div className={styles.acts}>
-				{work.chats.map((chat) => {
-					const name = names.get(chat);
-					return name === undefined ? null : (
-						<Button
-							density="compact"
-							hierarchy="secondary"
-							key={chat}
-							onClick={() => links.open({ kind: "workspace", workspace: sessionOf(chat) })}
-						>
-							{t("openChat", name)}
-						</Button>
-					);
-				})}
-				{plan === undefined ? null : (
-					<>
-						{moveUp === undefined ? null : <Act isByKeys onPress={moveUp} words={t("moveUp")} />}
-						{moveDown === undefined ? null : <Act isByKeys onPress={moveDown} words={t("moveDown")} />}
-						{kind === "in-use" ? <Act onPress={change({ standing: "done" })} words={t("itsGood")} /> : null}
-						{kind === "open" ? (
-							<Act
-								onPress={() => {
-									change({ standing: "parked" })?.();
-									onPutOff?.();
-								}}
-								words={t("putOff")}
-							/>
-						) : null}
-						{kind === "parked" || kind === "waiting" || kind === "done" ? (
-							<Act onPress={change({ standing: "open" })} words={t(kind === "parked" ? "toNextUp" : "takeUp")} />
-						) : null}
-						<Act onPress={() => setEdits(true)} words={t("edit")} />
-						<Remove plan={plan} work={work} />
-					</>
-				)}
-			</div>
-		</div>
-	);
-}
-
-/** `isByKeys`: seen only once the keyboard is on it, as there is a better way by hand. */
-function Act({
-	words,
-	onPress,
-	isByKeys = false,
-}: {
-	readonly words: string;
-	readonly onPress: (() => void) | undefined;
-	readonly isByKeys?: boolean;
-}) {
-	return (
-		<Button
-			className={isByKeys ? styles.byKeys : undefined}
-			density="compact"
-			hierarchy="secondary"
-			onClick={onPress}
-		>
-			{words}
-		</Button>
-	);
-}
-
-/** Takes the work off for good, at a second press. */
-function Remove({ work, plan }: { readonly work: Work; readonly plan: Plan }) {
-	const { t } = useMessages(messages);
-	const [sure, setSure] = useState(false);
-	const action = useAction(plan);
-	return (
-		<Button
-			density="compact"
-			disabled={action.pending}
-			hierarchy="tertiary"
-			onBlur={() => setSure(false)}
-			onClick={() => (sure ? void action.run((ctx) => plan.remove({ id: work.id }, ctx)) : setSure(true))}
-			semantic="negative"
-		>
-			{action.error ?? t(sure ? "removeSure" : "remove")}
-		</Button>
-	);
-}
-
-/** The work's name and note in boxes of their own. */
-function EditWork({ work, plan, done }: { readonly work: Work; readonly plan: Plan; readonly done: () => void }) {
-	const { t } = useMessages(messages);
-	// As it was when editing began: an agent may change the name while the person writes the note.
-	const [before] = useState(work);
-	const [title, setTitle] = useState(before.title);
-	const [note, setNote] = useState(before.note);
-	const action = useAction(plan);
-	const save = async (): Promise<void> => {
-		if (title.trim() === "") return;
-		const changes = {
-			id: work.id,
-			...(title === before.title ? {} : { title: title.trim() }),
-			...(note === before.note ? {} : { note: note.trim() }),
-		};
-		if ((await action.run((ctx: Context) => plan.change(changes, ctx))).kind === "done") done();
-	};
-	const onKeyDown = (event: KeyboardEvent) => {
-		if (event.key === "Escape") return done();
-		if (!isSendKey(event.nativeEvent)) return;
-		event.preventDefault();
-		void save();
-	};
-	return (
-		<div className={styles.details} data-your-move-edit={work.id}>
-			<Field.Root>
-				<Input
-					aria-label={t("name")}
-					maxLength={200}
-					onKeyDown={onKeyDown}
-					onValueChange={setTitle}
-					value={title}
-				/>
-			</Field.Root>
-			<Field.Root>
-				<TextArea
-					aria-label={t("note")}
-					placeholder={t("noteHint")}
-					maxLength={8_000}
-					onKeyDown={onKeyDown}
-					onValueChange={setNote}
-					rows={2}
-					value={note}
-				/>
-			</Field.Root>
-			<ErrorLine text={action.error} />
-			<div className={styles.acts}>
-				<Button density="compact" onClick={() => void save()} pending={action.pending}>
-					{t("save")}
-				</Button>
-				<Button density="compact" hierarchy="tertiary" onClick={done}>
-					{t("cancel")}
-				</Button>
-			</div>
-		</div>
-	);
 }
 
 /** A workspace's list that takes work. `placeOf`: where a piece of it stands in the queue, once it does. */

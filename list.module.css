@@ -84,6 +84,11 @@
 	margin-inline-start: calc(-1 * var(--margin));
 }
 
+.row[data-open] {
+	border-end-start-radius: 0;
+	border-end-end-radius: 0;
+}
+
 .row:hover,
 .row[data-open] {
 	background: var(--semantic-color-background-fill-ghost-neutral-hover);
@@ -352,4 +357,56 @@
 	justify-content: space-between;
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-secondary);
+}
+
+/* An opened row: each part set apart by a thin line. */
+.row[data-open] .name {
+	font-size: 1.25rem;
+	font-weight: 600;
+	line-height: 1.4;
+}
+
+.opened {
+	margin-inline-start: calc(-1 * var(--margin));
+	padding: 0 var(--semantic-dimension-space-padding-medium) var(--semantic-dimension-space-padding-medium)
+		var(--margin);
+	margin-block-end: var(--semantic-dimension-space-padding-small);
+	border-end-start-radius: var(--semantic-dimension-radius-medium);
+	border-end-end-radius: var(--semantic-dimension-radius-medium);
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.opened > * + * {
+	margin-block-start: var(--semantic-dimension-space-padding-medium);
+	padding-block-start: var(--semantic-dimension-space-padding-medium);
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.opened h4 {
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.opened > .acts {
+	align-items: center;
+	padding-block-start: 0;
+	border: 0;
+}
+
+.dots {
+	margin-inline-start: auto;
+	letter-spacing: 1px;
+}
+
+/* Its own ground, as it is a page of its own. */
+.shown {
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+
+/* A widget's own bar steps through its versions: here it is the thing itself, as it is now. */
+.shown [data-html-widgets-view] > :has(> [data-html-widgets-version]) {
+	display: none;
 }

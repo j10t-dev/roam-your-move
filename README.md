@@ -34,8 +34,9 @@ and a picture.
   of work calls you until then, also not what its thread asks next, and no agent can change that. It stands under **Coming up**,
   where a press still opens it and **Wake now** brings it back.
 - **Next up:** the work that is open or waits for something, numbered, with how much of all work is done. The workspaces take
-  turns until you move something; the order then is yours: what comes back or is new stands below what you placed. Drag a row, on a phone after holding it a moment. Press it to read
-  its note, change it or move it to **On hold**. By keyboard, **Move up** and **Move down** come up there too.
+  turns until you move something; the order then is yours: what comes back or is new stands below what you placed. Drag a row, on a phone after holding it a moment. Press it to
+  read what it is and where it stands, to see the thing itself where its makers show one, and to go to its chat. Behind **•••**
+  you change it or move it to **On hold**. By keyboard, **Move up** and **Move down** come up there too.
 - **A row** says under its name what the work is for, in at most eight words, or who has it. At its end stands its workspace,
   or how far its thread is. An agent's own line stands there only if it is that short.
 - **The box for adding** says where the work goes: press that to choose another workspace. Its coordinator is told at once.

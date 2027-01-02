@@ -655,6 +655,47 @@ describe("the work", () => {
 		await browser.wait(`${workRow("paint")}?.textContent === "PaintMixing the colour3 of 5"`);
 	});
 
+	it("GIVEN work that shows a widget WHEN its row is opened THEN it says what it is, shows the widget as high as that says, and where it stands, and the dots change none of it", async () => {
+		const html =
+			"<p>Six tablets</p><script>parent.postMessage({ channel: 'j10t.your-move', kind: 'height', height: 212 }, '*')</script>";
+		const shows = callAnswer("codemode", {
+			code: [
+				`const { widget } = await tools.pi__html_widgets__widget__make({ name: 'Tablets', html: ${JSON.stringify(html)} });`,
+				"await tools.j10t__your_move__list__change({ id: 'sizes', shows: widget });",
+				"return 'It shows.';",
+			].join("\n"),
+		});
+		const at = await workshop(world, [], [shows, "It is in the row."]);
+		const list = await addYourMove(world, at.place);
+		await withWork(world, { place: at.place, list }, async (plan, ctx) => {
+			const note = "Nobody guesses a size\n\nWhat you have measured is in one list.";
+			await plan.change({ id: "sizes", title: "Measured once", note, chats: [at.done] }, ctx);
+		});
+		await say(world, at.done, "Show it", "It is in the row.");
+		await openChat(at.coordinator);
+		await browser.click(CHIP);
+		await browser.wait(`${workRow("sizes")} !== null`);
+		assert.equal(await browser.evaluate(`document.querySelector("[data-your-move] iframe") === null`), true);
+
+		await browser.click(`[data-your-move-work="sizes"] button`);
+
+		const shown = `document.querySelector('[data-your-move-details="sizes"] [data-your-move-shows]')`;
+		await browser.wait(`${shown}?.getBoundingClientRect().height === 212`);
+		const opened = `document.querySelector('[data-your-move-details="sizes"]').textContent`;
+		assert.match(
+			String(await browser.evaluate(opened)),
+			/^What you have measured is in one list\..*Where it standsChoose a shelf has it\. It isn't at work now\./,
+		);
+		assert.equal(
+			await browser.evaluate(`${shown}.querySelector("[data-html-widgets-version]").checkVisibility()`),
+			false,
+		);
+		await browser.evaluate(`${shown}.querySelector("iframe").dataset.same = "yes"`);
+		await browser.click('[data-your-move-details="sizes"] [data-your-move-more]');
+		await browser.wait(`document.querySelector('[role="menuitem"]') !== null`);
+		assert.equal(await browser.evaluate(`${shown}.querySelector("iframe").dataset.same`), "yes");
+	});
+
 	it("GIVEN a thread that Coordinator has a line of WHEN the list opens THEN its work shows what its agent says of it, and none of a message to it", async () => {
 		const note = callAnswer("codemode", {
 			code: "await tools.badlogic__coordinator__coordinator__note({ line: 'Words for the coordinator' }); return 'Noted.';",
@@ -744,26 +785,26 @@ describe("the work", () => {
 		await press("Move down");
 		await titles(["Saw the boards", "Buy screws", "Paint them"]);
 
-		await press("2Buy screwsThe coordinator has it");
+		await press("2Buy screws");
 		await browser.click(`[data-your-move-work="b"] button`);
 		await browser.wait(`document.querySelector('[data-your-move-details="b"]') !== null`);
-		await press("Edit");
+		await more("b", "Edit");
 		await browser.click(`[data-your-move-edit="b"] input`);
 		await browser.call("Input.insertText", { text: " twice" });
 		await enter();
 		await titles(["Saw the boards", "Buy screws", "Paint them twice"]);
-		await press("Move to On hold");
+		await more("b", "Move to On hold");
 		await titles(["Saw the boards", "Buy screws"]);
 		const gone = `document.querySelector('[data-your-move-gone="b"]')`;
 		await browser.wait(`${gone}?.textContent === "Paint them twice is on hold now, further downTake back"`);
 		await press("Take back");
 		await titles(["Saw the boards", "Buy screws", "Paint them twice"]);
 		await browser.click(`[data-your-move-work="b"] button`);
-		await press("Edit");
+		await more("b", "Edit");
 		await browser.click(`[data-your-move-edit="b"] textarea`);
 		await browser.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" });
 		await browser.wait(`document.querySelector('[data-your-move-edit="b"]') === null`);
-		await press("Move to On hold");
+		await more("b", "Move to On hold");
 		await titles(["Saw the boards", "Buy screws"]);
 
 		await withWork(world, { place: at.place, list }, async (plan, ctx) => {
@@ -877,6 +918,14 @@ async function pressFold(part: string): Promise<void> {
 }
 
 /** Presses the list's button that says `words`. */
+/** Chooses `words` behind the dots of the open row of `work`. */
+async function more(work: string, words: string): Promise<void> {
+	await browser.click(`[data-your-move-details="${work}"] [data-your-move-more]`);
+	const item = `[...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent === ${JSON.stringify(words)})`;
+	await browser.wait(`${item} !== undefined`);
+	await browser.evaluate(`${item}.click()`);
+}
+
 async function press(words: string): Promise<void> {
 	const button = `[...document.querySelectorAll("[data-your-move] button")].find((e) => e.textContent === ${JSON.stringify(words)})`;
 	await browser.wait(`${button} !== undefined`);

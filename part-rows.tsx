@@ -162,6 +162,7 @@ export function useDoing() {
 		return {
 			mark: { kind: "working", looks, doing: stand?.doing ?? "running" } as const,
 			said: isShort(line) ? line : "",
+			all: line,
 			roams,
 			count,
 			saidAt: said?.at,

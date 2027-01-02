@@ -18,7 +18,7 @@ import { type Access, useHeld, useThing, useThings, useWorkspace } from "@earend
 import { markOf, type RowStatus, reasonOf } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useMemo, useSyncExternalStore } from "react";
 import { type Board, boardOf, needsYou } from "./board.ts";
-import { type Step, type Work, type YourMoveId, YourMoveKind } from "./contract.ts";
+import { type Shown, type Step, type Work, type YourMoveId, YourMoveKind } from "./contract.ts";
 import { CoordinatorKind } from "./coordinator-contract/contract.ts";
 import { type Looks, workspaceLooks } from "./creature.ts";
 import { listAt, listFor, type Place, type SeenList } from "./place.ts";
@@ -48,6 +48,8 @@ export type PartsHold =
 			readonly ranks: Readonly<Record<string, number>>;
 			/** The work the coordinator was told of. */
 			readonly told: readonly string[];
+			/** What a piece of work shows once its row is opened, by its id. */
+			readonly shows: Readonly<Record<string, Shown>>;
 			/** Whether a question is one of this list's. */
 			readonly isHere: (view: RequestView) => boolean;
 			/** All work, as it is stored. */
@@ -80,7 +82,7 @@ const PLACE = ["children", "info"] as const;
 const INFO = ["info"] as const;
 const SESSION = ["session"] as const;
 const NO_READ = [] as const;
-const LIST = ["work", "later", "ranks", "snoozes", "said", "told", "doings"] as const;
+const LIST = ["work", "later", "ranks", "snoozes", "said", "told", "shows", "doings"] as const;
 
 /** The place whose threads the chat `session` lists: the nearest at or above its workspace with Your move. */
 export function usePlace(session: SessionId): PlaceHold {
@@ -167,6 +169,7 @@ export function usePartsWith({ rows, error, retry }: AskedHold, { place, list }:
 			name: workspace.held.data.info.name,
 			ranks: held.held.data.ranks,
 			told: held.held.data.told,
+			shows: held.held.data.shows,
 			isHere,
 			names,
 			work,

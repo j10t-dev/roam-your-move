@@ -1,3 +1,16 @@
+## [0.16.0]
+
+### Added
+
+- An opened row says what the work is, in a sentence, and **Where it stands**, which the list reads from its chats: who is at
+  it, what they say, how far they are.
+- A piece of work that is a thing can show it there: a widget of its makers, a short film or something to press (`shows`). It is
+  loaded only once the row is opened.
+
+### Changed
+
+- In an opened row each part is set apart. The way into the chat is a button; all that is used rarely is behind **•••**.
+
 ## [0.15.1]
 
 ### Added

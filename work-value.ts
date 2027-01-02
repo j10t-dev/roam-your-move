@@ -1,5 +1,5 @@
 import { arr, map, num } from "@earendil-works/pi-roam/v1";
-import { Later, Question, Said, Snooze, Work, WorkId, YourMoveKind } from "./contract.ts";
+import { Later, Question, Said, Shown, Snooze, Work, WorkId, YourMoveKind } from "./contract.ts";
 import { yourMovePlugin } from "./plugin.ts";
 
 /** A list's work as stored, in its order. */
@@ -41,4 +41,11 @@ export const ToldValue = yourMovePlugin.thingValue(YourMoveKind, "told", {
 	version: 1,
 	schema: arr(WorkId),
 	empty: [],
+});
+
+/** What a piece of work shows once its row is opened, by its id. Apart from the work, whose stored form stays as it was. */
+export const ShowsValue = yourMovePlugin.thingValue(YourMoveKind, "shows", {
+	version: 1,
+	schema: map(Shown),
+	empty: {},
 });

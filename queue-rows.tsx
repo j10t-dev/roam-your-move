@@ -106,6 +106,7 @@ export function QueueRows({
 					place={place + 1}
 					plan={part.plan}
 					said={said}
+					shows={part.shows[work.id]}
 					where={whereOf(part)}
 					work={work}
 				/>

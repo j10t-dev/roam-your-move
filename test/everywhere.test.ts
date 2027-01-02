@@ -277,7 +277,8 @@ it("GIVEN an open row WHEN another is pressed, and then one is dragged THEN only
 
 	await browser.click(`[data-your-move-work="b"] button`);
 	await open("b");
-	assert.equal(await browser.evaluate(`document.querySelector("[data-your-move-details] p") === null`), true);
+	const said = `${QUEUED}.map((row) => row.textContent).join(" ").split("What b is for").length - 1`;
+	assert.equal(await browser.evaluate(said), 1);
 
 	const first = await browser.box(`[data-your-move-work="a"]`);
 	await browser.drag(`[data-your-move-work="c"]`, first.x + 100, first.y);

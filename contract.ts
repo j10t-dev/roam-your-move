@@ -13,6 +13,7 @@ import {
 	lit,
 	map,
 	method,
+	nul,
 	num,
 	obj,
 	oneOf,
@@ -22,8 +23,10 @@ import {
 	SessionId,
 	type Static,
 	str,
+	ThingId,
 	union,
 	viewer,
+	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { DOINGS } from "./creature.ts";
 import { messages } from "./messages.ts";
@@ -57,6 +60,11 @@ export const Standing = union([
 ]);
 /** See `Standing`. */
 export type Standing = Static<typeof Standing>;
+
+/** A widget, and where it is. */
+export const Shown = obj({ workspace: WorkspaceId, thing: ThingId });
+/** See `Shown`. */
+export type Shown = Static<typeof Shown>;
 
 const workFields = {
 	id: WorkId,
@@ -126,6 +134,8 @@ export const WorkChange = obj({
 	chats: opt(arr(SessionId, { max: CHATS_MAX })),
 	/** A question that is about this, and then about no other work. */
 	question: opt(Question),
+	/** A widget that shows the thing once its row is opened; `null`: none any more. */
+	shows: opt(union([ThingId, nul()])),
 	/** Moves it right before or after another. */
 	before: opt(WorkId),
 	after: opt(WorkId),
@@ -162,7 +172,7 @@ export const YourMoveView = yourMovePlugin.view("page");
 export const YourMoveKind = yourMovePlugin.thing("list", {
 	// Version 1 held nothing, 2 no doings, 3 no questions for later, 4 no time of a doing, 5 no answers, 6 no snoozes, 7 no news, 8 had them, 9 no ranks and nothing told, 10 no `wantAtWork`. Nothing but this plugin holds the kind, so none is
 	// served to older holders.
-	version: 11,
+	version: 12,
 	// One in a place. It is beside the chats below that place, so a chat itself can't have one.
 	override: true,
 	appliesOnlyBelow: true,
@@ -180,6 +190,8 @@ export const YourMoveKind = yourMovePlugin.thing("list", {
 		said: arr(Said),
 		/** The work the person added that the coordinator was told of. */
 		told: arr(WorkId),
+		/** What a piece of work shows once its row is opened, by its id. */
+		shows: map(Shown),
 		/** What the chats beside it were last seen doing, and when. */
 		doings: map(Step),
 	},
@@ -215,7 +227,7 @@ export const YourMoveKind = yourMovePlugin.thing("list", {
 	ticks: {
 		read: {
 			label: messages.message("tickRead"),
-			gives: ["work", "later", "ranks", "snoozes", "said", "told", "doings"],
+			gives: ["work", "later", "ranks", "snoozes", "said", "told", "shows", "doings"],
 			atLeast: viewer,
 		},
 		plan: {

@@ -4,10 +4,12 @@
 import {
 	type Ctx,
 	epochNow,
+	invalid,
 	type PiRoamPrincipal,
 	type RequestId,
 	type SessionId,
 	sessionOf,
+	type ThingId,
 	ThingPlace,
 	until,
 	Workspace,
@@ -15,7 +17,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { RequestOutcomeOf } from "@earendil-works/pi-roam/v1/server";
 import { TRIES_AT_ONCE } from "./board.ts";
-import type { Later, Snooze, Work, WorkNow, YourMoveId } from "./contract.ts";
+import type { Later, Shown, Snooze, Work, WorkNow, YourMoveId } from "./contract.ts";
 import { isComing } from "./later.ts";
 import { snoozeFor } from "./snooze.ts";
 
@@ -132,8 +134,17 @@ export async function isOpen(question: RequestId, root: Ctx<PiRoamPrincipal>): P
 	}
 }
 
+/** What a piece of work shows, with where that is. Refused where there is no such thing, or `root` ends before it is found. */
+export async function shownAt(thing: ThingId, root: Ctx<PiRoamPrincipal>): Promise<Shown> {
+	try {
+		return { workspace: await placeOf(thing, root), thing };
+	} catch {
+		throw invalid("args", `your move: there is no "${thing}" to show: give the id of a widget you made`);
+	}
+}
+
 /** The workspace `thing` is in. */
-export async function placeOf(thing: YourMoveId, root: Ctx<PiRoamPrincipal>): Promise<WorkspaceId> {
+export async function placeOf(thing: ThingId, root: Ctx<PiRoamPrincipal>): Promise<WorkspaceId> {
 	const place = await root.get(ThingPlace, { thing });
 	try {
 		await until(place.state, ({ kind }) => kind === "live", root);
