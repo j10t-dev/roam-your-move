@@ -7,5 +7,10 @@ export const YourMovePane = plugin("j10t.your-move").sidePart<"list">("list-pane
 /** What `Droid` is drawn for: a workspace, or the one whose list a chat has. */
 export type DroidProps = { readonly workspace: WorkspaceId } | { readonly session: SessionId };
 
-/** A workspace's droid, as the sidebar has it. Question cards and Draw on Roam show it by this name. */
+/** A workspace's droid, as the sidebar has it. Question cards shows it by this name. */
 export const Droid = plugin("j10t.your-move").component<DroidProps>("droid");
+
+/** The same for a workspace's main chat, and nothing for any other chat. Draw on the page shows it by this name. */
+export const CoordinatorDroid = plugin("j10t.your-move").component<{ readonly session: SessionId }>(
+	"coordinator-droid",
+);

@@ -1,0 +1,6 @@
+{
+	"name": "test.droid-host",
+	"version": "1.0.0",
+	"title": "Droid host",
+	"description": "Draws Your move's droids for the open chat, as another plugin does."
+}

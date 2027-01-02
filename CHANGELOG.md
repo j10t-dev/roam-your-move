@@ -1,3 +1,9 @@
+## [0.11.1]
+
+### Added
+
+- Other plugins can show the droid of a workspace's main chat alone (`CoordinatorDroid` in `contract.web.ts`).
+
 ## [0.11.0]
 
 ### Added

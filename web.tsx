@@ -7,8 +7,8 @@ import { CodingRailActions, CodingRailSections } from "@earendil-works/pi-roam/v
 import { SessionParts, sidePart } from "@earendil-works/pi-roam/v1/web/transcript";
 import { YourMoveChip } from "./chip.tsx";
 import { YourMoveKind, YourMoveView } from "./contract.ts";
-import { Droid, YourMovePane } from "./contract.web.ts";
-import { WorkspaceDroid } from "./droid.tsx";
+import { CoordinatorDroid, Droid, YourMovePane } from "./contract.web.ts";
+import { MainChatDroid, WorkspaceDroid } from "./droid.tsx";
 import { YourMoveList, YourMovePage } from "./list.tsx";
 import { messages } from "./messages.ts";
 import { yourMovePlugin } from "./plugin.ts";
@@ -35,7 +35,7 @@ export default defineFacet((_host, self) => {
 		{ slot: "body", part: yourMovePlugin.id("creatures"), order: 99, component: RailSigns },
 	]);
 	self.contribute(CodingRailActions, MENU_ITEMS);
-	self.contribute(Components, [componentOf(Droid, WorkspaceDroid)]);
+	self.contribute(Components, [componentOf(Droid, WorkspaceDroid), componentOf(CoordinatorDroid, MainChatDroid)]);
 	self.contribute(SessionParts, [
 		sidePart({
 			token: YourMovePane,
