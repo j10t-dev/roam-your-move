@@ -50,9 +50,9 @@ function kidsRules(place: WorkspaceId, kids: Kids): string {
 		// Roam's button is higher than a line of text.
 		`${row} > [data-coding-fold]{margin-block-start:${NAME_TOP - 2}px}`,
 		// On a phone all rows are higher by 8.
-		`@media (width<48rem){${row} > [data-coding-row]{margin-block-start:${NAME_TOP + 2}px}${row} > [data-coding-fold]{margin-block-start:${NAME_TOP}px}}`,
+		`@media (width<48rem){${row} > [data-coding-row]{margin-block-start:${NAME_TOP + 2}px}${row} > [data-coding-fold]{margin-block-start:${NAME_TOP + 2}px}}`,
 		// Under the name: the row's own cell from there on is what its place is told from.
-		`${row}::after{content:${text(more)};position:absolute;grid-column:2/-1;inset-inline-start:${KIDS_LEFT}px;inset-block-end:${FOOT - (kids.height - KID_TALL)}px;block-size:${kids.height}px;padding-inline-start:${kids.width + (more === "" ? 0 : 4)}px;pointer-events:none;white-space:nowrap;font:var(--semantic-typography-ui-tertiary);line-height:${KID_TALL}px;color:var(--semantic-color-text-secondary);background:url("${kids.picture(false)}") left top/${kids.width}px ${kids.height}px no-repeat}`,
+		`${row}::after{content:${text(more)};position:absolute;grid-column:2/-1;inset-inline-start:${kids.away - BEFORE_NAME}px;inset-block-end:${FOOT - (kids.height - KID_TALL)}px;block-size:${kids.height}px;padding-inline-start:${kids.width + (more === "" ? 0 : 4)}px;pointer-events:none;white-space:nowrap;font:var(--semantic-typography-ui-tertiary);line-height:${KID_TALL}px;color:var(--semantic-color-text-secondary);background:url("${kids.picture(false)}") left top/${kids.width}px ${kids.height}px no-repeat}`,
 		`@media (prefers-reduced-motion:no-preference){${row}::after{background-image:url("${kids.picture(true)}")}}`,
 	].join("");
 }
@@ -90,8 +90,8 @@ const HEIGHT = "--your-move-height";
 const NAME_TOP = 6;
 /** What is left below everyone's feet. */
 const FOOT = 5;
-/** The children begin this far before the name: two pixels from their parent. */
-const KIDS_LEFT = -6;
+/** From a creature's box to the name. */
+const BEFORE_NAME = 8;
 /** A child's own height, without the row it bobs into. */
 const KID_TALL = 14;
 

@@ -27,6 +27,17 @@ describe("the children of a workspace's creature", () => {
 		assert.equal(drawn(many).match(/class="kid"/g)?.length, MOST_KIDS - 1);
 	});
 
+	it("GIVEN a droid that fills its box and one that doesn't WHEN their children stand beside them THEN only the first has a square more between them", () => {
+		const looks = (word: string): Looks => DESIGNS.find((design) => design.word === word)!;
+		const [crane, printer, drop, mailbox] = ["workshop", "printing", "blood", "mail"].map(
+			(word) => kidsOf(looks(word), threads(4))!,
+		);
+
+		assert.deepEqual([crane!.away, printer!.away, drop!.away, mailbox!.away], [2, 4, 2, 2]);
+		assert.equal(printer!.width - crane!.width, 3 * 2);
+		assert.deepEqual([drop!.width, mailbox!.width], [crane!.width, crane!.width]);
+	});
+
 	it("GIVEN the same threads in another order WHEN drawn THEN none changes places", () => {
 		const some = threads(3);
 

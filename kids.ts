@@ -10,7 +10,9 @@ export const MOST_KIDS = 4;
 
 /** A child's cells across and down, with a row to bob into. 2 CSS pixels to a cell. */
 const CELLS = { wide: 8, tall: 8 } as const;
-const GAP = 2;
+/** The squares between two boxes: a child's and its parent's, and two children's. */
+const BESIDE_PARENT = 1;
+const BETWEEN = 2;
 
 /** The children of a creature for the threads `atWork`. */
 export type Kids = {
@@ -19,6 +21,8 @@ export type Kids = {
 	/** In CSS pixels. */
 	readonly width: number;
 	readonly height: number;
+	/** How far the first one stands from its parent's box, in CSS pixels. */
+	readonly away: number;
 	/** How many more there are. */
 	readonly more: number;
 };
@@ -27,17 +31,25 @@ export type Kids = {
 export function kidsOf(parent: Looks, atWork: readonly SessionId[]): Kids | undefined {
 	if (atWork.length === 0) return undefined;
 	const shown = [...atWork].sort().slice(0, atWork.length > MOST_KIDS ? MOST_KIDS - 1 : MOST_KIDS);
-	const wide = shown.length * (CELLS.wide + GAP) - GAP;
+	const { rows, small } = parent.body;
+	const step = CELLS.wide + BETWEEN + airFor(small.rows, small.rows);
+	const wide = shown.length * step - (step - CELLS.wide);
 	return {
-		picture: (moves) => `data:image/svg+xml,${encodeURIComponent(kidsSvg(parent, shown, wide, moves))}`,
+		away: (BESIDE_PARENT + airFor(rows, small.rows)) * 2,
+		picture: (moves) => `data:image/svg+xml,${encodeURIComponent(kidsSvg(parent, shown, { wide, step }, moves))}`,
 		width: wide * 2,
 		height: CELLS.tall * 2,
 		more: atWork.length - shown.length,
 	};
 }
 
-function kidsSvg(parent: Looks, kids: readonly SessionId[], wide: number, moves: boolean): string {
-	const all = kids.map((kid, n) => `<g transform="translate(${n * (CELLS.wide + GAP)})">${kidOf(parent, kid, n)}</g>`);
+function kidsSvg(
+	parent: Looks,
+	kids: readonly SessionId[],
+	{ wide, step }: { readonly wide: number; readonly step: number },
+	moves: boolean,
+): string {
+	const all = kids.map((kid, n) => `<g transform="translate(${n * step})">${kidOf(parent, kid, n)}</g>`);
 	return [
 		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${wide} ${CELLS.tall}" width="${wide * 6}" height="${CELLS.tall * 6}" shape-rendering="crispEdges">`,
 		moves
@@ -46,6 +58,18 @@ function kidsSvg(parent: Looks, kids: readonly SessionId[], wide: number, moves:
 		...all,
 		"</svg>",
 	].join("");
+}
+
+/**
+ * One square more between `left` and `right`, which stand on one ground, where both fill their boxes: a printer beside a
+ * printer looks closer than a crane beside a crane, whose own shape leaves air.
+ */
+function airFor(left: readonly string[], right: readonly string[]): 0 | 1 {
+	const rows = Math.min(left.length, right.length);
+	let empty = 0;
+	for (let up = 1; up <= rows; up++)
+		empty += /\.*$/.exec(left.at(-up)!)![0].length + /^\.*/.exec(right.at(-up)!)![0].length;
+	return empty / rows < 1 ? 1 : 0;
 }
 
 /** One child. `turn`: when it bobs, so that they don't all go at once. */

@@ -1,3 +1,13 @@
+## [0.10.1]
+
+### Changed
+
+- Droids that fill their box, such as the printer, stand one square further from each other. So every kind looks equally close.
+
+### Fixed
+
+- On a phone the arrow beside a workspace's name stands on the name's line.
+
 ## [0.10.0]
 
 ### Changed
