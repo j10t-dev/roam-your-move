@@ -93,6 +93,10 @@ A question belongs to the one piece of work its thread still does. If it does se
 work in use, the answer **It's good** makes it done and **Something's not right** makes it open again. The server does this, so
 no page has to be open.
 
+**Who a thing is for:** work made for one other workspace says so under its row, with that workspace's creature awake ("For 3D
+printing"). Its agent says it (`change({ id, for })`); it is never guessed. In that workspace's own list there is no such line,
+nor for anyone who may not see that workspace.
+
 **Too few at work:** a chat that gives out the work, such as a coordinator, can say how many others it wants at work. The server
 then looks once a minute, with no model. When fewer have worked for ten minutes, though open work has nobody on it, that chat is
 woken with the count and the names, and again every 15 minutes for as long as it holds. It also hears which open work shares a

@@ -136,6 +136,8 @@ export const WorkChange = obj({
 	question: opt(Question),
 	/** A widget that shows the thing once its row is opened; `null`: none any more. */
 	shows: opt(union([ThingId, nul()])),
+	/** The one workspace it is made for; `null`: for all. */
+	for: opt(union([WorkspaceId, nul()])),
 	/** Moves it right before or after another. */
 	before: opt(WorkId),
 	after: opt(WorkId),
@@ -146,6 +148,8 @@ export type WorkChange = Static<typeof WorkChange>;
 /** A piece of work with how it stands now, as agents read it. */
 export const WorkNow = obj({
 	...workFields,
+	/** The one workspace it is made for. */
+	for: opt(WorkspaceId),
 	/** Until when the person has put it off. */
 	snoozedUntil: opt(EpochMs),
 	now: oneOf(
@@ -170,9 +174,9 @@ export const YourMoveView = yourMovePlugin.view("page");
 
 /** Your move in a place. open-tabs knows the kind by this name: tell it before it is renamed. */
 export const YourMoveKind = yourMovePlugin.thing("list", {
-	// Version 1 held nothing, 2 no doings, 3 no questions for later, 4 no time of a doing, 5 no answers, 6 no snoozes, 7 no news, 8 had them, 9 no ranks and nothing told, 10 no `wantAtWork`. Nothing but this plugin holds the kind, so none is
+	// Version 1 held nothing, 2 no doings, 3 no questions for later, 4 no time of a doing, 5 no answers, 6 no snoozes, 7 no news, 8 had them, 9 no ranks and nothing told, 10 no `wantAtWork`, 12 not whom work is for. Nothing but this plugin holds the kind, so none is
 	// served to older holders.
-	version: 12,
+	version: 13,
 	// One in a place. It is beside the chats below that place, so a chat itself can't have one.
 	override: true,
 	appliesOnlyBelow: true,
@@ -192,6 +196,8 @@ export const YourMoveKind = yourMovePlugin.thing("list", {
 		told: arr(WorkId),
 		/** What a piece of work shows once its row is opened, by its id. */
 		shows: map(Shown),
+		/** The one workspace a piece of work is made for, by its id. What is for all isn't in it. */
+		madeFor: map(WorkspaceId),
 		/** What the chats beside it were last seen doing, and when. */
 		doings: map(Step),
 	},
@@ -227,7 +233,7 @@ export const YourMoveKind = yourMovePlugin.thing("list", {
 	ticks: {
 		read: {
 			label: messages.message("tickRead"),
-			gives: ["work", "later", "ranks", "snoozes", "said", "told", "shows", "doings"],
+			gives: ["work", "later", "ranks", "snoozes", "said", "told", "shows", "madeFor", "doings"],
 			atLeast: viewer,
 		},
 		plan: {

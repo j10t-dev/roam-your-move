@@ -68,6 +68,7 @@ export const messages = yourMovePlugin.messages({
 					: `${answer}, as you chose`,
 		clock: (at: number) => clockOf(at),
 		waits: (name: string) => `${name} waits for this`,
+		madeFor: (workspace: string) => `For ${workspace}`,
 		askedLater: "You'll be asked later",
 		others: "Also at work",
 		inUse: "In use. You'll be asked if it's good",

@@ -50,6 +50,8 @@ export type PartsHold =
 			readonly told: readonly string[];
 			/** What a piece of work shows once its row is opened, by its id. */
 			readonly shows: Readonly<Record<string, Shown>>;
+			/** The one workspace a piece of work is made for, by its id. */
+			readonly madeFor: Readonly<Record<string, WorkspaceId>>;
 			/** Whether a question is one of this list's. */
 			readonly isHere: (view: RequestView) => boolean;
 			/** All work, as it is stored. */
@@ -82,7 +84,7 @@ const PLACE = ["children", "info"] as const;
 const INFO = ["info"] as const;
 const SESSION = ["session"] as const;
 const NO_READ = [] as const;
-const LIST = ["work", "later", "ranks", "snoozes", "said", "told", "shows", "doings"] as const;
+const LIST = ["work", "later", "ranks", "snoozes", "said", "told", "shows", "madeFor", "doings"] as const;
 
 /** The place whose threads the chat `session` lists: the nearest at or above its workspace with Your move. */
 export function usePlace(session: SessionId): PlaceHold {
@@ -170,6 +172,7 @@ export function usePartsWith({ rows, error, retry }: AskedHold, { place, list }:
 			ranks: held.held.data.ranks,
 			told: held.held.data.told,
 			shows: held.held.data.shows,
+			madeFor: held.held.data.madeFor,
 			isHere,
 			names,
 			work,

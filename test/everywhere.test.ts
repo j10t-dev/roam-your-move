@@ -24,6 +24,7 @@ import {
 	pluginFolders,
 	removeWorkspaces,
 	say,
+	snoozeFor,
 	type Workshop,
 	type World,
 	withWork,
@@ -51,7 +52,14 @@ after(async () => {
 	await Promise.all((folders ?? []).map((folder) => rm(folder, { recursive: true, force: true })));
 });
 
-type Two = { readonly at: Workshop; readonly printing: WorkspaceId; readonly list: YourMoveId };
+type Two = {
+	readonly at: Workshop;
+	/** The list of "Workshop". */
+	readonly first: YourMoveId;
+	readonly printing: WorkspaceId;
+	/** The list of "Printing". */
+	readonly list: YourMoveId;
+};
 
 /** "Workshop", which asks "Which lid?" about its first work, and "Printing": two pieces of work each. */
 async function twoWorkspaces(from: World): Promise<Two> {
@@ -69,7 +77,7 @@ async function twoWorkspaces(from: World): Promise<Two> {
 		await plan.change({ id: "splint", title: "Splint" }, ctx);
 	});
 	await say(from, at.done, "Do it", "I asked.");
-	return { at, printing, list };
+	return { at, first, printing, list };
 }
 
 const HAS_IT = "The coordinator has it";
@@ -180,7 +188,14 @@ it("GIVEN a person with a role in only one of two workspaces WHEN they open the 
 			as: async (server, ctx) => {
 				const made = await twoWorkspaces({ server, owner: await owner(server, ctx) });
 				printing = made.printing;
-				return person(server, { name: "Ann", in: [made.printing] }, ctx);
+				const { place } = made.at;
+				await withWork(
+					{ server, owner: await owner(server, ctx) },
+					{ place: printing, list: made.list },
+					(plan, ctx) => plan.change({ id: "ring", for: place }, ctx),
+				);
+				// Of a workspace where they may only open one chat, Roam gives them the name.
+				return person(server, { name: "Ann", in: [made.printing, made.at.open] }, ctx);
 			},
 		},
 		context,
@@ -191,10 +206,82 @@ it("GIVEN a person with a role in only one of two workspaces WHEN they open the 
 		await theirs.browser.click("[data-coding-thing]");
 		await theirs.browser.wait(`${QUEUED}.map((row) => row.textContent).join("|") === "1Ring|2Splint"`);
 		const seen = await theirs.browser.evaluate(`document.body.innerText`);
-		assert.doesNotMatch(String(seen), /Workshop|Shelf|Asks|Which lid|1 needs/);
+		assert.doesNotMatch(String(seen), /Shelf|Asks|Which lid|1 needs/);
+		const isNamed = `document.querySelector("[data-your-move]").textContent.includes("Workshop")`;
+		assert.equal(await theirs.browser.evaluate(isNamed), false);
 	} finally {
 		await theirs.close(context);
 	}
+});
+
+it("GIVEN work made for one other workspace, for its own and for all WHEN the list opens THEN only the first says whom it is for, above what waits for it, next up, in use and when it asks", async () => {
+	const { at, first, printing, list } = await twoWorkspaces(world);
+	await withWork(world, { place: at.place, list: first }, async (plan, ctx) => {
+		await plan.change({ id: "asks", for: printing }, ctx);
+		await plan.change({ id: "shelf", for: printing }, ctx);
+		await plan.change({ id: "sign", waitsFor: "shelf" }, ctx);
+		await plan.change({ id: "fusion", title: "Fusion", standing: "in-use", for: printing }, ctx);
+		await plan.change({ id: "voice", title: "Voice", standing: "in-use" }, ctx);
+	});
+	await withWork(world, { place: printing, list }, (plan, ctx) => plan.change({ id: "ring", for: printing }, ctx));
+	await page.open(`/at/w/${at.coordinator}?app=pi.coding.app`);
+
+	await browser.click(TOP);
+
+	await queue("1ShelfWorkshop↳For Printing↳Sign waits for this", "2RingPrinting", "3SignWorkshop", "4SplintPrinting");
+	const part = (name: string) => `document.querySelector('[data-your-move-part="${name}"]')?.textContent`;
+	await browser.wait(`${part("yours")} === "!AsksWhich lid?Workshop↳For Printing"`);
+	await browser.wait(`${part("in-use")}?.endsWith("FusionWorkshop↳For PrintingVoiceWorkshop")`);
+
+	await withWork(world, { place: at.place, list: first }, (plan, ctx) =>
+		plan.change({ id: "fusion", for: null }, ctx),
+	);
+	await browser.wait(`${part("in-use")}?.endsWith("FusionWorkshopVoiceWorkshop")`);
+});
+
+it("GIVEN work for another workspace WHEN its chat fails, and the person snoozes that THEN it says whom it is for all the same", async () => {
+	const at = await workshop(world, [], "fails");
+	const list = await addYourMove(world, at.place);
+	const printing = await plainWorkspace(world, "Printing");
+	await withWork(world, { place: at.place, list }, (plan, ctx) =>
+		plan.change({ id: "ring", title: "Ring", chats: [at.done], for: printing }, ctx),
+	);
+	await say(world, at.done, "Do it", "no_model");
+	await page.open(`/at/w/${at.coordinator}?app=pi.coding.app`);
+
+	await browser.click(TOP);
+
+	const isSaidIn = (part: string) =>
+		browser.wait(`document.querySelector('[data-your-move-part="${part}"]')?.textContent.endsWith("↳For Printing")`);
+	await isSaidIn("yours");
+	await snoozeFor(world, { place: at.place, list }, { kind: "work", id: "ring" }, 1);
+	await isSaidIn("coming");
+});
+
+it("GIVEN what is no workspace WHEN work is said to be for it THEN that is refused, and nothing of the work changes", async () => {
+	const { at, printing, list } = await twoWorkspaces(world);
+
+	await withWork(world, { place: printing, list }, async (plan, ctx) => {
+		for (const wrong of ["3D printing" as WorkspaceId, "" as WorkspaceId, at.done])
+			await assert.rejects(plan.change({ id: "ring", title: "Better ring", for: wrong }, ctx), /isn't a workspace/);
+		assert.deepEqual(
+			(await plan.look({}, ctx)).map(({ title }) => title),
+			["Ring", "Splint"],
+		);
+	});
+});
+
+it("GIVEN work for another workspace WHEN it is removed and its name used again THEN the new work is for nobody in particular", async () => {
+	const { at, printing, list } = await twoWorkspaces(world);
+
+	await withWork(world, { place: printing, list }, async (plan, ctx) => {
+		const ringIsFor = async () => (await plan.look({}, ctx)).find(({ id }) => id === "ring")?.for;
+		await plan.change({ id: "ring", for: at.place }, ctx);
+		assert.equal(await ringIsFor(), at.place);
+		await plan.remove({ id: "ring" }, ctx);
+		await plan.change({ id: "ring", title: "Another ring" }, ctx);
+		assert.equal(await ringIsFor(), undefined);
+	});
 });
 
 it("GIVEN a workspace with a coordinator WHEN the person adds work to its list THEN the coordinator is told at once, and the row says that it has it", async () => {

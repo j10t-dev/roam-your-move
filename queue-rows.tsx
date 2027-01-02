@@ -7,7 +7,7 @@ import type { Work, YourMoveId } from "./contract.ts";
 import type { Part } from "./every-part.tsx";
 import styles from "./list.module.css";
 import { messages } from "./messages.ts";
-import { HoldsUp, useDoing } from "./part-rows.tsx";
+import { UnderRow, useDoing } from "./part-rows.tsx";
 import { afterMove, moveIn, type QueuePart, queueOf } from "./queue.ts";
 import { placeWhile, useReorder } from "./use-reorder.ts";
 import { AddWork, OpenRow, WorkRow } from "./work-row.tsx";
@@ -117,7 +117,7 @@ export function QueueRows({
 					where={whereOf(part)}
 					work={work}
 				/>
-				<HoldsUp of={work} part={part} />
+				<UnderRow of={work} part={part} />
 			</div>
 		);
 	});

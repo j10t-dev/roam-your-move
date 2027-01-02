@@ -1,4 +1,4 @@
-import { arr, map, num } from "@earendil-works/pi-roam/v1";
+import { arr, map, num, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { Later, Question, Said, Shown, Snooze, Work, WorkId, YourMoveKind } from "./contract.ts";
 import { yourMovePlugin } from "./plugin.ts";
 
@@ -47,5 +47,12 @@ export const ToldValue = yourMovePlugin.thingValue(YourMoveKind, "told", {
 export const ShowsValue = yourMovePlugin.thingValue(YourMoveKind, "shows", {
 	version: 1,
 	schema: map(Shown),
+	empty: {},
+});
+
+/** The one workspace a piece of work is made for, by the work's id. */
+export const MadeForValue = yourMovePlugin.thingValue(YourMoveKind, "made-for", {
+	version: 1,
+	schema: map(WorkspaceId),
 	empty: {},
 });

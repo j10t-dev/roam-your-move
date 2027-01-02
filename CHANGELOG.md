@@ -1,3 +1,16 @@
+## [0.18.0]
+
+### Added
+
+- Work made for one other workspace says so under its row: **↳ For 3D printing**, with that workspace's creature. An agent says it
+  with `for`. Who may not see that workspace sees no such line.
+
+### Fixed
+
+- When a change of work is refused because its widget isn't there, none of it is made.
+- A piece of work whose chat failed shows what waits for it, as every other row does.
+- Removed work leaves nothing behind that other work of the same name would take over.
+
 ## [0.17.0]
 
 ### Added

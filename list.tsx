@@ -13,7 +13,7 @@ import type { YourMoveId, YourMoveKind } from "./contract.ts";
 import { type Every, EveryPartFrom, type Part } from "./every-part.tsx";
 import styles from "./list.module.css";
 import { messages } from "./messages.ts";
-import { ComingRow, HoldsUp, QuestionRow, TroubleRow, useDoing } from "./part-rows.tsx";
+import { ComingRow, QuestionRow, TroubleRow, UnderRow, useDoing } from "./part-rows.tsx";
 import { QueueRows } from "./queue-rows.tsx";
 import { ThreadRow } from "./rows.tsx";
 import type { Thread } from "./threads.ts";
@@ -118,7 +118,7 @@ function Ready({
 		rows.map(({ part, one }) => (
 			<Fragment key={keyOf(part, one.id)}>
 				<WorkRow names={part.names} plan={part.plan} shows={part.shows[one.id]} where={whereOf(part)} work={one} />
-				<HoldsUp of={one} part={part} />
+				<UnderRow of={one} part={part} />
 			</Fragment>
 		));
 	const settleAll = settling(finished);

@@ -16,6 +16,7 @@ import {
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { RequestOutcomeOf } from "@earendil-works/pi-roam/v1/server";
+import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { TRIES_AT_ONCE } from "./board.ts";
 import type { Later, Shown, Snooze, Work, WorkNow, YourMoveId } from "./contract.ts";
 import { isComing } from "./later.ts";
@@ -74,11 +75,13 @@ export async function lookAt(
 		later,
 		tries,
 		snoozes,
+		madeFor,
 	}: {
 		readonly work: readonly Work[];
 		readonly later: readonly Later[];
 		readonly tries: readonly RequestId[];
 		readonly snoozes: readonly Snooze[];
+		readonly madeFor: Readonly<Record<string, WorkspaceId>>;
 	},
 	root: Ctx<PiRoamPrincipal>,
 ): Promise<WorkNow[]> {
@@ -87,7 +90,9 @@ export async function lookAt(
 	const openTries = await openOf(tries, root);
 	const states = await chatStates(await placeOf(thing, root), root);
 	return Promise.all(
-		work.map(async (one) => {
+		work.map(async (stored) => {
+			const workspace = madeFor[stored.id];
+			const one = workspace === undefined ? stored : { ...stored, for: workspace };
 			const asks = asksOf(await openOf(one.questions, root), { coming, tries: openTries });
 			const stands = nowOf(one, { asks, stateOf: (chat) => states.get(chat) });
 			const snooze = [undefined, ...one.chats]
@@ -140,6 +145,23 @@ export async function shownAt(thing: ThingId, root: Ctx<PiRoamPrincipal>): Promi
 		return { workspace: await placeOf(thing, root), thing };
 	} catch {
 		throw invalid("args", `your move: there is no "${thing}" to show: give the id of a widget you made`);
+	}
+}
+
+/** Refuses what is no workspace, or a chat, also where `root` ends before it is found. */
+export async function checkWorkspace(workspace: WorkspaceId, root: Ctx<PiRoamPrincipal>): Promise<void> {
+	const info = await infoOf(workspace, root).catch(() => undefined);
+	// Roam takes an empty id for the whole of it.
+	if (info?.workspace !== workspace || info.kind === SessionWorkspace.name)
+		throw invalid("args", `your move: "${workspace}" isn't a workspace: give the id of the one it is made for`);
+}
+
+async function infoOf(workspace: WorkspaceId, root: Ctx<PiRoamPrincipal>) {
+	const held = await root.get(Workspace, { workspace });
+	try {
+		return await until(held.info, () => true, root);
+	} finally {
+		held.release();
 	}
 }
 

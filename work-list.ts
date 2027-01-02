@@ -2,7 +2,7 @@
 // list and leaves the given one as it was; a refusal is an error whose words say what to do.
 
 import { type EpochMs, invalid, type RequestId, type SessionId } from "@earendil-works/pi-roam/v1";
-import { type Said, type Shown, type Standing, WORK_MAX, type Work, type WorkChange } from "./contract.ts";
+import { type Said, type Standing, WORK_MAX, type Work, type WorkChange } from "./contract.ts";
 import { isShort, purposeOf, SHORT_WORDS } from "./progress.ts";
 
 type WorkList = readonly Work[];
@@ -49,14 +49,14 @@ export function withTold(told: readonly string[], id: string, list: WorkList): s
 	return [...told.filter((one) => one !== id && list.some((work) => work.id === one)), id];
 }
 
-/** What the work shows, with `shown` for `id`, without what is no longer in `list`. */
-export function withShown(
-	shows: Readonly<Record<string, Shown>>,
-	{ id, shown }: { readonly id: string; readonly shown: Shown | undefined },
+/** What is kept about work by its id, with `value` for `id`, or nothing where that is `null`, and without what is no longer in `list`. */
+export function withAbout<T>(
+	kept: Readonly<Record<string, T>>,
+	{ id, value }: { readonly id: string; readonly value: NoInfer<T> | null },
 	list: WorkList,
-): Record<string, Shown> {
-	const others = Object.entries(shows).filter(([other]) => other !== id && list.some((work) => work.id === other));
-	return Object.fromEntries(shown === undefined ? others : [...others, [id, shown]]);
+): Record<string, T> {
+	const others = Object.entries(kept).filter(([other]) => other !== id && list.some((work) => work.id === other));
+	return Object.fromEntries(value === null ? others : [...others, [id, value]]);
 }
 
 /** `list` without `id`. */

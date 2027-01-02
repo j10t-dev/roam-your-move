@@ -1,11 +1,13 @@
 // The list's rows for what needs the reader, what is coming up and what is at work, each of one workspace's list.
 
 import { Button } from "@earendil-works/elanor-react";
-import { ErrorLine, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
+import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { ErrorLine, useAction, useMessages, useWorkspace } from "@earendil-works/pi-roam/v1/web";
 import { Fragment, type ReactNode, useState } from "react";
 import { AS_ONE_MS, type AskedAbout, type Coming, needOf, type Trouble, waitingFor } from "./board.ts";
 import type { Work } from "./contract.ts";
 import { BODY_SIZE, bodyUrl } from "./creature.ts";
+import { WorkspaceDroid } from "./droid.tsx";
 import type { Part } from "./every-part.tsx";
 import styles from "./list.module.css";
 import { messages } from "./messages.ts";
@@ -22,17 +24,44 @@ const BROKEN: Mark = { kind: "broken" };
 /** The workspace a row is from; `undefined` where all are from one, or it is from none with a list. */
 type Where = { readonly where: string | undefined };
 
-/** What waits for `of`, under its row, with the sleeping droid of its workspace. */
-export function HoldsUp({ of, part: { work, looks } }: { readonly of: Work | undefined; readonly part: Part }) {
+/**
+ * What stands under a row of the work `of`: whom it is made for, where that is one other workspace, with its droid awake;
+ * then what waits for it, with the sleeping droid of the workspace both are from.
+ */
+export function UnderRow({ of, part }: { readonly of: Work | undefined; readonly part: Part }) {
 	const { t } = useMessages(messages);
 	if (of === undefined) return null;
-	return waitingFor(of, work).map(({ id, title }) => (
-		<div className={styles.under} data-your-move-waits={id} key={id}>
+	const { work, looks, madeFor, at } = part;
+	const workspace = madeFor[of.id];
+	return (
+		<>
+			{workspace === undefined || workspace === at.place ? null : <MadeFor workspace={workspace} />}
+			{waitingFor(of, work).map(({ id, title }) => (
+				<div className={styles.under} data-your-move-waits={id} key={id}>
+					<span aria-hidden="true">↳</span>
+					<img alt="" src={bodyUrl(looks, true)} {...BODY_SIZE} />
+					<span>{t("waits", title)}</span>
+				</div>
+			))}
+		</>
+	);
+}
+
+const INFO = ["info"] as const;
+
+/** Nothing where the reader may not see `workspace`: its name is not theirs to know. */
+function MadeFor({ workspace }: { readonly workspace: WorkspaceId }) {
+	const { t } = useMessages(messages);
+	const held = useWorkspace(workspace, INFO);
+	// Of a workspace above theirs Roam gives the name too.
+	if (held.kind !== "ready" || !held.held.data.info.present) return null;
+	return (
+		<div className={styles.under} data-your-move-for={workspace}>
 			<span aria-hidden="true">↳</span>
-			<img alt="" src={bodyUrl(looks, true)} {...BODY_SIZE} />
-			<span>{t("waits", title)}</span>
+			<WorkspaceDroid workspace={workspace} />
+			<span>{t("madeFor", held.held.data.info.name)}</span>
 		</div>
-	));
+	);
 }
 
 /**
@@ -84,7 +113,7 @@ export function QuestionRow({
 				row({ open, onOpen: () => setOpen(!open) })
 			)}
 			{open ? <OpenQuestion asked={one} /> : null}
-			{part === undefined ? null : <HoldsUp of={work} part={part} />}
+			{part === undefined ? null : <UnderRow of={work} part={part} />}
 		</>
 	);
 }
@@ -95,16 +124,19 @@ export function TroubleRow({ trouble: { thread, work }, part, where }: Where & {
 	const words = useStandWords();
 	const line = part.stands.get(thread.session)?.line;
 	return (
-		<ThreadRow
-			line={line === undefined ? t("failed") : words.line(line)}
-			mark={line?.kind === "long" ? CALLS : BROKEN}
-			name={work?.title}
-			settle={undefined}
-			settling={false}
-			since={thread.since}
-			thread={thread}
-			where={where}
-		/>
+		<>
+			<ThreadRow
+				line={line === undefined ? t("failed") : words.line(line)}
+				mark={line?.kind === "long" ? CALLS : BROKEN}
+				name={work?.title}
+				settle={undefined}
+				settling={false}
+				since={thread.since}
+				thread={thread}
+				where={where}
+			/>
+			<UnderRow of={work} part={part} />
+		</>
 	);
 }
 
@@ -134,16 +166,19 @@ export function ComingRow({ coming, part, where }: Where & { readonly coming: Co
 			{about !== undefined ? (
 				<QuestionRow about={about} quiet={{ line, end }} part={part} where={where} />
 			) : thread === undefined ? null : (
-				<ThreadRow
-					end={end}
-					line={line}
-					name={work?.title}
-					settle={undefined}
-					settling={false}
-					since={undefined}
-					thread={thread}
-					where={where}
-				/>
+				<>
+					<ThreadRow
+						end={end}
+						line={line}
+						name={work?.title}
+						settle={undefined}
+						settling={false}
+						since={undefined}
+						thread={thread}
+						where={where}
+					/>
+					<UnderRow of={work} part={part} />
+				</>
 			)}
 			<ErrorLine text={action.error} />
 		</Fragment>
