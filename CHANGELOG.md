@@ -8,12 +8,14 @@
 ### Changed
 
 - The children have square eyes, as their parent has, and one dot each.
-- All droids that move, in the sidebar and in the list, are short films now, in place of style rules. It takes next to nothing of the computer, about a
-  tenth of before.
+- All droids that move, in the sidebar and in the list, are short films now, in place of style
+  rules. It takes next to nothing of the computer, about a tenth of before.
 
 ### Fixed
 
 - No dot lands inside a droid's own outline any more, as in the printer's frame.
+- The list and the sidebar's Settled agree on a chat that failed: both keep one that was settled as it is, and both bring back
+  one that fails later. Needs Settled 0.2.
 
 ## [0.13.3]
 

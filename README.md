@@ -12,7 +12,7 @@ each chat that needs you.
 pi-roam plugin install git:github.com/j10t-dev/roam-your-move
 ```
 
-Needs Pi Roam 1.12 or a newer 1.x, and [Settled](https://github.com/j10t-dev/roam-settled). Then add it to a workspace with
+Needs Pi Roam 1.12 or a newer 1.x, and [Settled](https://github.com/j10t-dev/roam-settled) 0.2 or newer. Then add it to a workspace with
 **+ New → Your move**, or have an agent that is Admin there do it. It shows in that workspace's chats only.
 
 It is made for a workspace of [Coordinator](https://github.com/badlogic/pi-roam-coordinator), and works in any place that has
@@ -114,7 +114,6 @@ the tools its agent calls, and kept in the server's memory only.
 - A chat that runs a command which waits, such as a test in a queue, counts as at work. Work that is asked about, failed, put off
   or waits for something is never named as having nobody on it.
 - Lists the sessions right below the workspace, not those of places inside it.
-- A thread that fails after it was settled comes back to this list, but stays in Settled in the sidebar.
 - `coordinator-contract/` is a copy of Coordinator's contract at `88d1c89`. Should that change its version,
   the coordinator's own chat is listed among the threads; the rest stays.
 - Roam's Coding app has no place for a plugin's item in a chat's header. The number reaches the title bar through a side

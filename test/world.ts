@@ -69,7 +69,7 @@ const COORDINATOR = {
 export const NEWEST_COORDINATOR = { ...COORDINATOR, commit: "HEAD" };
 const SETTLED = {
 	repository: "https://github.com/j10t-dev/roam-settled",
-	commit: "c23842a9649f2b10005606bba62f8ef5a3d504be",
+	commit: "dd81cb2a72685da6a8e8ae05380858dc2937a4fc",
 };
 
 /** This plugin, Settled and Coordinator, each in a folder of its own, where a test server takes them. */
