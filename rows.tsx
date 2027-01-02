@@ -35,6 +35,7 @@ export function Row({
 	open = false,
 	onOpen,
 	href,
+	where,
 	end,
 }: {
 	readonly session: SessionId | undefined;
@@ -50,9 +51,17 @@ export function Row({
 	readonly onOpen?: (() => void) | undefined;
 	/** Where in its thread the row leads. */
 	readonly href?: string | undefined;
+	/** The workspace it is from. Not said where its creature stands. */
+	readonly where?: string | undefined;
 	readonly end?: ReactNode;
 }) {
 	const links = useLinks();
+	const from =
+		where === undefined || mark?.kind === "working" ? null : (
+			<span className={styles.where} data-your-move-where="">
+				{where}
+			</span>
+		);
 	const inside = (
 		<>
 			<span aria-hidden={mark?.kind === "place" ? undefined : "true"} className={styles.mark} data-your-move-mark="">
@@ -71,6 +80,7 @@ export function Row({
 					{going.since === undefined ? null : <TimeAgo at={going.since} />}
 				</span>
 			)}
+			{end ? null : from}
 		</>
 	);
 	return (
@@ -87,6 +97,7 @@ export function Row({
 			) : session === undefined ? null : (
 				<a
 					className={styles.press}
+					draggable={false}
 					href={href ?? links.href({ kind: "workspace", workspace: session })}
 					onClick={() => goAlongTo(session)}
 				>
@@ -94,6 +105,7 @@ export function Row({
 				</a>
 			)}
 			{end}
+			{end ? from : null}
 		</div>
 	);
 }
@@ -108,6 +120,7 @@ export function ThreadRow({
 	since,
 	settle,
 	settling,
+	where,
 	end,
 }: {
 	readonly thread: Thread;
@@ -120,6 +133,7 @@ export function ThreadRow({
 	readonly settle: (() => void) | undefined;
 	/** Whether one is being settled now: a press would be lost. */
 	readonly settling: boolean;
+	readonly where?: string | undefined;
 	/** What stands at its end where it can't be settled. */
 	readonly end?: ReactNode;
 }) {
@@ -146,6 +160,7 @@ export function ThreadRow({
 			mark={mark}
 			name={name}
 			session={session}
+			where={where}
 		/>
 	);
 }

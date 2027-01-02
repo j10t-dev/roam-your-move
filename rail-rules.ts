@@ -2,7 +2,7 @@
 // Roam's data attributes and stay as they are, so no row, link or menu can break; should Roam change those attributes, the
 // sidebar is Roam's own again. A row stays one line with at most one sign at its end, and only a main chat's is higher.
 
-import type { SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import type { SessionId, ThingId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { atWorkUrl, BODY_SIZE, bodyUrl, CREATURE_CELLS, DOTS_ROOM, type Looks } from "./creature.ts";
 import type { Kids } from "./kids.ts";
 
@@ -143,6 +143,11 @@ function mark({ words, isBroken }: Call): string {
 }
 
 /** The row of a chat or a place, by what Roam marks its link with. */
+/** The rules that take the row of `thing` out of the sidebar. */
+export function hiddenRules(thing: ThingId): string {
+	return `[data-coding-rail] div:has(> [data-coding-thing="${thing}"]){display:none}`;
+}
+
 const rowOf = (id: string) => `[data-coding-rail] div:has(> [data-coding-row="${id}"])`;
 
 /** `words` as a style sheet's text: whatever is in them, they can't end it. */

@@ -1,17 +1,25 @@
 // A piece of work on the list: its line, and under it once pressed its note, its chats and what can be done with it.
 
-import { Button, Field, Input, TextArea } from "@earendil-works/elanor-react";
+import { Button, Field, Input, Menu, TextArea } from "@earendil-works/elanor-react";
 import { type Context, sessionOf, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { ErrorLine, useAction, useLinks, useMessages } from "@earendil-works/pi-roam/v1/web";
-import { type KeyboardEvent, useState } from "react";
-import type { Work, WorkChange } from "./contract.ts";
+import { createContext, type KeyboardEvent, useContext, useId, useState } from "react";
+import { keepAddTo, lastAddTo } from "./add-to.ts";
+import type { Work, WorkChange, YourMoveId } from "./contract.ts";
 import styles from "./list.module.css";
 import { messages } from "./messages.ts";
 import { newWorkId } from "./new-work-id.ts";
+import { purposeOf } from "./progress.ts";
 import { type Mark, Row } from "./rows.tsx";
 import { isSendKey } from "./send-key.ts";
 import type { Thread } from "./threads.ts";
 import type { Plan } from "./use-parts.ts";
+
+/** Which row of work is open, and what opens another in its place. */
+export const OpenRow = createContext<readonly [string | undefined, (row: string | undefined) => void]>([
+	undefined,
+	() => undefined,
+]);
 
 /** What a piece of work's row is drawn with. */
 type WorkRowProps = {
@@ -25,51 +33,68 @@ type WorkRowProps = {
 		| {
 				readonly thread: Thread;
 				readonly mark: Mark;
-				/** What it is doing. */
-				readonly line: string;
+				/** What it is doing: in its agent's few words, or none, and as Roam sees it. */
+				readonly said: string;
+				readonly roams: string;
 				/** How far it has got, where its agent says so. */
 				readonly count: string | undefined;
 				/** When its agent last said what it is doing. */
 				readonly saidAt: number | undefined;
 		  }
 		| undefined;
-	/** The work it can be moved above or below; `undefined`: it can't. */
-	readonly above?: string | undefined;
-	readonly below?: string | undefined;
+	/** Moves it one place; `undefined`: it can't. */
+	readonly moveUp?: (() => void) | undefined;
+	readonly moveDown?: (() => void) | undefined;
+	/** The workspace it is from. */
+	readonly where?: string | undefined;
+	/** Whether the coordinator was told of it. */
+	readonly isTold?: boolean;
 	readonly names: ReadonlyMap<WorkspaceId, string>;
 	readonly plan: Plan | undefined;
 };
 
 /** See the file's head. */
-export function WorkRow({ work, place, said, at, above, below, names, plan }: WorkRowProps) {
+export function WorkRow({ work, place, said, at, moveUp, moveDown, where, isTold = false, names, plan }: WorkRowProps) {
 	const { t } = useMessages(messages);
-	const [open, setOpen] = useState(false);
+	const own = useId();
+	const [openRow, setOpenRow] = useContext(OpenRow);
+	const open = openRow === own;
 	const action = useAction(plan);
+	const chat = work.chats.map((one) => names.get(one)).find((name) => name !== undefined);
+	const holder = chat ?? (isTold ? t("coordinator") : undefined);
 	const change = (fields: Omit<WorkChange, "id">) =>
 		plan && (() => void action.run((ctx) => plan.change({ id: work.id, ...fields }, ctx)));
-	const line = useLine(work);
+	const line = useLine(work) || at?.roams || (holder === undefined ? "" : t("hasIt", holder));
 	// What the person answered stands there until the agent says what it makes of it.
-	const now = said !== undefined && at?.saidAt === undefined ? t("said", said) : at?.line;
+	const now = said !== undefined && at?.saidAt === undefined ? t("said", said) : at?.said;
+	const shown = now || line;
 	const going =
-		at === undefined
-			? { words: t("next") }
-			: at.count === undefined
-				? { since: at.thread.since }
-				: { words: at.count };
+		at === undefined ? undefined : at.count === undefined ? { since: at.thread.since } : { words: at.count };
 	return (
 		<>
 			<Row
 				going={place === undefined ? undefined : going}
-				line={now ?? line}
+				line={shown}
 				mark={at?.mark ?? (place === undefined ? undefined : { kind: "place", place })}
 				name={work.title}
-				onOpen={() => setOpen(!open)}
+				onOpen={() => setOpenRow(open ? undefined : own)}
 				open={open}
 				session={at?.thread.session ?? work.chats[0]}
+				where={where}
 				work={work.id}
 			/>
 			<ErrorLine text={action.error} />
-			{open ? <Details above={above} below={below} change={change} names={names} plan={plan} work={work} /> : null}
+			{open ? (
+				<Details
+					change={change}
+					note={shown === purposeOf(work.note) ? work.note.split("\n").slice(1).join("\n").trim() : work.note}
+					moveDown={moveDown}
+					moveUp={moveUp}
+					names={names}
+					plan={plan}
+					work={work}
+				/>
+			) : null}
 		</>
 	);
 }
@@ -81,7 +106,7 @@ function useLine({ standing, note }: Work): string {
 		case "open":
 		case "in-use":
 		case "waiting":
-			return note.split("\n", 1)[0]!;
+			return purposeOf(note);
 		case "parked":
 			return t("parked");
 		case "done":
@@ -89,14 +114,22 @@ function useLine({ standing, note }: Work): string {
 	}
 }
 
+/** Brings what has just opened into sight: pressed near the lower edge, a row would unfold below it. */
+function intoSight(opened: HTMLElement | null): void {
+	opened?.scrollIntoView({ block: "nearest" });
+}
+
 function Details({
 	work,
-	above,
-	below,
+	note,
+	moveUp,
+	moveDown,
 	names,
 	plan,
 	change,
-}: Pick<WorkRowProps, "work" | "above" | "below" | "names" | "plan"> & {
+}: Pick<WorkRowProps, "work" | "moveUp" | "moveDown" | "names" | "plan"> & {
+	/** What the row doesn't say already. */
+	readonly note: string;
 	readonly change: (fields: Omit<WorkChange, "id">) => (() => void) | undefined;
 }) {
 	const { t } = useMessages(messages);
@@ -106,8 +139,8 @@ function Details({
 	const { standing } = work;
 	const { kind } = standing;
 	return (
-		<div className={styles.details} data-your-move-details={work.id}>
-			{work.note === "" ? null : <p className={styles.noteText}>{work.note}</p>}
+		<div className={styles.details} data-your-move-details={work.id} ref={intoSight}>
+			{note === "" ? null : <p className={styles.noteText}>{note}</p>}
 			{standing.kind === "waiting" ? <p className={styles.noteText}>{t("waitsFor", standing.for)}</p> : null}
 			<div className={styles.acts}>
 				{work.chats.map((chat) => {
@@ -125,8 +158,8 @@ function Details({
 				})}
 				{plan === undefined ? null : (
 					<>
-						{above === undefined ? null : <Act onPress={change({ before: above })} words={t("moveUp")} />}
-						{below === undefined ? null : <Act onPress={change({ after: below })} words={t("moveDown")} />}
+						{moveUp === undefined ? null : <Act onPress={moveUp} words={t("moveUp")} />}
+						{moveDown === undefined ? null : <Act onPress={moveDown} words={t("moveDown")} />}
 						{kind === "in-use" ? <Act onPress={change({ standing: "done" })} words={t("itsGood")} /> : null}
 						{kind === "open" ? <Act onPress={change({ standing: "parked" })} words={t("putOff")} /> : null}
 						{kind === "parked" || kind === "waiting" || kind === "done" ? (
@@ -224,35 +257,109 @@ function EditWork({ work, plan, done }: { readonly work: Work; readonly plan: Pl
 	);
 }
 
-/** A box that adds work at the end of what is open. */
-export function AddWork({ plan }: { readonly plan: Plan }) {
+/** A workspace's list that takes work. `placeOf`: where a piece of it stands in the queue, once it does. */
+export type AddTo = {
+	readonly list: YourMoveId;
+	readonly name: string;
+	readonly plan: Plan;
+	readonly placeOf: (id: string) => number | undefined;
+};
+
+/**
+ * A box that adds work at the end of what is open in one of `to`. `beside`: that of the chat it stands beside, which it
+ * begins with; on a page of its own it begins with the one chosen last. As the workspaces take
+ * turns, that can be far from the box: it says where, and leads there.
+ */
+export function AddWork({ to, beside }: { readonly to: readonly AddTo[]; readonly beside: YourMoveId | undefined }) {
 	const { t } = useMessages(messages);
 	const [title, setTitle] = useState("");
-	const action = useAction(plan);
+	const [chosen, setChosen] = useState<string | undefined>(() => beside ?? lastAddTo());
+	const [last, setLast] = useState<{ readonly id: string; readonly in: YourMoveId }>();
+	const lastIn = to.find(({ list }) => list === last?.in);
+	const place = lastIn?.placeOf(last?.id ?? "");
+	const into = to.find(({ list }) => list === chosen) ?? to[0];
+	const action = useAction(into?.plan);
+	if (into === undefined) return null;
 	const add = async (): Promise<void> => {
 		const named = title.trim();
 		if (named === "") return;
 		const added = { id: newWorkId(named, crypto.randomUUID()), title: named };
-		if ((await action.run((ctx: Context) => plan.change(added, ctx))).kind === "done") setTitle("");
+		if ((await action.run((ctx: Context) => into.plan.change(added, ctx))).kind === "done") {
+			setTitle("");
+			setLast({ id: added.id, in: into.list });
+		}
 	};
 	return (
 		<div className={styles.add}>
-			<Field.Root>
-				<Input
-					aria-label={t("add")}
-					data-your-move-add=""
-					disabled={action.pending}
-					enterKeyHint="done"
-					maxLength={200}
-					onKeyDown={(event: KeyboardEvent) => {
-						// One line: Enter adds on a touch screen too.
-						if (event.key === "Enter" && !event.nativeEvent.isComposing) void add();
-					}}
-					onValueChange={setTitle}
-					placeholder={t("addHint")}
-					value={title}
-				/>
-			</Field.Root>
+			<div className={styles.addBox}>
+				<Field.Root>
+					<Input
+						aria-label={t("add")}
+						data-your-move-add=""
+						disabled={action.pending}
+						enterKeyHint="done"
+						maxLength={200}
+						onKeyDown={(event: KeyboardEvent) => {
+							// One line: Enter adds on a touch screen too.
+							if (event.key === "Enter" && !event.nativeEvent.isComposing) void add();
+						}}
+						onValueChange={setTitle}
+						placeholder={t("addHint")}
+						value={title}
+					/>
+				</Field.Root>
+				{to.length === 1 ? null : (
+					<Menu.Root>
+						<Menu.Trigger
+							render={
+								<Button
+									className={styles.addTo}
+									data-your-move-add-to=""
+									density="compact"
+									hierarchy="tertiary"
+								/>
+							}
+						>
+							{t("addTo", into.name)}
+						</Menu.Trigger>
+						<Menu.Portal>
+							<Menu.Positioner align="end" sideOffset={4}>
+								<Menu.Popup>
+									{to.map(({ list, name }) => (
+										<Menu.Item
+											data-your-move-add-to-name={name}
+											key={list}
+											onClick={() => {
+												setChosen(list);
+												keepAddTo(list);
+											}}
+										>
+											{name}
+										</Menu.Item>
+									))}
+								</Menu.Popup>
+							</Menu.Positioner>
+						</Menu.Portal>
+					</Menu.Root>
+				)}
+			</div>
+			{last === undefined || place === undefined ? null : (
+				<div className={styles.added} data-your-move-added={last.id}>
+					<output>{t("addedAs", place, to.length === 1 ? undefined : lastIn?.name)}</output>
+					<Button
+						aria-label={t("showAdded", place)}
+						density="compact"
+						hierarchy="tertiary"
+						onClick={() => {
+							const row = document.querySelector(`[data-your-move-queued] [data-your-move-work="${last.id}"]`);
+							row?.scrollIntoView({ block: "center" });
+							row?.querySelector("button")?.focus({ preventScroll: true, focusVisible: true } as FocusOptions);
+						}}
+					>
+						{t("show")}
+					</Button>
+				</div>
+			)}
 			<ErrorLine text={action.error} />
 		</div>
 	);

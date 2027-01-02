@@ -132,6 +132,7 @@ export async function isOpen(question: RequestId, root: Ctx<PiRoamPrincipal>): P
 	}
 }
 
+/** The workspace `thing` is in. */
 export async function placeOf(thing: YourMoveId, root: Ctx<PiRoamPrincipal>): Promise<WorkspaceId> {
 	const place = await root.get(ThingPlace, { thing });
 	try {

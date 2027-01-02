@@ -12,7 +12,17 @@ const id = (name: string) => name as SessionId;
 
 function thread(name: string, state: Thread["state"], more: Partial<Thread> = {}): Thread {
 	const at = epochOf(NOW - 60_000);
-	return { session: id(name), name, touchedAt: at, since: at, state, settled: false, unread: false, ...more };
+	return {
+		session: id(name),
+		name,
+		touchedAt: at,
+		since: at,
+		state,
+		settled: false,
+		unread: false,
+		isWatched: false,
+		...more,
+	};
 }
 
 const step = (doing: Doing, minutesAgo: number): Step => ({ doing, at: epochOf(NOW - minutesAgo * 60_000) });

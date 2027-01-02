@@ -1,5 +1,5 @@
-import { arr } from "@earendil-works/pi-roam/v1";
-import { Later, Question, Said, Snooze, Work, YourMoveKind } from "./contract.ts";
+import { arr, map, num } from "@earendil-works/pi-roam/v1";
+import { Later, Question, Said, Snooze, Work, WorkId, YourMoveKind } from "./contract.ts";
 import { yourMovePlugin } from "./plugin.ts";
 
 /** A list's work as stored, in its order. */
@@ -26,5 +26,19 @@ export const SaidValue = yourMovePlugin.thingValue(YourMoveKind, "said", { versi
 export const SnoozesValue = yourMovePlugin.thingValue(YourMoveKind, "snoozes", {
 	version: 1,
 	schema: arr(Snooze),
+	empty: [],
+});
+
+/** The places each person gave the work of a list in their queue over all workspaces. */
+export const RanksValue = yourMovePlugin.thingValue(YourMoveKind, "ranks", {
+	version: 1,
+	schema: map(map(num())),
+	empty: {},
+});
+
+/** The work the person added that the coordinator was told of. */
+export const ToldValue = yourMovePlugin.thingValue(YourMoveKind, "told", {
+	version: 1,
+	schema: arr(WorkId),
 	empty: [],
 });
