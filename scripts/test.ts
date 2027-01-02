@@ -2,15 +2,17 @@
 // Roam's own beside it. Roam 1.12.0's build refuses its own contracts when Roam's package lies inside the plugin's
 // folder, where `npm install` puts it.
 //
-// Loading Roam and building its plugins is most of what a file costs, so files share one process where they can. A file
-// gets one of its own, three at once, if it
+// Loading Roam and building its plugins is most of what a file costs, so files share one process where they can. Beside
+// it, two at once, a file gets one of its own if it
 // - has hooks outside every `describe`, as those would run for the other files too,
 // - has `hot-swap` in its name, as it counts what an update leaves behind,
-// - has the line `// roam-test: runs alone (<why>)`, for one that changes what all share, such as `TZ`.
+// - has the line `// roam-test: runs alone (<why>)`, for one that changes what all share, such as `TZ`, or that mostly
+//   waits, which takes no longer beside the others.
 // Usage: node scripts/test.ts "test/*.test.ts"
 
-import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, globSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { cpSync, existsSync, globSync, mkdtempSync, openSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,10 +38,10 @@ try {
 	if (files.length === 0) throw new Error(`no test files: ${asked.join(" ")}`);
 	const alone = files.filter((file) => needsOwnProcess(file, readFileSync(join(copy, file), "utf8")));
 	const together = files.filter((file) => !alone.includes(file));
-	const passed = [
+	const passed = await Promise.all([
 		together.length === 0 || run(copy, ["--test-isolation=none", ...options, ...together]),
-		alone.length === 0 || run(copy, ["--test-concurrency=3", ...options, ...alone]),
-	];
+		alone.length === 0 || runQuietly(copy, ["--test-concurrency=2", ...options, ...alone]),
+	]);
 	process.exitCode = passed.every(Boolean) ? 0 : 1;
 } finally {
 	rmSync(folder, { recursive: true, force: true });
@@ -53,9 +55,19 @@ function needsOwnProcess(file: string, source: string): boolean {
 	);
 }
 
+/** As `run`, and shows what the tests print once they are over, so that it stands apart from the run beside it. */
+async function runQuietly(cwd: string, args: readonly string[]): Promise<boolean> {
+	// A file, as a pipe stays open for as long as anything the tests started has it.
+	const printed = join(folder, "printed");
+	const file = openSync(printed, "w");
+	const passed = await run(cwd, args, file);
+	process.stdout.write(readFileSync(printed));
+	return passed;
+}
+
 /** Whether the tests that `args` name all pass. */
-function run(cwd: string, args: readonly string[]): boolean {
-	const { status } = spawnSync(
+async function run(cwd: string, args: readonly string[], output: "inherit" | number = "inherit"): Promise<boolean> {
+	const tests = spawn(
 		process.execPath,
 		[
 			"--disable-warning=ExperimentalWarning",
@@ -68,9 +80,10 @@ function run(cwd: string, args: readonly string[]): boolean {
 			"--test-force-exit",
 			...args,
 		],
-		{ cwd, stdio: "inherit" },
+		{ cwd, stdio: ["inherit", output, output] },
 	);
-	return status === 0;
+	const [code] = await once(tests, "exit");
+	return code === 0;
 }
 
 /**

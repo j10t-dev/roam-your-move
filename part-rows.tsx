@@ -4,7 +4,7 @@ import { Button } from "@earendil-works/elanor-react";
 import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { ErrorLine, useAction, useMessages, useWorkspace } from "@earendil-works/pi-roam/v1/web";
 import { Fragment, type ReactNode, useState } from "react";
-import { AS_ONE_MS, type AskedAbout, type Coming, needOf, type Trouble, waitingFor } from "./board.ts";
+import { type AskedAbout, type Coming, needOf, type Trouble, waitingFor } from "./board.ts";
 import type { Work } from "./contract.ts";
 import { WaitingPicture } from "./creature-picture.tsx";
 import { WorkspaceDroid } from "./droid.tsx";
@@ -189,9 +189,10 @@ export function ComingRow({ coming, part, where }: Where & { readonly coming: Co
 export function useDoing() {
 	const { t } = useMessages(messages);
 	const words = useStandWords();
-	return ({ stands, looks }: Part, { session, step, since }: Thread) => {
+	return ({ stands, looks }: Part, { session, step }: Thread) => {
 		const stand = stands.get(session);
-		const said = step?.note !== undefined && step.note.at >= since - AS_ONE_MS ? step.note : undefined;
+		// The server takes it away with the job it belongs to.
+		const said = step?.note;
 		const { line = "", count } = said === undefined ? {} : progressOf(said.line);
 		const roams = stand?.line === undefined ? t("working") : words.line(stand.line);
 		return {

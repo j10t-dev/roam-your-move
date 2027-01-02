@@ -208,6 +208,37 @@ describe("a workspace's row in the sidebar", () => {
 		await browser.wait(`${KIDS(at.place)} === 0`);
 	});
 
+	it("GIVEN a thread at work WHEN the person changes between a light and a dark page THEN its workspace's droid has the dots for that page", async () => {
+		const at = await workshop(world, [], [callAnswer("bash", { command: "sleep 60" })]);
+		await addYourMove(world, at.place);
+		await startWork(world, at.done, "Do it");
+		await openChat(at.open);
+		await browser.wait(`${KIDS(at.place)} === 1`);
+		const filmOn = (page: "light" | "dark" | "the device's") =>
+			browser.evaluate(`(() => {
+				const root = document.documentElement;
+				const { colorScheme } = root.dataset;
+				${page === "the device's" ? "delete root.dataset.colorScheme" : `root.dataset.colorScheme = "${page}"`};
+				const film = getComputedStyle(${rowOf(at.place)}.parentElement, "::before").backgroundImage;
+				if (colorScheme === undefined) delete root.dataset.colorScheme;
+				else root.dataset.colorScheme = colorScheme;
+				return film;
+			})()`);
+
+		const [light, dark] = [await filmOn("light"), await filmOn("dark")];
+		assert.match(String(light), /^url\("data:image\/png/);
+		assert.match(String(dark), /^url\("data:image\/png/);
+		assert.notEqual(light, dark);
+		for (const [scheme, film] of [
+			["light", light],
+			["dark", dark],
+		] as const) {
+			await browser.colorScheme(scheme);
+			assert.equal(await filmOn("the device's"), film, scheme);
+		}
+		await browser.colorScheme("light");
+	});
+
 	it("GIVEN nothing at work WHEN a thread asks THEN it has a child there while its creature sleeps on, as long as it asks", async () => {
 		const at = await workshop(world, [], [askingForLater("Does it fit?"), "I asked.", SAYS_READY, "It is printed."]);
 		await addYourMove(world, at.place);

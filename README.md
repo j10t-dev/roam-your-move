@@ -111,7 +111,8 @@ happens where no chat asked for it.
 
 In the sidebar nothing of Roam's is replaced: style rules on Roam's own rows draw all of it, so they stay as they are. Only a
 press on a workspace's name is taken before Roam's own link gets it (`rail-press.tsx`). What a thread is doing is told from
-the tools its agent calls, and kept in the server's memory only.
+the tools its agent calls, and kept in the server's memory only. What its agent says of its work, as "3 of 4: testing", is stored
+with the list until the chat rests, its helpers too, or fails, so an update or a restart doesn't lose it.
 
 ## Limits
 
@@ -121,8 +122,10 @@ the tools its agent calls, and kept in the server's memory only.
 - The main chat has no menu of its own in the sidebar: the row's ⋯ is the workspace's. Nor are its things listed there while
   all things are shown; its own header lists them.
 - A screen reader still says that the row opens in Coordinator.
-- After a restart, and until its first tool call, a thread at work shows sparks in the list, which says "Working". One that starts
-  again shows what it did last until then.
+- After a restart or an update, and until its first tool call, a thread at work shows sparks in the list, and where its agent has
+  said nothing of its work, "Working". One that starts again shows what it did last until then.
+- What an agent said of its work goes two seconds after its chat rests. If a new message reaches it sooner, its row
+  shows the old line until the agent says something new or the chat rests again.
 - Two workspaces can look alike: body and colour come from their ids.
 - Workspaces inside another keep Roam's icon, and chats in them have no "!", as they aren't in the list either.
 - Roam doesn't say whether a job is stuck. The list goes by the thread's last step: a call of a tool, its own or a helper's. One

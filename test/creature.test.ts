@@ -1,7 +1,18 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { bodyUrl, childSvg, childUrl, DOINGS, type Looks, looksOf, waitingUrl, workspaceLooks } from "../creature.ts";
+import {
+	bodyUrl,
+	childSvg,
+	childUrl,
+	coloursOf,
+	DOINGS,
+	DOT_INKS,
+	type Looks,
+	looksOf,
+	waitingUrl,
+	workspaceLooks,
+} from "../creature.ts";
 import { BODIES, DESIGNS } from "../creature-bodies.ts";
 import { COLOURS } from "../creature-paint.ts";
 import { rgbOf } from "../film.ts";
@@ -47,17 +58,21 @@ describe("a workspace's creature", () => {
 	});
 
 	it("GIVEN each droid's colours WHEN it stands on Roam's dark page THEN its face is no hole in it, and its eyes stand out from its face", () => {
-		const DARK_PAGE = "#1b1b1b";
-		const light = (colour: string) => {
-			const [red, green, blue] = rgbOf(colour).map((part) => (part / 255) ** 2.2);
-			return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!;
-		};
-		const contrast = (one: string, other: string) => (light(one) + 0.05) / (light(other) + 0.05);
-
 		for (const { face, light: eyes } of [...DESIGNS.map(({ paint }) => paint), ...COLOURS]) {
-			assert.ok(contrast(face, DARK_PAGE) >= 1.1, `${face}: ${contrast(face, DARK_PAGE)}`);
+			assert.ok(contrast(face, PAGES.dark) >= 1.1, `${face}: ${contrast(face, PAGES.dark)}`);
 			assert.ok(contrast(eyes, face) >= 7, `${face}: ${contrast(eyes, face)}`);
 		}
+	});
+
+	it("GIVEN each droid's colours WHEN its dots jump about it on a light and on a dark page THEN both are seen, and differ", () => {
+		for (const paint of [...DESIGNS.map(({ paint }) => paint), ...COLOURS])
+			for (const page of ["light", "dark"] as const) {
+				const [first, second] = DOT_INKS[page].map((ink) => coloursOf(paint)[ink]);
+
+				for (const dot of [first!, second!])
+					assert.ok(contrast(dot, PAGES[page]) >= 1.4, `${dot} on ${page}: ${contrast(dot, PAGES[page])}`);
+				assert.ok(contrast(first!, second!) >= 1.2, `${first} and ${second}`);
+			}
 	});
 
 	it("GIVEN a workspace's chats WHEN at work THEN each has a small thing of its own in the same colours, and keeps it", () => {
@@ -125,3 +140,17 @@ describe("a workspace's creature", () => {
 				assert.ok(/^data:image\/(svg\+xml|png;base64),[^"\\\n]+$/.test(url), url.slice(0, 60));
 	});
 });
+
+/** Roam's own pages. */
+const PAGES = { light: "#fcfcfc", dark: "#1b1b1b" } as const;
+
+/** How far apart two colours are in brightness: 1 for none, 21 for black and white. */
+function contrast(one: string, other: string): number {
+	const [darker, lighter] = [one, other].map(brightnessOf).sort((a, b) => a - b) as [number, number];
+	return (lighter + 0.05) / (darker + 0.05);
+}
+
+function brightnessOf(colour: string): number {
+	const [red, green, blue] = rgbOf(colour).map((part) => (part / 255) ** 2.2);
+	return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!;
+}

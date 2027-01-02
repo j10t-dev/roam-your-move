@@ -1,7 +1,7 @@
 // The plugin on the server: the work of each list, its changes, and the answers about it.
 
 // roam-test: keeps no state (the work is a stored value of its thing, a mark is its person's and its session's, and what a
-// chat is doing belongs to that chat)
+// chat does and says belongs to that chat)
 
 import {
 	type Context,
@@ -16,9 +16,10 @@ import {
 import { ServerRuntime, serveSelections, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { Answers, serveAnswers } from "./answers.ts";
 import { YourMoveKind, YourMoveLists } from "./contract.ts";
-import { Doings, serveDoings } from "./doings.ts";
+import { Doings, serveDoings, withLines } from "./doings.ts";
 import { serveFewAtWork, WantedAtWork } from "./few-at-work.ts";
 import { withLater, withoutLater } from "./later.ts";
+import { SaidLines, serveSaidLines } from "./said-lines.ts";
 import { withoutSnooze, withSnooze } from "./snooze.ts";
 import { serveTells } from "./tell.ts";
 import { withAbout, withChange, withoutWork, withQuestion } from "./work-list.ts";
@@ -27,6 +28,7 @@ import {
 	LaterValue,
 	MadeForValue,
 	RanksValue,
+	SaidLinesValue,
 	SaidValue,
 	ShowsValue,
 	SnoozesValue,
@@ -42,6 +44,7 @@ export default defineFacet((host) => {
 	serveSelections(host, [YourMoveLists]);
 	serveAnswers(host);
 	serveDoings(host);
+	serveSaidLines(host);
 	serveFewAtWork(host);
 	const tells = serveTells(host);
 	thingServer(host, YourMoveKind, {
@@ -55,6 +58,7 @@ export default defineFacet((host) => {
 			ToldValue,
 			ShowsValue,
 			MadeForValue,
+			SaidLinesValue,
 		],
 		implement: ({ thing, caller, self }) => {
 			const work = WorkValue.at(self, thing);
@@ -65,12 +69,14 @@ export default defineFacet((host) => {
 			const shows = ShowsValue.at(self, thing);
 			const madeFor = MadeForValue.at(self, thing);
 			const told = ToldValue.at(self, thing);
+			const lines = SaidLinesValue.at(self, thing);
 			const ranks = RanksValue.at(self, thing);
 			const person = caller.kind === "person" ? caller.person : undefined;
 			const seen = self.get(Doings, { list: thing });
 			const wanted = self.get(WantedAtWork, {});
 			const runtime = self.registry(ServerRuntime);
 			self.get(Answers, { list: thing });
+			self.get(SaidLines, { list: thing });
 			/** Looks something up that may not be there. */
 			const withRoot = <T>(look: (root: Ctx<PiRoamPrincipal>) => Promise<T>, ctx: Context) =>
 				runtime.value.host.root(look, withAbortSignal(AbortSignal.timeout(PLACE_MS), ctx));
@@ -84,7 +90,7 @@ export default defineFacet((host) => {
 				told: () => told.value,
 				shows: () => shows.value,
 				madeFor: () => madeFor.value,
-				doings: () => seen.doings,
+				doings: () => self.derive([seen.doings, lines.value], ([doings, said]) => withLines(doings, said)),
 				change: async (change, ctx) => {
 					const before = work.value.value;
 					const { id, shows: widget, for: workspace } = change;
@@ -108,8 +114,9 @@ export default defineFacet((host) => {
 					return ranks.update((now) => ({ ...now, [person]: given }), ctx);
 				},
 				noteLine: async ({ line }, ctx) => {
-					if (caller.kind === "agent") await seen.say({ session: caller.session, line }, ctx);
-					return null;
+					if (caller.kind !== "agent") return null;
+					const { session } = caller;
+					return lines.update((now) => ({ ...now, [session]: { line, at: epochNow() } }), ctx);
 				},
 				remove: async ({ id }, ctx) => {
 					await work.update((now) => withoutWork(now, id), ctx);

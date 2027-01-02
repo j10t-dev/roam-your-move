@@ -45,7 +45,9 @@ function kidsRules(place: WorkspaceId, { looks, isAsleep, kids }: RowLooks & { r
 	// Where the first child stands in its parent's grid, whose last row is the ground of both.
 	const [right, down] = [(BODY_SIZE.width + kids.away) / 2, CREATURE_CELLS.tall - 1 - KID_TALL / 2];
 	const beside = kids.first.map(({ x, y }) => ({ x: x + right, y: y + down }));
-	const atWork = `${row}::before{inline-size:${DOTS_ROOM.left + BODY_SIZE.width + DOTS_ROOM.right}px;block-size:${DOTS_ROOM.above + BODY_SIZE.height}px;margin-inline-end:-${DOTS_ROOM.right}px;image-rendering:pixelated;background-image:url("${atWorkUrl(looks, beside)}")}`;
+	// On both pages by Roam's own marks: `data-color-scheme` is there where the person chose one, else the device's counts.
+	const atWorkInTheDark = `{background-image:var(${IN_THE_DARK})}`;
+	const atWork = `${row}::before{${IN_THE_DARK}:url("${atWorkUrl(looks, beside, "dark")}");inline-size:${DOTS_ROOM.left + BODY_SIZE.width + DOTS_ROOM.right}px;block-size:${DOTS_ROOM.above + BODY_SIZE.height}px;margin-inline-end:-${DOTS_ROOM.right}px;image-rendering:pixelated;background-image:url("${atWorkUrl(looks, beside, "light")}")}[data-color-scheme="dark"] ${row}::before${atWorkInTheDark}@media (prefers-color-scheme:dark){:root:not([data-color-scheme]) ${row}::before${atWorkInTheDark}}`;
 	return [
 		// The main chat's row, which lies under it, is as high (`mainChatRules`).
 		`[data-coding-rail] [data-coding-item="${place}"]{${HEIGHT}:${WITH_KIDS}px}`,
@@ -93,6 +95,8 @@ export function mainChatRules(place: WorkspaceId, main: SessionId, isCalling: bo
 /** What an open workspace's row is high with children in it. Every other row is as high as Roam's. */
 const WITH_KIDS = 46;
 const HEIGHT = "--your-move-height";
+/** The film of a workspace's droid at work for a dark page. */
+const IN_THE_DARK = "--your-move-in-the-dark";
 /** Where its name begins then: as far below the one above as all names are. */
 const NAME_TOP = 6;
 /** What is left below everyone's feet. */

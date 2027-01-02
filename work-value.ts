@@ -1,5 +1,5 @@
 import { arr, map, num, WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { Later, Question, Said, Shown, Snooze, Work, WorkId, YourMoveKind } from "./contract.ts";
+import { Later, Question, Said, SaidLine, Shown, Snooze, Work, WorkId, YourMoveKind } from "./contract.ts";
 import { yourMovePlugin } from "./plugin.ts";
 
 /** A list's work as stored, in its order. */
@@ -47,6 +47,13 @@ export const ToldValue = yourMovePlugin.thingValue(YourMoveKind, "told", {
 export const ShowsValue = yourMovePlugin.thingValue(YourMoveKind, "shows", {
 	version: 1,
 	schema: map(Shown),
+	empty: {},
+});
+
+/** What the agent of each chat at work said of it last in its present job, by session. */
+export const SaidLinesValue = yourMovePlugin.thingValue(YourMoveKind, "said-lines", {
+	version: 1,
+	schema: map(SaidLine),
 	empty: {},
 });
 

@@ -1,3 +1,11 @@
+## [0.19.1]
+
+### Fixed
+
+- What an agent says of its work, as "3 of 4: testing", stays in its row through an update of Your move and a restart of Roam, until
+  the chat rests. It was gone after each, and after a reload of the page also where a message had come since.
+- On a light page both dots that jump about a workspace's droid can be seen. One of them was nearly as light as the page.
+
 ## [0.19.0]
 
 ### Added

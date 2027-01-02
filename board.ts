@@ -62,7 +62,7 @@ export type Board = {
 };
 
 /** How far an answer and the job it began may seem apart. */
-export const AS_ONE_MS = 2 * 60_000;
+const AS_ONE_MS = 2 * 60_000;
 
 /** How many things to try are asked at once. */
 export const TRIES_AT_ONCE = 3;

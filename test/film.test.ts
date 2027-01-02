@@ -44,7 +44,8 @@ describe("a film", () => {
 		);
 		for (const looks of DESIGNS)
 			for (const url of [
-				atWorkUrl(looks, []),
+				atWorkUrl(looks, [], "light"),
+				atWorkUrl(looks, [], "dark"),
 				kidsOf(looks, { asking: [], failed: [], atWork: threads })!.picture(true),
 				kidsOf(looks, { asking: threads, failed: [], atWork: [] })!.picture(true),
 				kidsOf(looks, { asking: [], failed: threads, atWork: [] })!.picture(true),

@@ -1,12 +1,24 @@
 // Draws the README's pictures: the list with a question that has steps and a picture, a failure, work and a finished
-// thread, on a desktop and a phone. Runs only when asked: YOUR_MOVE_PICTURES=<folder>, QUESTION_CARDS=<its folder>.
+// thread, on a desktop and a phone; and the sidebar without this plugin and with it. Runs only when asked:
+// YOUR_MOVE_PICTURES=<folder>, QUESTION_CARDS=<its folder>.
 
+import { execFileSync } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { it } from "node:test";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { callAnswer, DESKTOP, openPage, owner, PHONE, TEST_MODEL_PROVIDER } from "@earendil-works/pi-roam/v1/testing";
-import { addYourMove, pluginFolders, say, startWork, threadsIn, type World, withWork, workshop } from "./world.ts";
+import {
+	addYourMove,
+	asking,
+	pluginFolders,
+	say,
+	startWork,
+	threadsIn,
+	type World,
+	withWork,
+	workshop,
+} from "./world.ts";
 
 const folder = process.env.YOUR_MOVE_PICTURES;
 const questionCards = process.env.QUESTION_CARDS;
@@ -33,7 +45,7 @@ it("draws the README's pictures", { skip: folder === undefined || questionCards 
 		const list = await addYourMove(world, at.place);
 		const [broken, busy] = await threadsIn(world, at.place, [
 			{ name: "Book the venue", answers: "fails" },
-			{ name: "Plan the garden", answers: [callAnswer("bash", { command: "sleep 60" })] },
+			{ name: "Plan the garden", answers: [SAYS_HOW_FAR, WORKS] },
 		]);
 		await say(world, at.done, "Do it", "I asked.");
 		await say(world, at.open, "Do it", "The notes are written.");
@@ -66,4 +78,47 @@ it("draws the README's pictures", { skip: folder === undefined || questionCards 
 	} finally {
 		await page.close(context);
 	}
+});
+
+it("draws the sidebar before and after", { skip: folder === undefined }, async () => {
+	const [own, ...others] = await pluginFolders();
+	for (const [name, plugins] of [
+		["before", others],
+		["after", [own!, ...others]],
+	] as const) {
+		const page = await openPage(
+			{ plugins: [...plugins, TEST_MODEL_PROVIDER], as: owner, viewport: DESKTOP, colorScheme: "dark" },
+			context,
+		);
+		const { browser } = page;
+		const world: World = { server: page.server, owner: page.as };
+		try {
+			const at = await workshop(world, [], [asking("Which shelf?"), "I asked."], ["The notes are written."]);
+			if (name === "after") await addYourMove(world, at.place);
+			const [broken, ...busy] = await threadsIn(world, at.place, [
+				{ name: "Book the venue", answers: "fails" },
+				...["Plan the garden", "Paint the van"].map((thread) => ({ name: thread, answers: [WORKS] })),
+			]);
+			await say(world, at.done, "Do it", "I asked.");
+			await say(world, at.open, "Do it", "The notes are written.");
+			await say(world, broken!, "Do it", "no_model");
+			for (const thread of busy) await startWork(world, thread, "Do it");
+			await page.open(`/at/w/${at.open}?app=pi.coding.app`);
+			await browser.wait(`document.querySelector('[data-coding-row="${busy[1]}"]') !== null`);
+			await new Promise((done) => setTimeout(done, 2500));
+			const clip = { x: 0, y: 70, width: 304, height: 300, scale: 2.5 };
+			const shot = (await browser.call("Page.captureScreenshot", { format: "png", clip })) as { data: string };
+			await writeFile(join(folder!, `sidebar-${name}.png`), Buffer.from(shot.data, "base64"));
+		} finally {
+			await page.close(context);
+		}
+	}
+	const [before, after] = ["before", "after"].map((name) => join(folder!, `sidebar-${name}.png`));
+	// ImageMagick, as on the machine that draws them.
+	execFileSync("magick", [before!, "-size", "40x750", "xc:#3a3f42", after!, "+append", join(folder!, "sidebar.png")]);
+});
+
+const WORKS = callAnswer("bash", { command: "sleep 60" });
+const SAYS_HOW_FAR = callAnswer("codemode", {
+	code: "await tools.badlogic__coordinator__coordinator__note({ line: '2 of 3: choosing the plants' }); return 'Said so.';",
 });

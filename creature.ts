@@ -83,6 +83,13 @@ export function inksOf(paint: Paint): readonly Rgb[] {
 	const colours = coloursOf(paint);
 	return (Object.keys(INKS) as Ink[]).map((ink) => rgbOf(colours[ink]));
 }
+/** Roam's two looks of a page. */
+export type Page = "light" | "dark";
+/** What the two dots about a droid at work are drawn in. A bright one is lost on a light page, and a deep one on a dark page. */
+export const DOT_INKS = { light: ["m", "d"], dark: ["m", "light"] } as const satisfies Record<
+	Page,
+	readonly [Ink, Ink]
+>;
 /** What the letters of a body's rows are drawn in. */
 export const LETTERS = { m: "m", d: "d", s: "s", l: "light", g: "grey", G: "greyDeep" } as const satisfies Record<
 	string,
@@ -91,18 +98,18 @@ export const LETTERS = { m: "m", d: "d", s: "s", l: "light", g: "grey", G: "grey
 export type Letter = keyof typeof LETTERS;
 
 /**
- * The same droid at work, as a film: it uses its own part and blinks (`moves.ts`), and two dots jump about it. `child`: the
- * squares of the first one beside it, by this picture's own.
+ * The same droid at work, as a film for `page`: it uses its own part and blinks (`moves.ts`), and two dots jump about it.
+ * `child`: the squares of the first one beside it, by this picture's own.
  */
-export function atWorkUrl(looks: Looks, child: readonly Cell[]): string {
+export function atWorkUrl(looks: Looks, child: readonly Cell[], page: Page): string {
 	const beside = child.map(({ x, y }) => `${x},${y}`).join(" ");
-	return kept(`${keyOfLooks(looks)} ${beside}`, () => atWorkFilm(looks, child));
+	return kept(`${keyOfLooks(looks)} ${page} ${beside}`, () => atWorkFilm(looks, child, page));
 }
 
 /** What tells one droid's looks from another's. */
 export const keyOfLooks = ({ body, paint }: Looks) => `${body.rows.join("")} ${paint.main}`;
 
-function atWorkFilm({ body, paint }: Looks, child: readonly Cell[]): string {
+function atWorkFilm({ body, paint }: Looks, child: readonly Cell[], page: Page): string {
 	const { rows, eyes, part } = body;
 	const { left, right, above } = DOTS_ROOM;
 	const [wide, tall] = [(left + BODY_SIZE.width + right) / 2, (above + BODY_SIZE.height) / 2];
@@ -125,7 +132,7 @@ function atWorkFilm({ body, paint }: Looks, child: readonly Cell[]): string {
 		for (const { cell, ink } of moving) sheet.fill(x + cell.x + at.x, y + cell.y + at.y, 1, 1, INKS[ink]);
 		for (const [n, path] of dots.entries()) {
 			const dot = dotAt(path, tick);
-			sheet.fill(dot.x, dot.y, 1, 1, n === 0 ? INKS.m : INKS.light);
+			sheet.fill(dot.x, dot.y, 1, 1, INKS[DOT_INKS[page][n]!]);
 		}
 		return sheet;
 	});

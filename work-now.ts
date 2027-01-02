@@ -6,6 +6,7 @@ import {
 	epochNow,
 	invalid,
 	type PiRoamPrincipal,
+	type Reference,
 	type RequestId,
 	type SessionId,
 	sessionOf,
@@ -112,16 +113,24 @@ export async function chatStates(
 ): Promise<ReadonlyMap<SessionId, ChatState>> {
 	const children = await (await root.get(Workspace, { workspace: place })).children.watch(root);
 	try {
-		return new Map(
-			children.value.rows.flatMap(({ workspace, presence }): [SessionId, ChatState][] => {
-				if (presence.kind !== "present") return [];
-				const { attention } = presence;
-				return [[sessionOf(workspace), attention === "failed" || attention === "working" ? attention : "resting"]];
-			}),
-		);
+		return statesOf(children.value);
 	} finally {
 		await children.stop();
 	}
+}
+
+/** The chats and workspaces right below a place, as Roam lists them. */
+export type Chats = Reference<typeof Workspace>["children"]["value"];
+
+/** What each of `chats` does. */
+export function statesOf({ rows }: Chats): ReadonlyMap<SessionId, ChatState> {
+	return new Map(
+		rows.flatMap(({ workspace, presence }): [SessionId, ChatState][] => {
+			if (presence.kind !== "present") return [];
+			const { attention } = presence;
+			return [[sessionOf(workspace), attention === "failed" || attention === "working" ? attention : "resting"]];
+		}),
+	);
 }
 
 async function openOf(questions: readonly RequestId[], root: Ctx<PiRoamPrincipal>): Promise<RequestId[]> {

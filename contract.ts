@@ -81,12 +81,18 @@ export const Work = obj(workFields);
 /** See `Work`. */
 export type Work = Static<typeof Work>;
 
-/** What a chat was last seen doing, and when; `note`: what its agent said of it last, and when. */
-export const Step = obj({
-	doing: oneOf(...DOINGS),
-	at: EpochMs,
-	note: opt(obj({ line: str({ max: 300 }), at: EpochMs })),
-});
+/** What a chat was last seen doing, and when. */
+export const SeenDoing = obj({ doing: oneOf(...DOINGS), at: EpochMs });
+/** See `SeenDoing`. */
+export type SeenDoing = Static<typeof SeenDoing>;
+
+/** What a chat's agent said of its work, and when. */
+export const SaidLine = obj({ line: str({ max: 300 }), at: EpochMs });
+/** See `SaidLine`. */
+export type SaidLine = Static<typeof SaidLine>;
+
+/** What a chat was last seen doing, and when; `note`: what its agent said in its present job. */
+export const Step = obj({ doing: oneOf(...DOINGS), at: EpochMs, note: opt(SaidLine) });
 /** See `Step`. */
 export type Step = Static<typeof Step>;
 
@@ -221,7 +227,7 @@ export const YourMoveKind = yourMovePlugin.thing("list", {
 		wake: method(obj({ of: SnoozeOf })),
 		/** Gives its work places in the caller's own queue, in place of those before. Theirs alone. */
 		rank: method(obj({ ranks: map(num()) })),
-		/** Notes what the agent that calls it said of its work: a line for the person. */
+		/** Notes what the agent that calls it said of its work: a line for the person. It goes once the chat rests. */
 		noteLine: method(obj({ line: str({ max: 300 }) })),
 		/** Notes that the agent that calls it took a step, and what it is doing. */
 		noteDoing: method(obj({ doing: oneOf(...DOINGS) })),
