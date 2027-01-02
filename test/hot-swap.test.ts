@@ -8,7 +8,10 @@ import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { hotSwapProbe } from "@earendil-works/pi-roam/v1/testing";
 import { pluginFolders } from "./world.ts";
 
-it("GIVEN the plugin in use WHEN it is applied again THEN nothing of the code before stays", async () => {
+// It builds the plugin again and again: 50 seconds on a laptop at rest, and over two minutes on a busy one.
+const ROOM = { timeout: 360_000 };
+
+it("GIVEN the plugin in use WHEN it is applied again THEN nothing of the code before stays", ROOM, async () => {
 	const folders = await pluginFolders();
 	try {
 		const report = await hotSwapProbe({ lane: "together", plugins: folders }, context);
