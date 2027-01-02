@@ -1,3 +1,20 @@
+## [0.14.0]
+
+### Added
+
+- Droids at work use a part of their own: the crane its hook, the printer its head, the drop its tip, the mailbox its flag. And
+  they blink now and then.
+
+### Changed
+
+- The children have square eyes, as their parent has, and one dot each.
+- All droids that move, in the sidebar and in the list, are short films now, in place of style rules. It takes next to nothing of the computer, about a
+  tenth of before.
+
+### Fixed
+
+- No dot lands inside a droid's own outline any more, as in the printer's frame.
+
 ## [0.13.3]
 
 ### Added

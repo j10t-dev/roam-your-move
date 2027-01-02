@@ -2,8 +2,6 @@
 // of energy. An animator's trick from a friend of j10t's. Pure. They stay near, as what travels past distracts more, and
 // take two or three steps a second, as they are in sight all day.
 
-import type { Paint } from "./creature-paint.ts";
-
 /** A square of a picture's grid. */
 export type Cell = { readonly x: number; readonly y: number };
 
@@ -16,22 +14,24 @@ export type Room = {
 	readonly isFree: (cell: Cell) => boolean;
 };
 
-const STEP_SECONDS = 0.4;
 /** Two lengths without a common part, so that the pair repeats only after 35 steps. */
 const PLACES = [5, 7] as const;
 
-/** The dots, drawn. `seed`: a number of the droid's own, so that no two droids' dots go alike. */
-export function dotsOf(room: Room, paint: Paint, seed: number): string {
+/**
+ * The ways of a droid's dots: two for a droid, one for a child. `seed`: a number of its own, so that no two droids' dots
+ * go alike. None where there is no room.
+ */
+export function dotPaths(room: Room, seed: number, many: 1 | 2 = 2): readonly (readonly Cell[])[] {
 	const places = placesIn(room);
-	if (places.length < 2) return "";
+	if (places.length < 2) return [];
 	const first = pathOf(places, seed, PLACES[0]);
+	if (many === 1) return [first];
 	// Never beside one of the first's: two that meet look like one.
 	const apart = places.filter((cell) => distance(cell, first) >= 2);
-	const second = pathOf(apart.length < PLACES[1] ? places : apart, seed + 50, PLACES[1]);
-	return [drawn(first, paint.main, `a${seed}`), drawn(second, paint.light, `b${seed}`)].join("");
+	return [first, pathOf(apart.length < PLACES[1] ? places : apart, seed + 50, PLACES[1])];
 }
 
-/** The free squares two or three from the droid, and no nearer to any other. */
+/** The free squares two or three from the droid, no nearer to any other, and none within its own outline: a dot in a frame looks like dirt. */
 export function placesIn({ own, others, isFree }: Room): readonly Cell[] {
 	const xs = own.map(({ x }) => x);
 	const ys = own.map(({ y }) => y);
@@ -40,7 +40,9 @@ export function placesIn({ own, others, isFree }: Room): readonly Cell[] {
 		for (let x = Math.min(...xs) - FAR; x <= Math.max(...xs) + FAR; x++) {
 			const cell = { x, y };
 			const away = distance(cell, own);
-			if (away >= NEAR && away <= FAR && distance(cell, others) >= NEAR && isFree(cell)) found.push(cell);
+			const isWithin = x >= Math.min(...xs) && x <= Math.max(...xs) && y >= Math.min(...ys) && y <= Math.max(...ys);
+			if (!isWithin && away >= NEAR && away <= FAR && distance(cell, others) >= NEAR && isFree(cell))
+				found.push(cell);
 		}
 	return found;
 }
@@ -74,16 +76,11 @@ function mixed(seed: number): number {
 	return (Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) >>> 7) % 9973;
 }
 
-function drawn(path: readonly Cell[], fill: string, name: string): string {
-	const steps = path.map(
-		({ x, y }, n) => `${((n / path.length) * 100).toFixed(2)}%{transform:translate(${x}px,${y}px)}`,
-	);
-	return `<style>@keyframes ${name}{${steps.join("")}}</style><rect width="1" height="1" fill="${fill}" style="animation:${name} ${(path.length * STEP_SECONDS).toFixed(1)}s steps(1) infinite"/>`;
-}
-
-/** The squares `rows` take up, `right` and `down` from the picture's first. */
-export function cellsOf(rows: readonly string[], right = 0, down = 0): readonly Cell[] {
+/** The squares `rows` take up, `right` and `down` from the picture's first; only those of `colour`, if given. */
+export function cellsOf(rows: readonly string[], right = 0, down = 0, colour?: string): readonly Cell[] {
 	return rows.flatMap((row, y) =>
-		[...row].flatMap((part, x) => (part === "." ? [] : [{ x: x + right, y: y + down }])),
+		[...row].flatMap((part, x) =>
+			part === "." || (colour !== undefined && part !== colour) ? [] : [{ x: x + right, y: y + down }],
+		),
 	);
 }

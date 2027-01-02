@@ -5,7 +5,9 @@
 import type { SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { BODIES, type Body, DESIGNS } from "./creature-bodies.ts";
 import { COLOURS, type Paint, SCREEN } from "./creature-paint.ts";
-import { type Cell, cellsOf, dotsOf } from "./dots.ts";
+import { type Cell, cellsOf, dotPaths } from "./dots.ts";
+import { filmUrl, kept, type Rgb, rgbOf, Sheet } from "./film.ts";
+import { BOB_TICKS, dotAt, FILM_TICKS, isDown, isShut, partAt } from "./moves.ts";
 
 /** What a chat at work is doing. */
 export const DOINGS = ["writing", "reading", "running", "helpers"] as const;
@@ -25,12 +27,11 @@ export type Looks = { readonly body: Body; readonly paint: Paint };
  * As an address. `moves`: with its movements.
  */
 export function childUrl(looks: Looks, doing: Doing, moves: boolean): string {
-	const key = `${looks.body.rows.join("")} ${looks.paint.main} ${doing} ${moves}`;
-	const made = URLS.get(key) ?? `data:image/svg+xml,${encodeURIComponent(childSvg(looks, doing, moves))}`;
-	URLS.set(key, made);
-	return made;
+	const key = `${keyOfLooks(looks)} ${doing}`;
+	return moves
+		? kept(`child ${key}`, () => childFilm(looks, doing))
+		: kept(`child still ${key}`, () => `data:image/svg+xml,${encodeURIComponent(childSvg(looks, doing))}`);
 }
-const URLS = new Map<string, string>();
 
 /** A body's width and height in CSS pixels, with nothing round it. */
 export const BODY_SIZE = { width: 24, height: 22 } as const;
@@ -46,20 +47,49 @@ export function bodyUrl(looks: Looks, asleep: boolean): string {
 /** How much wider, to its left and its right, and higher the picture of a droid with dots is, in CSS pixels. */
 export const DOTS_ROOM = { left: 8, right: 4, above: 12 } as const;
 
+/** The colours of a film of `paint`, by these numbers. */
+export const INKS = { m: 1, d: 2, s: 3, light: 4 } as const;
+export const inksOf = (paint: Paint): readonly Rgb[] => [paint.main, paint.deep, SCREEN, paint.light].map(rgbOf);
+
 /**
- * The same picture with two dots jumping about it (`dots.ts`), and room for them. `child`: the squares of the first one
- * beside it, by this picture's own.
+ * The same droid at work, as a film: it uses its own part and blinks (`moves.ts`), and two dots jump about it. `child`: the
+ * squares of the first one beside it, by this picture's own.
  */
-export function dottedUrl(looks: Looks, child: readonly Cell[]): string {
-	const { rows } = looks.body;
-	const top = CREATURE_CELLS.tall - 1 - rows.length;
+export function atWorkUrl(looks: Looks, child: readonly Cell[]): string {
+	const beside = child.map(({ x, y }) => `${x},${y}`).join(" ");
+	return kept(`${keyOfLooks(looks)} ${beside}`, () => atWorkFilm(looks, child));
+}
+
+/** What tells one droid's looks from another's. */
+export const keyOfLooks = ({ body, paint }: Looks) => `${body.rows.join("")} ${paint.main}`;
+
+function atWorkFilm({ body, paint }: Looks, child: readonly Cell[]): string {
+	const { rows, eyes, part } = body;
 	const { left, right, above } = DOTS_ROOM;
-	const [x, wide] = [-left / 2, (left + BODY_SIZE.width + right) / 2];
-	const tall = (above + BODY_SIZE.height) / 2;
-	const y = CREATURE_CELLS.tall - 1 - tall;
-	const isFree = (cell: Cell) => cell.x >= x && cell.x < x + wide && cell.y >= y && cell.y < CREATURE_CELLS.tall - 1;
-	const dots = dotsOf({ own: cellsOf(rows, 0, top), others: child, isFree }, looks.paint, 1);
-	return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${wide} ${tall}" width="${wide * 6}" height="${tall * 6}" shape-rendering="crispEdges">${figureOf(looks, "awake").figure}${dots}</svg>`)}`;
+	const [wide, tall] = [(left + BODY_SIZE.width + right) / 2, (above + BODY_SIZE.height) / 2];
+	// The film's own squares: the body stands on its last row.
+	const [x, y] = [left / 2, tall - rows.length];
+	const down = CREATURE_CELLS.tall - 1 - tall;
+	const beside = child.map((cell) => ({ x: cell.x + x, y: cell.y - down }));
+	const isFree = (cell: Cell) => cell.x >= 0 && cell.x < wide && cell.y >= 0 && cell.y < tall;
+	const dots = dotPaths({ own: cellsOf(rows, x, y), others: beside, isFree }, 1);
+	const cells = (["m", "d", "s"] as const).flatMap((ink) => cellsOf(rows, 0, 0, ink).map((cell) => ({ cell, ink })));
+	const moving = cells.filter(({ cell, ink }) => part?.has(cell, ink));
+	const still = cells.filter((one) => !moving.includes(one) || part?.leaves?.(one.cell));
+	return filmUrl(FILM_TICKS, inksOf(paint), (tick) => {
+		const sheet = new Sheet(wide, tall);
+		for (const { cell, ink } of still) sheet.fill(x + cell.x, y + cell.y, 1, 1, INKS[ink]);
+		// Shut, only an eye's lower row is left.
+		const [lid, open] = isShut(0, tick) ? [1, 1] : [0, 2];
+		for (const eye of [eyes.x, eyes.x + 4]) sheet.fill(x + eye, y + eyes.y + lid, 2, open, INKS.light);
+		const at = partAt(part?.way ?? [], tick);
+		for (const { cell, ink } of moving) sheet.fill(x + cell.x + at.x, y + cell.y + at.y, 1, 1, INKS[ink]);
+		for (const [n, path] of dots.entries()) {
+			const dot = dotAt(path, tick);
+			sheet.fill(dot.x, dot.y, 1, 1, n === 0 ? INKS.m : INKS.light);
+		}
+		return sheet;
+	});
 }
 
 /** The looks of the workspace `place`: those drawn for it, by its `name`, else some by its id. */
@@ -94,30 +124,50 @@ function figureOf({ body, paint }: Looks, how: Doing | "awake" | "asleep") {
 	const cells = shown.flatMap((row, y) =>
 		[...row].flatMap((part, x) => (part === "." ? [] : [{ x: x + shift(y), y: top + y, part }])),
 	);
-	const ofPart = (part: string) => squares(cells.filter((cell) => cell.part === part));
 	const roomToLook = rows[eyes.y]![eyes.x + 6] === "s" ? 1 : 0;
 	const eyeX = eyes.x + shift(0) + (atWork ? roomToLook : 0);
 	const eyeY = top + eyes.y - (sinks && fold < eyes.y ? 2 : 0);
+	// Shut, only an eye's lower row is left.
+	const look = [eyeX, eyeX + 4].map((left) => ({ x: left, y: sinks ? eyeY + 1 : eyeY, wide: 2, tall: sinks ? 1 : 2 }));
+	const ofPart = (part: string) => squares(cells.filter((cell) => cell.part === part));
 	const figure = [
 		shape(ofPart("m"), paint.main),
 		shape(ofPart("d"), paint.deep),
 		shape(ofPart("s"), SCREEN),
-		shape(eyesAt(eyeX, eyeY, sinks), paint.light),
+		shape(look.map(({ x, y, wide, tall }) => box(x, y, wide, tall)).join(""), paint.light),
 	].join("");
-	return { figure, taken: new Set(cells.map(({ x, y }) => keyOf(x, y))) };
+	return { figure, cells, look };
 }
 
-/** See `childUrl`. */
-export function childSvg(looks: Looks, doing: Doing, moves: boolean): string {
-	const { figure, taken } = figureOf(looks, doing);
+/** See `childUrl`: standing still. */
+export function childSvg(looks: Looks, doing: Doing): string {
+	const { figure, cells } = figureOf(looks, doing);
 	const { wide, tall } = CREATURE_CELLS;
-	return [
-		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${wide} ${tall}" width="${wide * 6}" height="${tall * 6}" shape-rendering="crispEdges">`,
-		moves ? `<style>${MOVEMENTS}</style>` : "",
-		`<g class="body">${figure}</g>`,
-		ROUND[doing](taken, looks.paint.main),
-		"</svg>",
-	].join("");
+	const marks = MARKS[doing](cells).map(({ cells: own, still }) =>
+		shape(squares(own), looks.paint.main, ` opacity="${still}"`),
+	);
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${wide} ${tall}" width="${wide * 6}" height="${tall * 6}" shape-rendering="crispEdges">${figure}${marks.join("")}</svg>`;
+}
+
+/** See `childUrl`: at work, as a film. Its colours are a droid's, and its main one once more, faint. */
+function childFilm(looks: Looks, doing: Doing): string {
+	const { cells, look } = figureOf(looks, doing);
+	const marks = MARKS[doing](cells);
+	const { wide, tall } = CREATURE_CELLS;
+	const faint = 5;
+	const colours = [...inksOf(looks.paint), [...rgbOf(looks.paint.main), 90] as const];
+	return filmUrl(BOB_TICKS * ROUND_TICKS[doing], colours, (tick) => {
+		const sheet = new Sheet(wide, tall);
+		const down = isDown(0, tick) ? 1 : 0;
+		// Behind it: it bobs, and they would cover its feet.
+		for (const { cells: own, glow } of marks) {
+			const light = glow(tick % ROUND_TICKS[doing]);
+			if (light > 0) for (const { x, y } of own) sheet.fill(x, y, 1, 1, light === 1 ? INKS.m : faint);
+		}
+		for (const { x, y, part } of cells) sheet.fill(x, y + down, 1, 1, INKS[part as keyof typeof INKS]);
+		for (const eye of look) sheet.fill(eye.x, eye.y + down, eye.wide, eye.tall, INKS.light);
+		return sheet;
+	});
 }
 
 // Cells ---------------------------------------------------------------------------------------------------------------
@@ -135,11 +185,6 @@ function shape(outline: string, fill: string, more = ""): string {
 
 const box = (x: number, y: number, width: number, height: number) => `M${x} ${y}h${width}v${height}h-${width}z`;
 
-function eyesAt(x: number, y: number, areShut: boolean): string {
-	const eye = (at: number) => (areShut ? box(at, y + 1, 2, 1) : box(at, y, 2, 2));
-	return eye(x) + eye(x + 4);
-}
-
 // The loose squares round it ----------------------------------------------------------------------------------------------
 
 /** Lines to its right, as words on a page: their row, and how many squares. */
@@ -149,49 +194,59 @@ const LINES = [
 	{ y: 9, many: 3 },
 ] as const;
 
-/** The lines, each square `move`d in turn. */
-function lines(move: string, fill: string): string {
-	return LINES.flatMap(({ y, many }, line) =>
-		Array.from({ length: many }, (_, n) =>
-			shape(box(14 + n * 2, y, 1, 1), fill, ` class="${move}" style="animation-delay:${line * 0.8 + n * 0.2}s"`),
-		),
-	).join("");
-}
+/** Squares round a droid that light up together. */
+type Mark = {
+	readonly cells: readonly Cell[];
+	/** How they light at a step of their round: fully, faintly or not at all. */
+	readonly glow: (tick: number) => 1 | 0.35 | 0;
+	/** How they look where nothing moves. */
+	readonly still: number;
+};
 
-/** What stands round a creature, given the cells it takes up itself and its colour. */
-const ROUND: Readonly<Record<Doing, (taken: ReadonlySet<number>, main: string) => string>> = {
-	writing: (_, main) => lines("grow", main),
-	reading: (_, main) => lines("light", main),
-	running: (taken, main) => {
+/** How many steps of a film one round of them takes. */
+const ROUND_TICKS = { writing: 15, reading: 12, running: 8, helpers: 8 } as const satisfies Record<Doing, number>;
+
+/** The lines, each square as `glow` says for its turn: a line begins four steps after the one above it. */
+const lines = (round: number, still: number, glow: (since: number) => 1 | 0.35 | 0): readonly Mark[] =>
+	LINES.flatMap(({ y, many }, line) =>
+		Array.from({ length: many }, (_, n) => ({
+			cells: [{ x: 14 + n * 2, y }],
+			glow: (tick: number) => glow((tick - line * 4 - n + round) % round),
+			still,
+		})),
+	);
+
+/** A spark flares, fades and is gone. */
+const spark = (since: number) => (since % 8 < 3 ? 1 : since % 8 < 6 ? 0.35 : 0);
+
+/** What stands round a creature that takes up `taken`. */
+const MARKS: Readonly<Record<Doing, (taken: readonly Cell[]) => readonly Mark[]>> = {
+	// They grow, stand a while and are gone.
+	writing: () => lines(ROUND_TICKS.writing, 1, (since) => (since < 14 ? 1 : 0)),
+	// A light runs over them.
+	reading: () => lines(ROUND_TICKS.reading, 0.35, (since) => (since < 2 ? 1 : 0.35)),
+	running: (taken) => {
 		// Outside of it alone: in a gap of its own, as under a crane's arm, they would hide what it is.
-		const columns = [...taken].map((key) => key % 100);
-		const rows = [...taken].map((key) => Math.floor(key / 100));
+		const columns = taken.map(({ x }) => x);
+		const rows = taken.map(({ y }) => y);
 		const isInside = ({ x, y }: Cell) =>
 			x >= Math.min(...columns) && x <= Math.max(...columns) && y >= Math.min(...rows) && y <= Math.max(...rows);
-		const loose = around(taken, 3).filter(
+		const loose = around(new Set(taken.map(({ x, y }) => keyOf(x, y))), 3).filter(
 			(cell) => !isInside(cell) && (cell.x * 7 + cell.y * 5) % (cell.far + 1) === 0,
 		);
-		return [0, 1, 2]
-			.map((turn) =>
-				shape(
-					squares(loose.filter(({ x, y }) => (x * 5 + y * 3) % 3 === turn)),
-					main,
-					` class="spark" opacity="${1 - turn * 0.3}" style="animation-delay:-${turn * 0.5}s"`,
-				),
-			)
-			.join("");
+		return [0, 1, 2].map((turn) => ({
+			cells: loose.filter(({ x, y }) => (x * 5 + y * 3) % 3 === turn),
+			glow: (tick) => spark(tick + turn * 3),
+			still: 1 - turn * 0.3,
+		}));
 	},
 	// Two more, each a ring of squares.
-	helpers: (_, main) =>
-		[3, 9]
-			.map((y, turn) =>
-				shape(
-					box(15, y, 3, 1) + box(15, y + 2, 3, 1) + box(15, y + 1, 1, 1) + box(17, y + 1, 1, 1),
-					main,
-					` class="spark" style="animation-delay:-${turn * 0.7}s"`,
-				),
-			)
-			.join(""),
+	helpers: () =>
+		[3, 9].map((top, turn) => ({
+			cells: [0, 1, 2].flatMap((y) => [15, 16, 17].map((x) => ({ x, y: top + y }))).filter((_, n) => n !== 4),
+			glow: (tick) => spark(tick + turn * 4),
+			still: 1,
+		})),
 };
 
 /** The free cells at most `most` from the creature, with how far each is. */
@@ -213,11 +268,3 @@ function distance(taken: ReadonlySet<number>, x: number, y: number, most: number
 			for (let dx = -far; dx <= far; dx++) if (taken.has(keyOf(x + dx, y + dy))) return far;
 	return most + 1;
 }
-
-/** Steps, as befits cells. */
-const MOVEMENTS = [
-	"@keyframes bob{50%{transform:translateY(1px)}}.body{animation:bob 1.4s steps(1) infinite}",
-	"@keyframes grow{0%{opacity:0}2%,90%{opacity:1}100%{opacity:0}}.grow{animation:grow 3s steps(1) infinite both}",
-	"@keyframes light{0%{opacity:1}14%{opacity:.35}}.light{opacity:.35;animation:light 2.4s steps(1) infinite}",
-	"@keyframes spark{0%{opacity:1}40%{opacity:.4}70%{opacity:0}}.spark{animation:spark 1.5s steps(1) infinite}",
-].join("");
