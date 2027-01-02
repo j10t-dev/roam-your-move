@@ -13,10 +13,10 @@ import styles from "./list.module.css";
 import { messages } from "./messages.ts";
 import type { Thread } from "./threads.ts";
 
-/** What stands before a name. `calls`: it is the reader's turn; `broken`: and something went wrong; `news`: it is finished; `doing`: its chat is at work at
+/** What stands before a name. `calls`: it is the reader's turn; `broken`: and something went wrong; `doing`: its chat is at work at
  * that, drawn as its workspace's creature, whose `looks` they are. */
 export type Mark =
-	| { readonly kind: "calls" | "broken" | "news" }
+	| { readonly kind: "calls" | "broken" }
 	| { readonly kind: "working"; readonly looks: Looks; readonly doing: Doing }
 	/** Its place in the order of the work. */
 	| { readonly kind: "place"; readonly place: number };
@@ -58,7 +58,6 @@ export function Row({
 			<span aria-hidden={mark?.kind === "place" ? undefined : "true"} className={styles.mark} data-your-move-mark="">
 				{mark?.kind === "calls" ? <b>!</b> : null}
 				{mark?.kind === "broken" ? <b data-broken="">!</b> : null}
-				{mark?.kind === "news" ? <b data-news="">✓</b> : null}
 				{mark?.kind === "place" ? <i>{mark.place}</i> : null}
 				{mark?.kind === "working" ? <CreaturePicture doing={mark.doing} looks={mark.looks} /> : null}
 			</span>

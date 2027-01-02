@@ -3,16 +3,16 @@
 // roam-test: keeps no state (the work is a stored value of its thing, a mark is its person's and its session's, and what a
 // chat is doing belongs to that chat)
 
-import { defineFacet, epochNow, forbidden, invalid, NO_TIME } from "@earendil-works/pi-roam/v1";
+import { defineFacet, epochNow, forbidden, invalid } from "@earendil-works/pi-roam/v1";
 import { ServerRuntime, serveMarks, serveSelections, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { Answers, serveAnswers } from "./answers.ts";
 import { SettledAsFailed, YourMoveKind, YourMoveLists } from "./contract.ts";
 import { Doings, serveDoings } from "./doings.ts";
 import { withLater, withoutLater } from "./later.ts";
 import { withoutSnooze, withSnooze } from "./snooze.ts";
-import { withChange, withNews, withoutWork, withQuestion } from "./work-list.ts";
+import { withChange, withoutWork, withQuestion } from "./work-list.ts";
 import { isOpen, lookAt } from "./work-now.ts";
-import { LaterValue, NewsValue, SaidValue, SeenValue, SnoozesValue, TriesValue, WorkValue } from "./work-value.ts";
+import { LaterValue, SaidValue, SnoozesValue, TriesValue, WorkValue } from "./work-value.ts";
 
 export default defineFacet((host) => {
 	serveMarks(host, [SettledAsFailed]);
@@ -20,16 +20,13 @@ export default defineFacet((host) => {
 	serveAnswers(host);
 	serveDoings(host);
 	thingServer(host, YourMoveKind, {
-		values: [WorkValue, LaterValue, TriesValue, SaidValue, SnoozesValue, NewsValue, SeenValue],
+		values: [WorkValue, LaterValue, TriesValue, SaidValue, SnoozesValue],
 		implement: ({ thing, caller, self }) => {
 			const work = WorkValue.at(self, thing);
 			const later = LaterValue.at(self, thing);
 			const tries = TriesValue.at(self, thing);
 			const said = SaidValue.at(self, thing);
 			const snoozes = SnoozesValue.at(self, thing);
-			const news = NewsValue.at(self, thing);
-			const seenUpTo = SeenValue.at(self, thing);
-			const person = caller.kind === "person" ? caller.person : undefined;
 			const seen = self.get(Doings, { list: thing });
 			const runtime = self.registry(ServerRuntime);
 			self.get(Answers, { list: thing });
@@ -39,20 +36,9 @@ export default defineFacet((host) => {
 				later: () => later.value,
 				said: () => said.value,
 				snoozes: () => snoozes.value,
-				news: () => news.value,
-				seenUpTo: () =>
-					self.derive([seenUpTo.value], ([all]) => (person === undefined ? undefined : all[person]) ?? NO_TIME),
 				doings: () => seen.doings,
 				change: async (change, ctx) => {
-					const at = epochNow();
-					const before = work.value.value;
-					await work.update((now) => withChange(now, change, { by, at }), ctx);
-					// What the person finished themselves is no news to them.
-					if (by === "agent") await news.update((now) => withNews(now, before, work.value.value, at), ctx);
-					return null;
-				},
-				seen: async ({ upTo }, ctx) => {
-					if (person !== undefined) await seenUpTo.update((now) => ({ ...now, [person]: upTo }), ctx);
+					await work.update((now) => withChange(now, change, { by, at: epochNow() }), ctx);
 					return null;
 				},
 				noteLine: async ({ line }, ctx) => {

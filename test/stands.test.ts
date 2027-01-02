@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { epochOf, NO_TIME, type RequestId, type SessionId } from "@earendil-works/pi-roam/v1";
+import { epochOf, type RequestId, type SessionId } from "@earendil-works/pi-roam/v1";
 import { boardOf } from "../board.ts";
 import type { Step } from "../contract.ts";
 import type { Doing } from "../creature.ts";
@@ -31,10 +31,7 @@ function question(session: string, text: string, minutesAgo = 1): Asked {
 
 function stands(threads: readonly Thread[], { asked = [], chief }: { asked?: readonly Asked[]; chief?: Thread } = {}) {
 	const all = chief?.state === "failed" ? [...threads, chief] : threads;
-	const board = boardOf(
-		{ threads: all, asked, work: [], later: [], said: [], snoozes: [], news: [], seenUpTo: NO_TIME },
-		NOW,
-	);
+	const board = boardOf({ threads: all, asked, work: [], later: [], said: [], snoozes: [] }, NOW);
 	return Object.fromEntries(standsOf({ board, threads, chief }));
 }
 
@@ -98,9 +95,7 @@ it("GIVEN a main chat that asks WHEN read THEN it stands as any other", () => {
 
 describe("the chat to go to first", () => {
 	const first = (threads: readonly Thread[], asked: readonly Asked[] = []) =>
-		firstWaiting(
-			boardOf({ threads, asked, work: [], later: [], said: [], snoozes: [], news: [], seenUpTo: NO_TIME }, NOW),
-		)?.session;
+		firstWaiting(boardOf({ threads, asked, work: [], later: [], said: [], snoozes: [] }, NOW))?.session;
 
 	it("GIVEN several questions and a failure WHEN looked for THEN it is the chat whose question waited longest", () => {
 		const threads = [thread("a", "failed"), thread("b", "resting"), thread("c", "resting")];

@@ -1,3 +1,10 @@
+## [0.13.1]
+
+### Removed
+
+- **Since you last looked,** with its **Seen** button. What agents finished stands under what is in use or done, as before.
+- The clock at the end of a row. A question is snoozed with **Later** on its card.
+
 ## [0.13.0]
 
 ### Added

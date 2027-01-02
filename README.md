@@ -22,13 +22,12 @@ and a picture.
 ## What is where
 
 - **What needs you,** first, each with a yellow "!": every open question you may answer, each thread whose run failed, and each
-  thread at one job for 90 minutes or more without a step in the last 30 without a step in the last 30. The one that waited longest comes first. Under the name stands what it wants.
+  thread at one job for 90 minutes or more without a step in the last 30. The one that waited longest comes first. Under the name stands what it wants.
   A press leads to it in its chat. Three that begin with "Try it" are asked at a time.
-- **Since you last looked:** what agents finished, until you press **Seen**.
 - **Coming up:** questions you can't act on yet, as something has to happen first: "About 23:00, when Plate F is printed". They
   have no "!" and aren't counted. At that time, or as soon as the agent says that it is so, they need you like any other. If
   the agent said nothing by then, the line begins with "If Plate F is printed".
-- **Snooze,** the clock at the end of a row that needs you or is coming up: for 1 hour, for 3, until 18:00, tomorrow or Monday at 9:00. Nothing of that piece
+- **Later,** on a question's card: for 1 hour, for 3, until 18:00, tomorrow or Monday at 9:00. Nothing of that piece
   of work calls you until then, also not what its thread asks next, and no agent can change that. It stands under **Coming up**,
   where a press still opens it and **Wake now** brings it back.
 - **Build order:** the work that is open or waits for something, numbered, with how much of all work is done. Each piece shows

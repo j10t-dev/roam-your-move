@@ -50,9 +50,7 @@ export const messages = yourMovePlugin.messages({
 		nothing: "Nothing needs you",
 		backToNeeds: "Show what needs you",
 		comingUp: "Coming up",
-		snooze: "Snooze",
 		later: "Later",
-		snoozeNamed: (name: string) => `Snooze ${name}`,
 		snoozeTime: ({ name, at }: SnoozeTime) => SNOOZE_TIMES[name](at),
 		snoozedUntil: (at: number) => `Snoozed until ${clockOf(at)}`,
 		wake: "Wake now",
@@ -69,8 +67,6 @@ export const messages = yourMovePlugin.messages({
 				: answer.length > CHOICE_MAX
 					? `You said: ${answer}`
 					: `${answer}, as you chose`,
-		since: "Since you last looked",
-		seen: "Seen",
 		clock: (at: number) => clockOf(at),
 		waits: (name: string) => `${name} waits for this`,
 		askedLater: "You'll be asked later",

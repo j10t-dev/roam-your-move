@@ -3,7 +3,7 @@
 // Every chat that isn't settled and every piece of work is somewhere, so none can be missed.
 
 import type { EpochMs } from "@earendil-works/pi-roam/v1";
-import type { Later, News, Said, Snooze, SnoozeOf, Work } from "./contract.ts";
+import type { Later, Said, Snooze, SnoozeOf, Work } from "./contract.ts";
 import { isComing } from "./later.ts";
 import { keyOf, snoozeFor } from "./snooze.ts";
 import { type Asked, type Parts, partsOf, type Thread } from "./threads.ts";
@@ -48,8 +48,6 @@ export type Board = {
 		readonly thread: Thread | undefined;
 		readonly said: string | undefined;
 	}[];
-	/** What agents finished since the reader looked, the first one first. It stands nowhere else until they have seen it. */
-	readonly news: readonly { readonly work: Work; readonly at: EpochMs }[];
 	/** Chats at something that isn't on the list as open work. */
 	readonly others: readonly Thread[];
 	readonly inUse: readonly Work[];
@@ -82,15 +80,10 @@ export type BoardFacts = {
 	readonly later: readonly Later[];
 	readonly snoozes: readonly Snooze[];
 	readonly said: readonly Said[];
-	readonly news: readonly News[];
-	readonly seenUpTo: EpochMs;
 };
 
 /** The board at `now`. */
-export function boardOf(
-	{ threads, asked, work, later, snoozes, said, news, seenUpTo }: BoardFacts,
-	now: number,
-): Board {
+export function boardOf({ threads, asked, work, later, snoozes, said }: BoardFacts, now: number): Board {
 	const toDo = work.filter(({ standing }) => standing.kind !== "done");
 	const toDoIn = (chat: Thread["session"] | undefined) =>
 		toDo.filter(({ chats }) => chats.some((one) => one === chat));
@@ -189,27 +182,18 @@ export function boardOf(
 		...below.flatMap(({ chats }) => chats),
 		...coming.map((one) => one.asked?.asked.session ?? one.thread?.session),
 	]);
-	const fresh = news.flatMap(({ work: id, at }) => {
-		const one = at > seenUpTo ? work.find((other) => other.id === id) : undefined;
-		const isQuietNow = one !== undefined && !above.has(one) && !isGoing.has(one);
-		return isQuietNow && (one.standing.kind === "in-use" || one.standing.kind === "done") ? [{ work: one, at }] : [];
-	});
-	const isNews = new Set(fresh.map((one) => one.work));
 	return {
 		asked: asks,
-		news: fresh,
 		coming,
 		held,
 		failed,
 		long,
 		going,
 		others: [...parts.working, ...snoozedLong].filter((thread) => !shownAtWork.has(thread)),
-		inUse: below.filter((one) => one.standing.kind === "in-use" && !isGoing.has(one) && !isNews.has(one)),
+		inUse: below.filter((one) => one.standing.kind === "in-use" && !isGoing.has(one)),
 		onHold: below.filter(({ standing }) => standing.kind === "parked"),
 		finished: parts.finished.filter(({ session }) => !named.has(session)),
-		done: work
-			.filter((one) => one.standing.kind === "done" && !isNews.has(one))
-			.sort((a, b) => doneAt(b) - doneAt(a)),
+		done: work.filter((one) => one.standing.kind === "done").sort((a, b) => doneAt(b) - doneAt(a)),
 		total: work.length,
 		doneCount: work.filter(({ standing }) => standing.kind === "done").length,
 	};

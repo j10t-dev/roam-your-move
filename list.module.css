@@ -150,11 +150,6 @@
 	color: var(--semantic-color-text-negative);
 }
 
-.mark > b[data-news] {
-	color: var(--semantic-color-text-positive);
-	font-size: 1rem;
-}
-
 /* Under a row: what it holds up. */
 .under {
 	display: flex;

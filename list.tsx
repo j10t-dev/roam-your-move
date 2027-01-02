@@ -15,8 +15,6 @@ import { OpenQuestion } from "./open-question.tsx";
 import type { Place } from "./place.ts";
 import { progressOf } from "./progress.ts";
 import { type Mark, Row, ThreadRow } from "./rows.tsx";
-import { type Call, snoozeOfCall } from "./snooze.ts";
-import { SnoozeMenu } from "./snooze-menu.tsx";
 import { useStandWords } from "./stand-words.ts";
 import type { Thread } from "./threads.ts";
 import { ToChat } from "./to-chat.tsx";
@@ -93,8 +91,7 @@ function Ready({
 	settle,
 }: Extract<PartsHold, { readonly kind: "ready" }>) {
 	const { t } = useMessages(messages);
-	const { asked, coming, held, failed, long, going, others, inUse, onHold, finished, done, total, doneCount, news } =
-		board;
+	const { asked, coming, held, failed, long, going, others, inUse, onHold, finished, done, total, doneCount } = board;
 	const needs = needsYou(board);
 	// Only the reader opens a question, also where it is the only one: more is shown on a press, never by itself.
 	const [open, setOpen] = useState<RequestId | null>(null);
@@ -132,12 +129,6 @@ function Ready({
 						<span>{t("waits", title)}</span>
 					</div>
 				));
-	/** Puts off what `call` is about. */
-	const snoozing = (call: Call, name: string) => {
-		const of = snoozeOfCall(call);
-		if (plan === undefined || of === undefined) return null;
-		return <SnoozeMenu name={name} onPick={(until) => void action.run((ctx) => plan.snooze({ of, until }, ctx))} />;
-	};
 	/** Ends the snooze `of`. */
 	const waking = (of: SnoozeOf, name: string) =>
 		plan && (
@@ -155,11 +146,8 @@ function Ready({
 	/** What doesn't call the reader yet. */
 	const quiet = ({ at, work, asked: about, thread, until }: Coming) => {
 		const line = typeof until === "string" ? t("comingLine", at, until) : t("snoozedUntil", at);
-		// What an agent put off, the reader may put off for longer; what they did themselves, they may end.
-		const end = (name: string) =>
-			typeof until === "string"
-				? snoozing({ work, session: about?.asked.session, ...(about && { request: about.asked.request }) }, name)
-				: waking(until, name);
+		// What they put off themselves, they may end.
+		const end = (name: string) => (typeof until === "string" ? null : waking(until, name));
 		if (about !== undefined) return question(about, { line, end: end(work?.title ?? about.asked.asker) });
 		if (thread === undefined) return null;
 		return (
@@ -184,7 +172,6 @@ function Ready({
 				line={line === undefined ? t("failed") : words.line(line)}
 				mark={line?.kind === "long" ? CALLS : BROKEN}
 				name={work?.title}
-				end={snoozing({ work, session: thread.session }, work?.title ?? thread.name)}
 				settle={undefined}
 				settling={false}
 				since={thread.since}
@@ -207,11 +194,7 @@ function Ready({
 		const row = (way: Pick<Parameters<typeof Row>[0], "href" | "onOpen" | "open">) => (
 			<Row
 				{...way}
-				end={
-					quietly === undefined
-						? snoozing({ work, session: one.session, request: one.request }, work?.title ?? one.asker)
-						: quietly.end
-				}
+				end={quietly?.end}
 				line={quietly?.line ?? need(about)}
 				mark={quietly === undefined ? CALLS : undefined}
 				name={work?.title ?? one.asker}
@@ -261,29 +244,6 @@ function Ready({
 					{failed.map(trouble)}
 					{long.map(trouble)}
 				</section>
-			)}
-			{news.length === 0 ? null : (
-				<Section
-					end={
-						plan && (
-							<Button
-								data-your-move-seen=""
-								density="compact"
-								disabled={action.pending}
-								hierarchy="tertiary"
-								onClick={() => void action.run((ctx) => plan.seen({ upTo: news.at(-1)!.at }, ctx))}
-							>
-								{t("seen")}
-							</Button>
-						)
-					}
-					part="news"
-					title={t("since")}
-				>
-					{news.map(({ work, at }) => (
-						<WorkRow finishedAt={at} key={work.id} names={names} plan={plan} work={work} />
-					))}
-				</Section>
 			)}
 			{coming.length === 0 ? null : (
 				<Section part="coming" title={t("comingUp")}>

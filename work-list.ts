@@ -2,7 +2,7 @@
 // list and leaves the given one as it was; a refusal is an error whose words say what to do.
 
 import { type EpochMs, invalid, type RequestId, type SessionId } from "@earendil-works/pi-roam/v1";
-import { type News, type Said, type Standing, WORK_MAX, type Work, type WorkChange } from "./contract.ts";
+import { type Said, type Standing, WORK_MAX, type Work, type WorkChange } from "./contract.ts";
 
 type WorkList = readonly Work[];
 
@@ -61,19 +61,6 @@ export function afterAnswer(
 		work.questions.includes(question)
 			? { ...withoutQuestion(work, question), standing: afterVerdict(work.standing, answer, at) }
 			: work,
-	);
-}
-
-/** How many news are kept. */
-const NEWS_MAX = 200;
-
-/** `news` after an agent changed `before` to `after`: with what that finished. */
-export function withNews(news: readonly News[], before: WorkList, after: WorkList, at: EpochMs): News[] {
-	const isFinished = (one: Work | undefined) => one?.standing.kind === "in-use" || one?.standing.kind === "done";
-	const finished = after.filter((one) => isFinished(one) && !isFinished(before.find(({ id }) => id === one.id)));
-	const now = new Set(finished.map(({ id }) => id));
-	return [...news.filter(({ work }) => !now.has(work)), ...finished.map(({ id }) => ({ work: id, at }))].slice(
-		-NEWS_MAX,
 	);
 }
 

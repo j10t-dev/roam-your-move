@@ -72,7 +72,7 @@ const PLACE = ["children", "info"] as const;
 const INFO = ["info"] as const;
 const SESSION = ["session"] as const;
 const NO_READ = [] as const;
-const LIST = ["work", "later", "news", "seenUpTo", "snoozes", "said", "doings"] as const;
+const LIST = ["work", "later", "snoozes", "said", "doings"] as const;
 
 /** The place whose threads the chat `session` lists: the nearest at or above its workspace with Your move. */
 export function usePlace(session: SessionId): PlaceHold {
@@ -130,7 +130,7 @@ export function usePartsWith({ rows, error, retry }: AskedHold, { place, list }:
 			coordinator?.session,
 			held.held.data.doings,
 		);
-		const { work, later, snoozes, said, news, seenUpTo } = held.held.data;
+		const { work, later, snoozes, said } = held.held.data;
 		const aboutWork = new Set(work.flatMap(({ questions }) => questions));
 		const here = rows.filter((view) => {
 			const from = view.conversation?.session ?? view.workspace;
@@ -146,8 +146,6 @@ export function usePartsWith({ rows, error, retry }: AskedHold, { place, list }:
 				later,
 				snoozes,
 				said,
-				news,
-				seenUpTo,
 			},
 			now,
 		);

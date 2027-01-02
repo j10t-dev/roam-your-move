@@ -32,6 +32,7 @@ import {
 	SAYS_READY,
 	say,
 	settleAll,
+	snoozeFor,
 	startWork,
 	threadsIn,
 	type World,
@@ -452,10 +453,9 @@ describe("the work", () => {
 		assert.equal(await browser.evaluate(`document.querySelector('${quiet} a') !== null`), true);
 
 		// The reader may put it off for longer than its agent did.
-		await browser.click(quiet + " [data-your-move-snooze]");
-		await browser.click("[data-your-move-snooze-time=monday], [data-your-move-snooze-time=tomorrow]");
+		await snoozeFor(world, { place: at.place, list }, { kind: "work", id: "fit" }, 24);
 		await browser.wait(`document.querySelector('${quiet}')?.textContent.startsWith("Fit checkSnoozed until")`);
-		await browser.click(quiet + " [data-your-move-wake]");
+		await browser.click(`${quiet} [data-your-move-wake]`);
 		await browser.wait(`document.querySelector('${quiet}')?.textContent.startsWith("Fit checkAbout")`);
 
 		await say(world, at.done, "Is it printed?", "It is printed.");
@@ -591,13 +591,12 @@ describe("the work", () => {
 		await number(1);
 		await browser.click(CHIP);
 
-		await browser.click(`${row(at.done)} [data-your-move-snooze]`);
-		await browser.click("[data-your-move-snooze-time=tomorrow]");
+		await snoozeFor(world, { place: at.place, list }, { kind: "work", id: "tablets" }, 24);
 
 		await summary("Nothing needs you");
 		await number(0);
 		const quiet = `document.querySelector('[data-your-move-part="coming"] [data-your-move-work="tablets"]')`;
-		await browser.wait(`${quiet}?.textContent === "TabletsSnoozed until tomorrow 09:00Wake now"`);
+		await browser.wait(`${quiet}?.textContent.startsWith("TabletsSnoozed until")`);
 		await say(world, at.done, "Go on", "It is snoozed true");
 		await number(0);
 		assert.equal(await browser.evaluate(`document.querySelectorAll('[data-your-move-work="tablets"]').length`), 1);
@@ -611,20 +610,19 @@ describe("the work", () => {
 	it("GIVEN a failed thread, on a phone WHEN the person snoozes it THEN it is quiet and says until when", async () => {
 		await browser.size(PHONE);
 		const at = await workshop(world, [], "fails");
-		await addYourMove(world, at.place);
+		const list = await addYourMove(world, at.place);
 		await say(world, at.done, "Do it", "no_model");
 		await openChat(at.coordinator);
 		await number(1);
 		await browser.click(CHIP);
 
-		await browser.click(`${row(at.done)} [data-your-move-snooze]`);
-		await browser.click("[data-your-move-snooze-time=hour]");
+		await snoozeFor(world, { place: at.place, list }, { kind: "chat", session: at.done }, 1);
 
 		await number(0);
 		await browser.wait(`${SAID(at.done)}.startsWith("Choose a shelf|Snoozed until ")`);
 	});
 
-	it("GIVEN work an agent finished and work that waits for other WHEN the list opens THEN the first is news until it is seen, and the other stands under what it waits for", async () => {
+	it("GIVEN work an agent finished and work that waits for other WHEN the list opens THEN the first stands under what is in use and nowhere above, and the other stands under what it waits for", async () => {
 		const finish = callAnswer("codemode", {
 			code: [
 				"const { change } = { change: tools.j10t__your_move__list__change };",
@@ -641,8 +639,9 @@ describe("the work", () => {
 		await openChat(at.coordinator);
 		await browser.click(CHIP);
 
-		const news = `document.querySelector('[data-your-move-part="news"] [data-your-move-work="lid"]')`;
-		await browser.wait(`/^✓LidKeeps dust out\\d\\d:\\d\\d$/.test(${news}?.textContent)`);
+		const lid = `document.querySelector('[data-your-move-part="in-use"] [data-your-move-work="lid"]')`;
+		await browser.wait(`${lid}?.textContent === "LidKeeps dust out"`);
+		assert.equal(await browser.evaluate(`document.querySelectorAll('[data-your-move-work="lid"]').length`), 1);
 		await browser.wait(
 			`document.querySelector('[data-your-move-waits="photo"]')?.textContent === "↳Photo waits for this"`,
 		);
@@ -650,13 +649,6 @@ describe("the work", () => {
 			plan.change({ id: "paint", chats: [at.done] }, ctx),
 		);
 		await browser.wait(`${workRow("paint")}?.textContent === "PaintMixing the colour3 of 5"`);
-
-		await browser.click("[data-your-move-seen]");
-
-		await browser.wait(`${news} === null`);
-		await browser.wait(
-			`document.querySelector('[data-your-move-part="in-use"] [data-your-move-work="lid"]') !== null`,
-		);
 	});
 
 	it("GIVEN a thread that Coordinator has a line of WHEN the list opens THEN its work shows what its agent says of it, and none of a message to it", async () => {

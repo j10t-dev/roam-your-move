@@ -10,6 +10,7 @@ import {
 	type Ctx,
 	BACKGROUND_CONTEXT as context,
 	epochNow,
+	epochOf,
 	idOf,
 	type KindName,
 	MyMarks,
@@ -44,7 +45,7 @@ import {
 	testModelProvider,
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
-import { type YourMoveId, YourMoveKind } from "../contract.ts";
+import { type SnoozeOf, type YourMoveId, YourMoveKind } from "../contract.ts";
 import { type CoordinatorId, CoordinatorKind, type ThreadNote } from "../coordinator-contract/contract.ts";
 import { settle } from "../settled.ts";
 
@@ -173,6 +174,17 @@ export function withWork<T>(
 }
 type WorkPlan = NonNullable<ReturnType<typeof planOf>>;
 const planOf = (held: Reference<typeof YourMoveKind.contract>) => withTicks(held, "plan");
+
+/** Has the person put `of` off for so many hours, as "Later" on a question does. */
+export function snoozeFor(
+	world: World,
+	at: { readonly place: WorkspaceId; readonly list: YourMoveId },
+	of: SnoozeOf,
+	hours: number,
+): Promise<unknown> {
+	const until = epochOf(epochNow() + hours * 3_600_000);
+	return withWork(world, at, (plan, ctx) => plan.snooze({ of, until }, ctx));
+}
 
 /** What `session` asks the owner. */
 export function questionOf(world: World, session: SessionId): Promise<RequestId> {
