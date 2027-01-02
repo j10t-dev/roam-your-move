@@ -113,7 +113,7 @@ export function serveTells(host: FacetHost<PiRoamPrincipal>): Tells {
 
 /** What the coordinator reads of work the person added. */
 export function addedText({ id, title }: Pick<Work, "id" | "title">): string {
-	return `The person added "${title}" to Your move (id: ${id}). Nobody is on it yet; they read there that you have it.`;
+	return `The person added "${title}" to Your move (id: ${id}). Nobody is on it yet; they read there that you have it. Take it at once: give it a thread or do it yourself, add that chat to its \`chats\`, and write in its note what it is for. If nobody can begin, say what it waits for.`;
 }
 
 /** What the coordinator reads of a new order; `undefined`: it is as it was. */
@@ -125,7 +125,7 @@ export function orderText(before: readonly Work[], now: readonly Work[]): string
 	const same = order.map(({ id }) => id).filter((id) => wasThere.has(id));
 	if (same.every((id, at) => id === old[at])) return undefined;
 	const first = order.slice(0, NAMED).map(({ title, id }, at) => `${at + 1}. ${title} (${id})`);
-	return `The person changed the order of the work in Your move. It begins now with:\n${first.join("\n")}`;
+	return `The person changed the order of the work in Your move. What comes first is done first: begin it if nobody is on it. It begins now with:\n${first.join("\n")}`;
 }
 
 const isToDo = ({ standing }: Work) => standing.kind === "open" || standing.kind === "waiting";

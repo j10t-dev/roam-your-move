@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Work } from "../contract.ts";
 import { isShort, purposeOf } from "../progress.ts";
-import { orderText } from "../tell.ts";
+import { addedText, orderText } from "../tell.ts";
 
 const work = (id: string, kind: "open" | "parked" = "open"): Work => ({
 	id,
@@ -19,7 +19,7 @@ describe("a new order of the work", () => {
 
 	it("GIVEN work moved to the top WHEN told THEN it names what comes first", () => {
 		const text = orderText(before, [work("c"), work("a"), work("b")]);
-		assert.match(text ?? "", /1\. C \(c\)\n2\. A \(a\)\n3\. B \(b\)/);
+		assert.match(text ?? "", /begin it if nobody is on it.*\n1\. C \(c\)\n2\. A \(a\)\n3\. B \(b\)/);
 	});
 
 	for (const { what, now } of [
@@ -30,6 +30,10 @@ describe("a new order of the work", () => {
 		it(`GIVEN work ${what} WHEN told THEN there is nothing to say`, () => {
 			assert.equal(orderText(before, now), undefined);
 		});
+});
+
+it("GIVEN work the person added WHEN told THEN it says what to do with it, as no prompt does", () => {
+	assert.match(addedText(work("a")), /"A".+\(id: a\).+Take it at once.+`chats`.+say what it waits for/);
 });
 
 describe("what stands under a name", () => {

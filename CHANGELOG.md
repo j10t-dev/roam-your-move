@@ -1,3 +1,10 @@
+## [0.18.2]
+
+### Changed
+
+- What agents are told is a third shorter. How a row's widget has to be stands at `change`'s `shows`, and what a coordinator does with
+  added work or a new order in the message that tells it.
+
 ## [0.18.1]
 
 ### Fixed

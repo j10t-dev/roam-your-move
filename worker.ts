@@ -149,8 +149,12 @@ function changeTool(list: HeldThing<typeof YourMoveKind>) {
 			"the person uses for it. `standing`: open; in-use once it is live and the person is to judge it; done; parked " +
 			"when they put it off. `waitsFor` holds it until that is there: the id of other work, where it is that. `chats`: the sessions that do it, all of them. " +
 			"`question`: a request id from `ask` that is about this work, where the list doesn't know it. `before` " +
-			"or `after` another's id moves it. `shows`: the id of a widget you made, which stands in the opened row, where the " +
-			"work is a thing they can see or press; `null` takes it away. `for`: the id of the one workspace it is made for, which its row then says; `null`: for all. " +
+			"or `after` another's id moves it. `shows`: the id of a widget you made, which stands in the opened row, where the work is a thing they can see or press; `null` takes it away. " +
+			'Make it either a short film of pictures, which plays once by itself and rests on its last picture, with a line on what it is and "Play again" under it, ' +
+			"or something to press that answers right there. What can be pressed has an edge and a fill, and a picture shows no buttons. With less motion set " +
+			"(prefers-reduced-motion) the last picture stands at once. It says how high what is in it is, from 60 to 640, at the start and when that changes: " +
+			'parent.postMessage({ channel: "j10t.your-move", kind: "height", height: document.body.offsetHeight }, "*"), never the scrollHeight of the page, which is ' +
+			"never less than the frame. `for`: the id of the one workspace it is made for, which its row then says; `null`: for all, as for what helps in several. " +
 			"The person's \"It's good\" makes it done by itself. Answers `{}`.",
 		parameters: WorkChange,
 		structuredOutputSchema: obj({}),
