@@ -1,3 +1,10 @@
+## [0.20.0]
+
+### Added
+
+- A row that asks you something says roughly how much: one to three of three small squares are filled, under the name of its workspace. The agent
+  that asks says it, with `size`. Where none did, there are no squares.
+
 ## [0.19.1]
 
 ### Fixed

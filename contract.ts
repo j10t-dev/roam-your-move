@@ -96,6 +96,11 @@ export const Step = obj({ doing: oneOf(...DOINGS), at: EpochMs, note: opt(SaidLi
 /** See `Step`. */
 export type Step = Static<typeof Step>;
 
+/** How much a question asks of the person: 1 little, 3 much. */
+export const Size = union([lit(1), lit(2), lit(3)]);
+/** See `Size`. */
+export type Size = Static<typeof Size>;
+
 /** What has to be so before a question can be acted on, as "Plate F is printed". */
 export const Until = str({ min: 1, max: 80 });
 /** A question the person can't act on yet. */
@@ -140,6 +145,8 @@ export const WorkChange = obj({
 	chats: opt(arr(SessionId, { max: CHATS_MAX })),
 	/** A question that is about this, and then about no other work. */
 	question: opt(Question),
+	/** How much `question` asks of the person. */
+	size: opt(Size),
 	/** A widget that shows the thing once its row is opened; `null`: none any more. */
 	shows: opt(union([ThingId, nul()])),
 	/** The one workspace it is made for; `null`: for all. */
@@ -180,9 +187,9 @@ export const YourMoveView = yourMovePlugin.view("page");
 
 /** Your move in a place. open-tabs knows the kind by this name: tell it before it is renamed. */
 export const YourMoveKind = yourMovePlugin.thing("list", {
-	// Version 1 held nothing, 2 no doings, 3 no questions for later, 4 no time of a doing, 5 no answers, 6 no snoozes, 7 no news, 8 had them, 9 no ranks and nothing told, 10 no `wantAtWork`, 12 not whom work is for. Nothing but this plugin holds the kind, so none is
+	// Version 1 held nothing, 2 no doings, 3 no questions for later, 4 no time of a doing, 5 no answers, 6 no snoozes, 7 no news, 8 had them, 9 no ranks and nothing told, 10 no `wantAtWork`, 12 not whom work is for, 13 no sizes. Nothing but this plugin holds the kind, so none is
 	// served to older holders.
-	version: 13,
+	version: 14,
 	// One in a place. It is beside the chats below that place, so a chat itself can't have one.
 	override: true,
 	appliesOnlyBelow: true,
@@ -204,6 +211,8 @@ export const YourMoveKind = yourMovePlugin.thing("list", {
 		shows: map(Shown),
 		/** The one workspace a piece of work is made for, by its id. What is for all isn't in it. */
 		madeFor: map(WorkspaceId),
+		/** How much each open question asks of the person, by its id, where its agent said so; some may be over. */
+		sizes: map(Size),
 		/** What the chats beside it were last seen doing, and when. */
 		doings: map(Step),
 	},
@@ -239,7 +248,7 @@ export const YourMoveKind = yourMovePlugin.thing("list", {
 	ticks: {
 		read: {
 			label: messages.message("tickRead"),
-			gives: ["work", "later", "ranks", "snoozes", "said", "told", "shows", "madeFor", "doings"],
+			gives: ["work", "later", "ranks", "snoozes", "said", "told", "shows", "madeFor", "sizes", "doings"],
 			atLeast: viewer,
 		},
 		plan: {

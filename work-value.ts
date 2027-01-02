@@ -1,5 +1,5 @@
 import { arr, map, num, WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { Later, Question, Said, SaidLine, Shown, Snooze, Work, WorkId, YourMoveKind } from "./contract.ts";
+import { Later, Question, Said, SaidLine, Shown, Size, Snooze, Work, WorkId, YourMoveKind } from "./contract.ts";
 import { yourMovePlugin } from "./plugin.ts";
 
 /** A list's work as stored, in its order. */
@@ -61,5 +61,12 @@ export const SaidLinesValue = yourMovePlugin.thingValue(YourMoveKind, "said-line
 export const MadeForValue = yourMovePlugin.thingValue(YourMoveKind, "made-for", {
 	version: 1,
 	schema: map(WorkspaceId),
+	empty: {},
+});
+
+/** How much each question about the work of a list asks of the person, by its id. Some may be over. */
+export const SizesValue = yourMovePlugin.thingValue(YourMoveKind, "sizes", {
+	version: 1,
+	schema: map(Size),
 	empty: {},
 });

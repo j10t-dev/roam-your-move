@@ -22,7 +22,7 @@ import { withLater, withoutLater } from "./later.ts";
 import { SaidLines, serveSaidLines } from "./said-lines.ts";
 import { withoutSnooze, withSnooze } from "./snooze.ts";
 import { serveTells } from "./tell.ts";
-import { withAbout, withChange, withoutWork, withQuestion } from "./work-list.ts";
+import { sizesOfAsked, withAbout, withChange, withoutWork, withQuestion } from "./work-list.ts";
 import { checkWorkspace, isOpen, lookAt, shownAt } from "./work-now.ts";
 import {
 	LaterValue,
@@ -31,6 +31,7 @@ import {
 	SaidLinesValue,
 	SaidValue,
 	ShowsValue,
+	SizesValue,
 	SnoozesValue,
 	ToldValue,
 	TriesValue,
@@ -58,6 +59,7 @@ export default defineFacet((host) => {
 			ToldValue,
 			ShowsValue,
 			MadeForValue,
+			SizesValue,
 			SaidLinesValue,
 		],
 		implement: ({ thing, caller, self }) => {
@@ -68,6 +70,7 @@ export default defineFacet((host) => {
 			const snoozes = SnoozesValue.at(self, thing);
 			const shows = ShowsValue.at(self, thing);
 			const madeFor = MadeForValue.at(self, thing);
+			const sizes = SizesValue.at(self, thing);
 			const told = ToldValue.at(self, thing);
 			const lines = SaidLinesValue.at(self, thing);
 			const ranks = RanksValue.at(self, thing);
@@ -90,10 +93,11 @@ export default defineFacet((host) => {
 				told: () => told.value,
 				shows: () => shows.value,
 				madeFor: () => madeFor.value,
+				sizes: () => sizes.value,
 				doings: () => self.derive([seen.doings, lines.value], ([doings, said]) => withLines(doings, said)),
 				change: async (change, ctx) => {
 					const before = work.value.value;
-					const { id, shows: widget, for: workspace } = change;
+					const { id, shows: widget, for: workspace, question, size } = change;
 					// What can be refused comes first: then nothing of the work has changed.
 					const shown = widget == null ? widget : await withRoot((root) => shownAt(widget, root), ctx);
 					if (workspace != null) await withRoot((root) => checkWorkspace(workspace, root), ctx);
@@ -102,6 +106,8 @@ export default defineFacet((host) => {
 						await shows.update((now) => withAbout(now, { id, value: shown }, work.value.value), ctx);
 					if (workspace !== undefined)
 						await madeFor.update((now) => withAbout(now, { id, value: workspace }, work.value.value), ctx);
+					if (question !== undefined && size !== undefined)
+						await sizes.update((now) => sizesOfAsked({ ...now, [question]: size }, work.value.value), ctx);
 					// An agent that adds or moves work is the one who knows of it.
 					if (by === "agent") return null;
 					const added = work.value.value.find((work) => work.id === id);
@@ -123,6 +129,7 @@ export default defineFacet((host) => {
 					// Other work may get the same id.
 					await shows.update((now) => withAbout(now, { id, value: null }, work.value.value), ctx);
 					await madeFor.update((now) => withAbout(now, { id, value: null }, work.value.value), ctx);
+					await sizes.update((now) => sizesOfAsked(now, work.value.value), ctx);
 					return null;
 				},
 				asked: async ({ session, question, isTry }, ctx) => {

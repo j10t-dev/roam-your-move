@@ -99,6 +99,7 @@ export function QuestionRow({
 			mark={quiet === undefined ? CALLS : undefined}
 			name={work?.title ?? one.asker}
 			session={one.session}
+			size={quiet === undefined ? part?.sizes[one.request] : undefined}
 			where={where}
 			work={work?.id}
 		/>

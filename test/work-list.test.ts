@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { epochOf, type RequestId, type SessionId } from "@earendil-works/pi-roam/v1";
 import type { Work } from "../contract.ts";
-import { afterAnswer, withChange, withoutWork, withQuestion } from "../work-list.ts";
+import { afterAnswer, sizesOfAsked, withChange, withoutWork, withQuestion } from "../work-list.ts";
 
 const AT = epochOf(1_000);
 const BY = { by: "agent", at: AT } as const;
@@ -85,6 +85,12 @@ describe("changing the work", () => {
 });
 
 describe("a question about the work", () => {
+	it("GIVEN sizes of a question that stands and of one that is over WHEN the list is gone through THEN only the first is kept", () => {
+		const list = [work("a", { questions: [ASKED] }), work("b")];
+
+		assert.deepEqual(sizesOfAsked({ [ASKED]: 2, over: 3 }, list), { [ASKED]: 2 });
+	});
+
 	it("GIVEN a chat with one piece of work left WHEN it asks THEN the question is about that", () => {
 		const list = [work("old", { chats: [CHAT], standing: DONE }), work("new", { chats: [CHAT] })];
 

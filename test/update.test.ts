@@ -21,11 +21,11 @@ const REPOSITORY = "https://github.com/j10t-dev/roam-your-move";
 const VERSION_0_1 = { repository: REPOSITORY, commit: "1149d0b3fac800b646ac8776496a4c119409e381" };
 /** A version that let a list be added to a single chat. */
 const VERSION_0_2_0 = { repository: REPOSITORY, commit: "30f7464ae3256896ed60585b02c68faa2d64d209" };
-/** The last version whose work was for no one workspace. */
-const VERSION_0_16_1 = { repository: REPOSITORY, commit: "e20baacbd656a910a2274bd2e1a5ad07cfb55189" };
+/** The last version in which no question had a size. */
+const VERSION_0_19_0 = { repository: REPOSITORY, commit: "7acecad179441393eb4caf77d0ccd0527e424e36" };
 
 it("GIVEN a list with work in an order, some of it in use WHEN the plugin is updated THEN all of it is there, as it was", async () => {
-	await updatedFrom(VERSION_0_16_1, async ({ world, page, update }) => {
+	await updatedFrom(VERSION_0_19_0, async ({ world, page, update }) => {
 		const code = [
 			"const { j10t__your_move__list__change: change } = tools;",
 			"await change({ id: 'sign', title: 'Sign' });",

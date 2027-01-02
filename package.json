@@ -1,6 +1,6 @@
 {
 	"name": "j10t-your-move",
-	"version": "0.19.1",
+	"version": "0.20.0",
 	"description": "One list beside the chat of what needs you and of the work in its order, and a creature for each thread in the sidebar.",
 	"keywords": [
 		"pi-roam-plugin"

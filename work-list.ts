@@ -2,7 +2,7 @@
 // list and leaves the given one as it was; a refusal is an error whose words say what to do.
 
 import { type EpochMs, invalid, type RequestId, type SessionId } from "@earendil-works/pi-roam/v1";
-import { type Said, type Standing, WORK_MAX, type Work, type WorkChange } from "./contract.ts";
+import { type Said, type Size, type Standing, WORK_MAX, type Work, type WorkChange } from "./contract.ts";
 import { isShort, purposeOf, SHORT_WORDS } from "./progress.ts";
 
 type WorkList = readonly Work[];
@@ -18,6 +18,8 @@ export function withChange(list: WorkList, change: WorkChange, { by, at }: { by:
 		if (title === undefined) throw refusal(`work "${id}" is new: give it a title, the name the person uses for it`);
 		if (list.length >= WORK_MAX) throw refusal(`the list is full (${WORK_MAX}): remove work that is long done`);
 	}
+	if (change.size !== undefined && change.question === undefined)
+		throw refusal("a size is of a question: give the question too, by the request id `ask` answered");
 	// The person reads it under the name. Their own notes are theirs.
 	if (by === "agent" && change.note !== undefined && !isShort(purposeOf(change.note)))
 		throw refusal(
@@ -57,6 +59,12 @@ export function withAbout<T>(
 ): Record<string, T> {
 	const others = Object.entries(kept).filter(([other]) => other !== id && list.some((work) => work.id === other));
 	return Object.fromEntries(value === null ? others : [...others, [id, value]]);
+}
+
+/** The `sizes` of the questions that are still asked about work in `list`. */
+export function sizesOfAsked(sizes: Readonly<Record<string, Size>>, list: WorkList): Record<string, Size> {
+	const asked = new Set<string>(list.flatMap(({ questions }) => questions));
+	return Object.fromEntries(Object.entries(sizes).filter(([question]) => asked.has(question)));
 }
 
 /** `list` without `id`. */

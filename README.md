@@ -98,6 +98,10 @@ A question belongs to the one piece of work its thread still does. If it does se
 work in use, the answer **It's good** makes it done and **Something's not right** makes it open again. The server does this, so
 no page has to be open.
 
+**How much a question asks:** one to three small squares at the end of its row, under the workspace. Its agent says it as it asks
+(`change({ id, question, size })`): 1 for a look and a press, 2 for a few picks or steps, 3 for a long sitting, real money or work
+with your hands. It is the agent's judgement, so it is never put in minutes, and where none said it there are no squares.
+
 **Who a thing is for:** work made for one other workspace says so under its row, with that workspace's creature awake ("For 3D
 printing"). Its agent says it (`change({ id, for })`); it is never guessed. In that workspace's own list there is no such line,
 nor for anyone who may not see that workspace.

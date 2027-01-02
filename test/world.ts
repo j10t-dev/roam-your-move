@@ -289,6 +289,16 @@ export function askingForLater(question: string, choices: readonly string[] = ["
 	return callAnswer("codemode", { code });
 }
 
+/** A thread's answer that asks the owner something about the work `id`, and says how much it asks of them. */
+export function askingWithSize(question: string, { id, size }: { readonly id: string; readonly size: number }): string {
+	const code = [
+		`const { request } = await tools.pi__things__workspace__ask(${JSON.stringify({ question, choices: ["Yes", "No"] })});`,
+		`await tools.j10t__your_move__list__change({ id: ${JSON.stringify(id)}, question: request, size: ${size} });`,
+		"return 'Asked.';",
+	].join("\n");
+	return callAnswer("codemode", { code });
+}
+
 /** The same thread's answer once the owner can act on it. */
 export const SAYS_READY = callAnswer("codemode", {
 	code: "await tools.j10t__your_move__list__ready({ question: load('asked') }); return 'Said so.';",

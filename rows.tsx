@@ -6,6 +6,7 @@ import type { EpochMs, SessionId } from "@earendil-works/pi-roam/v1";
 import { useLinks, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { ReactNode } from "react";
+import type { Size } from "./contract.ts";
 import type { ChatLooks, Doing } from "./creature.ts";
 import { CreaturePicture } from "./creature-picture.tsx";
 import { goAlongTo } from "./follow.ts";
@@ -35,6 +36,7 @@ export function Row({
 	open = false,
 	onOpen,
 	href,
+	size,
 	where,
 	end,
 }: {
@@ -51,15 +53,26 @@ export function Row({
 	readonly onOpen?: (() => void) | undefined;
 	/** Where in its thread the row leads. */
 	readonly href?: string | undefined;
+	/** How much it asks of the reader. */
+	readonly size?: Size | undefined;
 	/** The workspace it is from. Not said where its creature stands. */
 	readonly where?: string | undefined;
 	readonly end?: ReactNode;
 }) {
 	const links = useLinks();
-	const from =
+	const workspace =
 		where === undefined || mark?.kind === "working" ? null : (
 			<span className={styles.where} data-your-move-where="">
 				{where}
+			</span>
+		);
+	const from =
+		size === undefined ? (
+			workspace
+		) : (
+			<span className={styles.sized}>
+				{workspace}
+				<SizeSquares size={size} />
 			</span>
 		);
 	const inside = (
@@ -107,6 +120,20 @@ export function Row({
 			{end}
 			{end ? from : null}
 		</div>
+	);
+}
+
+const SIZE_WORDS = { 1: "small", 2: "medium", 3: "big" } as const satisfies Record<Size, string>;
+
+function SizeSquares({ size }: { readonly size: Size }) {
+	const { t } = useMessages(messages);
+	const words = t(SIZE_WORDS[size]);
+	return (
+		<span aria-label={words} className={styles.size} data-your-move-size="" role="img" title={words}>
+			{[1, 2, 3].map((square) => (
+				<i data-filled={square <= size ? "" : undefined} key={square} />
+			))}
+		</span>
 	);
 }
 

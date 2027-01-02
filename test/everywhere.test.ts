@@ -19,12 +19,15 @@ import {
 	addYourMove,
 	answerQuestionOf,
 	asking,
+	askingWithSize,
 	newSession,
 	plainWorkspace,
 	pluginFolders,
+	questionOf,
 	removeWorkspaces,
 	say,
 	snoozeFor,
+	threadsIn,
 	type Workshop,
 	type World,
 	withWork,
@@ -256,6 +259,61 @@ it("GIVEN work for another workspace WHEN its chat fails, and the person snoozes
 	await isSaidIn("yours");
 	await snoozeFor(world, { place: at.place, list }, { kind: "work", id: "ring" }, 1);
 	await isSaidIn("coming");
+});
+
+it("GIVEN three that ask, two of which say how much WHEN the list opens THEN those two have as many of three squares filled, and the third has none", async () => {
+	const at = await workshop(world, []);
+	const list = await addYourMove(world, at.place);
+	const [lid, oven, hook] = await threadsIn(world, at.place, [
+		{ name: "Lid", answers: [askingWithSize("Pick the lid", { id: "lid", size: 1 }), "I asked."] },
+		{ name: "Oven", answers: [askingWithSize("Buy the oven", { id: "oven", size: 3 }), "I asked."] },
+		{ name: "Hook", answers: [asking("Pick the hook"), "I asked."] },
+	]);
+	await withWork(world, { place: at.place, list }, async (plan, ctx) => {
+		await plan.change({ id: "lid", title: "Lid", chats: [lid!] }, ctx);
+		await plan.change({ id: "oven", title: "Oven", chats: [oven!] }, ctx);
+		await plan.change({ id: "hook", title: "Hook", chats: [hook!] }, ctx);
+	});
+	for (const thread of [lid!, oven!, hook!]) await say(world, thread, "Do it", "I asked.");
+	await page.open(`/at/w/${at.coordinator}?app=pi.coding.app`);
+
+	await browser.click(TOP);
+
+	const sizeIn = (row: string) =>
+		`[...${row}.querySelectorAll("[data-your-move-size]")].map((size) => size.getAttribute("aria-label") + size.querySelectorAll("[data-filled]").length + "/" + size.children.length).join()`;
+	const ROWS = `[...document.querySelectorAll('[data-your-move-part="yours"] [data-your-move-row]')]`;
+	await browser.wait(
+		`${ROWS}.map((row) => row.dataset.yourMoveWork + " " + ${sizeIn("row")}).join("|") === "lid Small1/3|oven Big3/3|hook "`,
+	);
+});
+
+it("GIVEN a size WHEN it comes without the question it is of THEN it is refused, and says what is missing", async () => {
+	const { at, first } = await twoWorkspaces(world);
+	const question = await questionOf(world, at.done);
+
+	await withWork(world, { place: at.place, list: first }, async (plan, ctx) => {
+		await assert.rejects(plan.change({ id: "asks", title: "Better", size: 2 }, ctx), /give the question/);
+		assert.equal((await plan.look({}, ctx))[0]?.title, "Asks");
+		await plan.change({ id: "asks", question, size: 2 }, ctx);
+	});
+});
+
+it("GIVEN a question with a size WHEN its work is removed THEN the question stands on without one", async () => {
+	const { at, first } = await twoWorkspaces(world);
+	const question = await questionOf(world, at.done);
+	await withWork(world, { place: at.place, list: first }, (plan, ctx) =>
+		plan.change({ id: "asks", question, size: 2 }, ctx),
+	);
+	await page.open(`/at/w/${at.coordinator}?app=pi.coding.app`);
+	await browser.click(TOP);
+	const SIZES = `document.querySelectorAll('[data-your-move-part="yours"] [data-your-move-size]').length`;
+	await browser.wait(`${SIZES} === 1`);
+
+	await withWork(world, { place: at.place, list: first }, (plan, ctx) => plan.remove({ id: "asks" }, ctx));
+
+	await browser.wait(`${SIZES} === 0`);
+	const row = `document.querySelector('[data-your-move-part="yours"]')?.textContent`;
+	assert.match(String(await browser.evaluate(row)), /Which lid\?Workshop/);
 });
 
 it("GIVEN what is no workspace WHEN work is said to be for it THEN that is refused, and nothing of the work changes", async () => {
