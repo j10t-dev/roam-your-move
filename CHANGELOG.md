@@ -1,3 +1,11 @@
+## [0.16.0]
+
+### Added
+
+- A chat that gives out the work can ask to be woken while too few others are at it: `want_at_work({ threads: 6 })`. It hears
+  how many work and which open work has nobody on it, once that has held for ten minutes, then every 15 minutes for as long as it
+  holds. No model looks. It is quiet while Claude's five hours are used up, as far as Plan usage says.
+
 ## [0.15.0]
 
 ### Added

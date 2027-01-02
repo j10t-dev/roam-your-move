@@ -9,6 +9,7 @@ import {
 	EpochMs,
 	editor,
 	type IdOf,
+	int,
 	lit,
 	map,
 	method,
@@ -159,9 +160,9 @@ export const YourMoveView = yourMovePlugin.view("page");
 
 /** Your move in a place. open-tabs knows the kind by this name: tell it before it is renamed. */
 export const YourMoveKind = yourMovePlugin.thing("list", {
-	// Version 1 held nothing, 2 no doings, 3 no questions for later, 4 no time of a doing, 5 no answers, 6 no snoozes, 7 no news, 8 had them, 9 no ranks and nothing told. Nothing but this plugin holds the kind, so none is
+	// Version 1 held nothing, 2 no doings, 3 no questions for later, 4 no time of a doing, 5 no answers, 6 no snoozes, 7 no news, 8 had them, 9 no ranks and nothing told, 10 no `wantAtWork`. Nothing but this plugin holds the kind, so none is
 	// served to older holders.
-	version: 10,
+	version: 11,
 	// One in a place. It is beside the chats below that place, so a chat itself can't have one.
 	override: true,
 	appliesOnlyBelow: true,
@@ -206,6 +207,8 @@ export const YourMoveKind = yourMovePlugin.thing("list", {
 		noteLine: method(obj({ line: str({ max: 300 }) })),
 		/** Notes that the agent that calls it took a step, and what it is doing. */
 		noteDoing: method(obj({ doing: oneOf(...DOINGS) })),
+		/** Has the chat that calls it woken while fewer than `threads` others work and there is work nobody is on; 0: no more. */
+		wantAtWork: method(obj({ threads: int({ min: 0, max: 20 }) })),
 		/** All work with how it stands now. */
 		look: method(obj({}), arr(WorkNow)),
 	},
@@ -229,6 +232,7 @@ export const YourMoveKind = yourMovePlugin.thing("list", {
 				"rank",
 				"noteLine",
 				"noteDoing",
+				"wantAtWork",
 				"look",
 			],
 			atLeast: participant,

@@ -6,6 +6,7 @@ import {
 	arr,
 	defineFacet,
 	forbidden,
+	int,
 	obj,
 	type RequestId,
 	reportError,
@@ -52,7 +53,14 @@ export default defineFacet((_host, self) => {
 		if (nearest === undefined) return {};
 		return {
 			description: DESCRIPTION,
-			tools: [lookTool(nearest), changeTool(nearest), removeTool(nearest), laterTool(nearest), readyTool(nearest)],
+			tools: [
+				lookTool(nearest),
+				changeTool(nearest),
+				removeTool(nearest),
+				laterTool(nearest),
+				readyTool(nearest),
+				wantAtWorkTool(nearest),
+			],
 			hooks: [noteQuestion(nearest, here), noteDoing(nearest, agent), noteLine(nearest, agent)],
 			prompt: [{ key: "your-move", render: () => HOW_TO_ASK }],
 		};
@@ -192,6 +200,23 @@ function readyTool(list: HeldThing<typeof YourMoveKind>) {
 		structuredOutputSchema: obj({}),
 		execute: async ({ question }, _api, context) => {
 			await usable(list).ready({ question }, context);
+			return answered({});
+		},
+	});
+}
+
+function wantAtWorkTool(list: HeldThing<typeof YourMoveKind>) {
+	return defineTool({
+		name: agentTool(YourMoveKind.name, "want_at_work"),
+		description:
+			"For whoever gives out the work: wakes this chat when fewer than `threads` others here have worked for ten minutes " +
+			"while open work has nobody on it, and every 15 minutes for as long as that holds. Never while Claude's five " +
+			"hours are used up. One chat a list; 0 ends it. Answers `{}`.",
+		parameters: obj({ threads: int({ min: 0, max: 20 }) }),
+		structuredOutputSchema: obj({}),
+		scope: "main",
+		execute: async ({ threads }, _api, context) => {
+			await usable(list).wantAtWork({ threads }, context);
 			return answered({});
 		},
 	});
