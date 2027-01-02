@@ -12,7 +12,6 @@ import {
 	lit,
 	map,
 	method,
-	NO_TIME,
 	obj,
 	oneOf,
 	opt,
@@ -236,9 +235,6 @@ export const YourMoveLists = yourMovePlugin.selection("lists", {
 	depth: "below",
 	sort: [{ by: "madeAt", dir: "asc" }],
 });
-
-/** Up to when a failed thread was settled as it is: one that fails after it was settled is the person's move again. */
-export const SettledAsFailed = yourMovePlugin.mark("settled-as-failed", EpochMs, NO_TIME);
 
 /** A Your move's id. */
 export type YourMoveId = IdOf<typeof YourMoveKind>;

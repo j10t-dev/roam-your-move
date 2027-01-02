@@ -23,7 +23,7 @@ describe("whether a thread is settled", () => {
 		{ what: "one that failed after it was settled", status: row("failed"), touchedAt: AT, settled: false },
 		{
 			what: "one settled as failed",
-			status: row("failed", { "j10t.your-move.settled-as-failed": AT }),
+			status: row("failed", { "j10t.settled.settled-failed": true }),
 			touchedAt: AT,
 			settled: true,
 		},

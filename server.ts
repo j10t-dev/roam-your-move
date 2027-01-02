@@ -4,9 +4,9 @@
 // chat is doing belongs to that chat)
 
 import { defineFacet, epochNow, forbidden, invalid } from "@earendil-works/pi-roam/v1";
-import { ServerRuntime, serveMarks, serveSelections, thingServer } from "@earendil-works/pi-roam/v1/server";
+import { ServerRuntime, serveSelections, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { Answers, serveAnswers } from "./answers.ts";
-import { SettledAsFailed, YourMoveKind, YourMoveLists } from "./contract.ts";
+import { YourMoveKind, YourMoveLists } from "./contract.ts";
 import { Doings, serveDoings } from "./doings.ts";
 import { withLater, withoutLater } from "./later.ts";
 import { withoutSnooze, withSnooze } from "./snooze.ts";
@@ -15,7 +15,6 @@ import { isOpen, lookAt } from "./work-now.ts";
 import { LaterValue, SaidValue, SnoozesValue, TriesValue, WorkValue } from "./work-value.ts";
 
 export default defineFacet((host) => {
-	serveMarks(host, [SettledAsFailed]);
 	serveSelections(host, [YourMoveLists]);
 	serveAnswers(host);
 	serveDoings(host);
