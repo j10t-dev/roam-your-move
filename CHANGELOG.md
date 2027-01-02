@@ -1,3 +1,14 @@
+## [0.17.0]
+
+### Added
+
+- In the sidebar the small droid of a thread that asks you stays beside its workspace's, its face lit and its arm up, for
+  as long as the yellow "!" for its question stands. It no longer leaves as if the thread had finished.
+
+### Changed
+
+- The droids' faces are a dark shade of their own colour, no longer as black as the page behind them.
+
 ## [0.16.1]
 
 ### Fixed

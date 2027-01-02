@@ -14,7 +14,7 @@ export type RowLooks = {
 	readonly looks: Looks;
 	/** Nothing in it works. */
 	readonly isAsleep: boolean;
-	/** A child for each thread at work, while the workspace is open; `undefined`: none. */
+	/** A child for each thread that asks or is at work, while the workspace is open; `undefined`: none. */
 	readonly kids: Kids | undefined;
 };
 
@@ -35,16 +35,17 @@ export function creatureRules(place: WorkspaceId, { looks, isAsleep, kids }: Row
 		`@media (hover:hover){${row}${FOLDED}:not(:hover):not(:has(:focus-visible)) > [data-coding-fold]{opacity:0}}`,
 		// A heading among its chats, which may have the same name as another workspace.
 		`${row} [data-coding-row-name]{color:var(--semantic-color-text-primary);font-weight:600}`,
-		kids === undefined ? "" : kidsRules(place, looks, kids),
+		kids === undefined ? "" : kidsRules(place, { looks, isAsleep, kids }),
 	].join("");
 }
 
-function kidsRules(place: WorkspaceId, looks: Looks, kids: Kids): string {
+function kidsRules(place: WorkspaceId, { looks, isAsleep, kids }: RowLooks & { readonly kids: Kids }): string {
 	const row = `${rowOf(place)}:not(${FOLDED})`;
 	const more = kids.more === 0 ? "" : `+${kids.more}`;
 	// Where the first child stands in its parent's grid, whose last row is the ground of both.
 	const [right, down] = [(BODY_SIZE.width + kids.away) / 2, CREATURE_CELLS.tall - 1 - KID_TALL / 2];
 	const beside = kids.first.map(({ x, y }) => ({ x: x + right, y: y + down }));
+	const atWork = `${row}::before{inline-size:${DOTS_ROOM.left + BODY_SIZE.width + DOTS_ROOM.right}px;block-size:${DOTS_ROOM.above + BODY_SIZE.height}px;margin-inline-end:-${DOTS_ROOM.right}px;image-rendering:pixelated;background-image:url("${atWorkUrl(looks, beside)}")}`;
 	return [
 		// The main chat's row, which lies under it, is as high (`mainChatRules`).
 		`[data-coding-rail] [data-coding-item="${place}"]{${HEIGHT}:${WITH_KIDS}px}`,
@@ -59,7 +60,7 @@ function kidsRules(place: WorkspaceId, looks: Looks, kids: Kids): string {
 		`@media (width<48rem){${row} > [data-coding-row]{margin-block-start:${NAME_TOP + 2}px}${row} > [data-coding-fold]{margin-block-start:${NAME_TOP + 2}px}}`,
 		// Under the name: the row's own cell from there on is what its place is told from.
 		`${row}::after{content:${text(more)};position:absolute;grid-column:2/-1;inset-inline-start:${kids.away - BEFORE_NAME}px;inset-block-end:${FOOT - kids.below}px;box-sizing:border-box;block-size:${kids.height}px;padding-inline-start:${kids.width + (more === "" ? 0 : 4)}px;pointer-events:none;white-space:nowrap;font:var(--semantic-typography-ui-tertiary);line-height:${KID_TALL}px;color:var(--semantic-color-text-secondary);background:url("${kids.picture(false)}") left top/${kids.width}px ${kids.height}px no-repeat}`,
-		`@media (prefers-reduced-motion:no-preference){${row}::before{inline-size:${DOTS_ROOM.left + BODY_SIZE.width + DOTS_ROOM.right}px;block-size:${DOTS_ROOM.above + BODY_SIZE.height}px;margin-inline-end:-${DOTS_ROOM.right}px;image-rendering:pixelated;background-image:url("${atWorkUrl(looks, beside)}")}${row}::after{image-rendering:pixelated;background-image:url("${kids.picture(true)}")}}`,
+		`@media (prefers-reduced-motion:no-preference){${isAsleep ? "" : atWork}${row}::after{image-rendering:pixelated;background-image:url("${kids.picture(true)}")}}`,
 	].join("");
 }
 

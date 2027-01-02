@@ -51,3 +51,11 @@ export const BOB_TICKS = 7;
 export function isDown(turn: number, tick: number): boolean {
 	return (tick + turn * 2) % BOB_TICKS >= 4;
 }
+
+/** When a droid that asks waves, twice each time. Seldom: what needs the person is the "!", which stands. */
+const WAVES_AT = [20, 24, 55, 59] as const;
+
+/** Whether the arm of droid `turn`, which asks, is over at step `tick`; else it is up. */
+export function isWaved(turn: number, tick: number): boolean {
+	return WAVES_AT.some((at) => [0, 1].includes((tick - at - turn * 5 + FILM_TICKS) % FILM_TICKS));
+}

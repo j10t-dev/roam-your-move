@@ -8,7 +8,7 @@ import { callRules, creatureRules, foldedRules, mainChatRules } from "../rail-ru
 const PLACE = "01a2d237-0000-733b-8f3e-713dca000001" as WorkspaceId;
 const CHAT = "01a2d237-0000-733b-8f3e-713dca000002" as SessionId;
 
-const ROW = { looks: DESIGNS[0]!, isAsleep: false, kids: kidsOf(DESIGNS[0]!, [CHAT]) };
+const ROW = { looks: DESIGNS[0]!, isAsleep: false, kids: kidsOf(DESIGNS[0]!, { asking: [], atWork: [CHAT] }) };
 
 describe("the sidebar's rules", () => {
 	it("GIVEN words with quotes, a backslash, a bracket and a line break WHEN written as a rule THEN they stay one text", () => {
@@ -44,6 +44,18 @@ describe("the sidebar's rules", () => {
 		const [still, moving] = creatureRules(PLACE, ROW).split("@media (prefers-reduced-motion:no-preference)");
 
 		assert.deepEqual([still!.includes("image/png"), moving!.includes("image/png")], [false, true]);
+	});
+
+	it("GIVEN a workspace where nothing works WHEN a thread in it asks THEN the thread's droid moves and the workspace's sleeps on", () => {
+		const kids = kidsOf(DESIGNS[0]!, { asking: [CHAT], atWork: [] });
+		const films = (isAsleep: boolean) =>
+			[
+				...creatureRules(PLACE, { looks: DESIGNS[0]!, isAsleep, kids }).matchAll(
+					/::(before|after)\{[^}]*image\/png/g,
+				),
+			].map(([, part]) => part);
+
+		assert.deepEqual([films(true), films(false)], [["after"], ["before", "after"]]);
 	});
 
 	it("GIVEN rules WHEN read THEN none looks for what has something that has something, which browsers refuse", () => {

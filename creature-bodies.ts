@@ -25,6 +25,8 @@ export type Small = {
 	readonly eyes: { readonly y: number; readonly left: number; readonly right: number };
 	readonly row: number;
 	readonly varied: readonly string[];
+	/** Its rows while it asks, its arm up and then waved, where it has an arm of its own; one is added to all others. */
+	readonly asks?: readonly [up: readonly string[], waved: readonly string[]];
 };
 
 /** A way along one line: out to `far` squares, `hold` steps there, and back. */
@@ -226,20 +228,26 @@ export const DESIGNS: readonly Design[] = [
 				1,
 				5,
 				4,
-				small(
-					1,
-					3,
-					3,
-					3,
-					["sssss.dd", "sssss..d", "sssssddd"],
-					"..dddddd",
-					"..d....d",
-					"mmmmm..d",
-					"sssss.dd",
-					"sssss...",
-					"mmmmm...",
-					"dddddd..",
-				),
+				{
+					...small(
+						1,
+						3,
+						3,
+						3,
+						["sssss.dd", "sssss..d", "sssssddd"],
+						"..dddddd",
+						"..d....d",
+						"mmmmm..d",
+						"sssss.dd",
+						"sssss...",
+						"mmmmm...",
+						"dddddd..",
+					),
+					asks: [
+						[".......d", "......dd", "mmmmm.d.", "sssssdd.", "sssss...", "mmmmm...", "dddddd.."],
+						[".....d..", ".....dd.", "mmmmm.d.", "sssssdd.", "sssss...", "mmmmm...", "dddddd.."],
+					],
+				},
 				".ddddddddddd",
 				"..d........d",
 				"mmmmmmmm...d",
@@ -263,7 +271,7 @@ export const DESIGNS: readonly Design[] = [
 	{
 		// A printer, its head running along the top. In Prusa's orange and black, as light as black can be and still be seen.
 		word: "printing",
-		paint: { main: "#fa6831", deep: "#4b4b4f", light: "#ffffff" },
+		paint: { main: "#fa6831", deep: "#4b4b4f", light: "#ffffff", face: "oklch(30% 0.012 285)" },
 		body: {
 			...body(
 				3,
@@ -302,7 +310,7 @@ export const DESIGNS: readonly Design[] = [
 	{
 		// A drop, in the red and white of Blood's own site.
 		word: "blood",
-		paint: { main: "#dc1f3a", deep: "#8a1024", light: "#ffffff" },
+		paint: { main: "#dc1f3a", deep: "#8a1024", light: "#ffffff", face: "oklch(27% 0.085 20)" },
 		body: {
 			...body(
 				3,

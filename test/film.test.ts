@@ -41,7 +41,11 @@ describe("a film", () => {
 			(end) => `01a2d237-1111-733b-8f3e-713dca${end}` as SessionId,
 		);
 		for (const looks of DESIGNS)
-			for (const url of [atWorkUrl(looks, []), kidsOf(looks, threads)!.picture(true)]) {
+			for (const url of [
+				atWorkUrl(looks, []),
+				kidsOf(looks, { asking: [], atWork: threads })!.picture(true),
+				kidsOf(looks, { asking: threads, atWork: [] })!.picture(true),
+			]) {
 				const chunks = read(url);
 				const order = chunks
 					.filter(({ name }) => name === "fcTL" || name === "fdAT")
@@ -54,6 +58,17 @@ describe("a film", () => {
 				for (const { name, data } of chunks) if (name === "IDAT") inflateSync(data);
 				assert.ok(url.length < 90_000, `${looks.word}: ${url.length}`);
 			}
+	});
+
+	it("GIVEN a thread that asks WHEN filmed THEN it waves now and then, and stands still for seconds between", () => {
+		const thread = "01a2d237-1111-733b-8f3e-713dca000001" as SessionId;
+		for (const looks of DESIGNS) {
+			const times = read(kidsOf(looks, { asking: [thread], atWork: [] })!.picture(true))
+				.filter(({ name }) => name === "fcTL")
+				.map(({ data }) => data.readUInt16BE(20));
+
+			assert.ok(times.length >= 6 && Math.max(...times) >= 2_400, `${looks.word}: ${times}`);
+		}
 	});
 
 	it("GIVEN a chat at work in the list WHEN filmed THEN each thing it may do is another film, and a short one", () => {

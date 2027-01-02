@@ -4,7 +4,7 @@
 
 import type { SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { BODIES, type Body, DESIGNS } from "./creature-bodies.ts";
-import { COLOURS, type Paint, SCREEN } from "./creature-paint.ts";
+import { COLOURS, type Paint } from "./creature-paint.ts";
 import { type Cell, cellsOf, dotPaths } from "./dots.ts";
 import { filmUrl, kept, type Rgb, rgbOf, Sheet } from "./film.ts";
 import { BOB_TICKS, dotAt, FILM_TICKS, isDown, isShut, partAt } from "./moves.ts";
@@ -49,7 +49,7 @@ export const DOTS_ROOM = { left: 8, right: 4, above: 12 } as const;
 
 /** The colours of a film of `paint`, by these numbers. */
 export const INKS = { m: 1, d: 2, s: 3, light: 4 } as const;
-export const inksOf = (paint: Paint): readonly Rgb[] => [paint.main, paint.deep, SCREEN, paint.light].map(rgbOf);
+export const inksOf = (paint: Paint): readonly Rgb[] => [paint.main, paint.deep, paint.face, paint.light].map(rgbOf);
 
 /**
  * The same droid at work, as a film: it uses its own part and blinks (`moves.ts`), and two dots jump about it. `child`: the
@@ -133,7 +133,7 @@ function figureOf({ body, paint }: Looks, how: Doing | "awake" | "asleep") {
 	const figure = [
 		shape(ofPart("m"), paint.main),
 		shape(ofPart("d"), paint.deep),
-		shape(ofPart("s"), SCREEN),
+		shape(ofPart("s"), paint.face),
 		shape(look.map(({ x, y, wide, tall }) => box(x, y, wide, tall)).join(""), paint.light),
 	].join("");
 	return { figure, cells, look };

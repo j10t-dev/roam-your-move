@@ -1,12 +1,13 @@
-// The children of a workspace's creature: one for each thread at work, smaller, in its colours and after its shape,
-// with one thing of its own. Pure. A few are drawn and the rest are a number, so that a row stays one row however many run.
+// The children of a workspace's creature: one for each thread that asks the person or is at work, smaller, in its colours
+// and after its shape, with one thing of its own. One that asks holds its arm up, its face lit. Pure. A few are drawn and
+// the rest are a number, so that a row stays one row however many run.
 
 import type { SessionId } from "@earendil-works/pi-roam/v1";
 import { INKS, inksOf, keyOfLooks, type Looks, randomOf } from "./creature.ts";
-import { SCREEN } from "./creature-paint.ts";
+import type { Small } from "./creature-bodies.ts";
 import { type Cell, cellsOf, dotPaths } from "./dots.ts";
 import { filmUrl, kept, Sheet } from "./film.ts";
-import { dotAt, FILM_TICKS, isDown, isShut } from "./moves.ts";
+import { dotAt, FILM_TICKS, isDown, isShut, isWaved } from "./moves.ts";
 
 /** How many are drawn at most. Where there are more, the number takes the last one's room. */
 export const MOST_KIDS = 4;
@@ -19,7 +20,10 @@ const BELOW = 3;
 const BESIDE_PARENT = 1;
 const BETWEEN = 2;
 
-/** The children of a creature for the threads `atWork`. */
+/** The threads a workspace has children for. One that asks may still be at work: then it asks. */
+export type KidThreads = { readonly asking: readonly SessionId[]; readonly atWork: readonly SessionId[] };
+
+/** The children of a creature. */
 export type Kids = {
 	/** As an address. */
 	readonly picture: (moves: boolean) => string;
@@ -36,80 +40,132 @@ export type Kids = {
 	readonly more: number;
 };
 
-/** See `Kids`; `undefined`: none at work. They stand in the order of their ids, so that none changes places. */
-export function kidsOf(parent: Looks, atWork: readonly SessionId[]): Kids | undefined {
-	if (atWork.length === 0) return undefined;
-	const shown = [...atWork].sort().slice(0, atWork.length > MOST_KIDS ? MOST_KIDS - 1 : MOST_KIDS);
+/**
+ * See `Kids`; `undefined`: there are none. Those that ask stand first, as only a few are drawn, and each kind in the order
+ * of its ids, so that none changes places for nothing.
+ */
+export function kidsOf(parent: Looks, { asking, atWork }: KidThreads): Kids | undefined {
+	const all = [
+		...[...asking].sort().map((session) => ({ session, asks: true })),
+		...atWork
+			.filter((session) => !asking.includes(session))
+			.sort()
+			.map((session) => ({ session, asks: false })),
+	];
+	if (all.length === 0) return undefined;
+	const shown = all.slice(0, all.length > MOST_KIDS ? MOST_KIDS - 1 : MOST_KIDS);
 	const { rows, small } = parent.body;
-	const step = CELLS.wide + BETWEEN + airFor(small.rows, small.rows);
-	const wide = shown.length * step - (step - CELLS.wide);
+	const between = BETWEEN + airFor(small.rows, small.rows);
+	let wide = -between;
+	const kids = shown.map(({ session, asks }, turn): Kid => {
+		const left = wide + between;
+		const { up, waved } = rowsOf(small, session, asks);
+		wide = left + up[0]!.length;
+		return { session, asks, turn, left, up, waved };
+	});
 	return {
 		away: (BESIDE_PARENT + airFor(rows, small.rows)) * 2,
-		picture: (moves) => (moves ? atWorkUrl : stillUrl)(parent, shown, { wide, step }),
+		picture: (moves) => (moves ? filmOf : stillUrl)(parent, kids, wide),
 		width: wide * 2,
 		height: (CELLS.tall + BELOW) * 2,
 		below: BELOW * 2,
 		first: cellsOf(small.rows),
-		more: atWork.length - shown.length,
+		more: all.length - shown.length,
 	};
 }
 
-type Row = { readonly wide: number; readonly step: number };
+/** A child as it is drawn. */
+type Kid = {
+	readonly session: SessionId;
+	readonly asks: boolean;
+	/** Its place among them, so that no two move in step. */
+	readonly turn: number;
+	/** Its first column. */
+	readonly left: number;
+	/** Its rows; `waved`: while its arm is over, which only one that asks has. */
+	readonly up: readonly string[];
+	readonly waved: readonly string[];
+};
+
+/** A child's own rows: its parent's small body, with one of them as no other may have it, or with an arm up. */
+function rowsOf(small: Small, session: SessionId, asks: boolean): Pick<Kid, "up" | "waved"> {
+	if (asks && small.asks !== undefined) return { up: small.asks[0], waved: small.asks[1] };
+	const own = small.rows.map((row, y) =>
+		y === small.row ? small.varied[randomOf(session) % small.varied.length]! : row,
+	);
+	return asks ? { up: withArm(own, ARM.up), waved: withArm(own, ARM.waved) } : { up: own, waved: own };
+}
+
+/** An arm beside a child's right edge, from the lower half of its face to its full height: up, and waved over. */
+const ARM = {
+	up: ["..m", "..m", ".m.", "m..", "...", "...", "..."],
+	waved: [".m.", ".m.", ".m.", "m..", "...", "...", "..."],
+} as const;
+const SHOULDER = 3;
+
+/** `rows` with `arm` beside them. */
+function withArm(rows: readonly string[], arm: readonly string[]): readonly string[] {
+	// It begins at the body's own edge, wherever that is.
+	const toArm = (row: string) => row.replace(/\.+$/, (gap) => "m".repeat(gap.length));
+	return rows.map((row, y) => (y === SHOULDER ? toArm(row) : row) + arm[y]!);
+}
+
+/** What each part of a child is drawn in: the face of one that asks is lit, and its eyes are dark. */
+const partsOf = ({ asks }: Kid) => ({ m: "m", d: "d", s: asks ? "light" : "s", eyes: asks ? "s" : "light" }) as const;
 
 /** The children standing still. */
-function stillUrl(looks: Looks, kids: readonly SessionId[], { wide, step }: Row): string {
+function stillUrl(looks: Looks, kids: readonly Kid[], wide: number): string {
 	const { paint } = looks;
-	const fills = { m: paint.main, d: paint.deep, s: SCREEN };
-	const all = kids.map((kid, n) => {
-		const rows = rowsOf(looks, kid);
+	const fills = { m: paint.main, d: paint.deep, s: paint.face, light: paint.light };
+	const outline = (cells: readonly Cell[]) => cells.map(({ x, y }) => `M${x} ${y}h1v1h-1z`).join("");
+	const all = kids.map((kid) => {
+		const parts = partsOf(kid);
 		const shapes = (["m", "d", "s"] as const).map(
-			(ink) =>
-				`<path d="${cellsOf(rows, 0, 0, ink)
-					.map(({ x, y }) => `M${x} ${y}h1v1h-1z`)
-					.join("")}" fill="${fills[ink]}"/>`,
+			(ink) => `<path d="${outline(cellsOf(kid.up, 0, 0, ink))}" fill="${fills[parts[ink]]}"/>`,
 		);
-		const eyes = eyesOf(looks).map(({ x, y }) => `M${x} ${y}h1v1h-1z`);
-		return `<g class="kid" transform="translate(${n * step})">${shapes.join("")}<path d="${eyes.join("")}" fill="${paint.light}"/></g>`;
+		return `<g class="kid" transform="translate(${kid.left})">${shapes.join("")}<path d="${outline(eyesOf(looks))}" fill="${fills[parts.eyes]}"/></g>`;
 	});
 	const tall = CELLS.tall + BELOW;
 	return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${wide} ${tall}" width="${wide * 6}" height="${tall * 6}" shape-rendering="crispEdges">${all.join("")}</svg>`)}`;
 }
 
-/** See `atWorkFilm`. */
-function atWorkUrl(looks: Looks, kids: readonly SessionId[], row: Row): string {
-	return kept(`${keyOfLooks(looks)} ${kids.join(" ")} ${row.step}`, () => atWorkFilm(looks, kids, row));
+/** See `makeFilm`. */
+function filmOf(looks: Looks, kids: readonly Kid[], wide: number): string {
+	const who = kids.map(({ session, asks }) => `${session}${asks ? " asks" : ""}`).join(" ");
+	return kept(`${keyOfLooks(looks)} ${who}`, () => makeFilm(looks, kids, wide));
 }
 
-/** The children at work, as a film: each bobs, blinks, and has one dot jumping under its feet. */
-function atWorkFilm(looks: Looks, kids: readonly SessionId[], { wide, step }: Row): string {
+/**
+ * The children as a film: each blinks. One at work bobs, and a dot jumps under its feet; one that asks stands still with its
+ * arm up, and waves it now and then.
+ */
+function makeFilm(looks: Looks, kids: readonly Kid[], wide: number): string {
 	const tall = CELLS.tall + BELOW;
 	const under = ({ x, y }: Cell) => x >= 0 && x < wide && y > CELLS.tall && y < tall;
-	const all = kids.map((kid, n) => ({
-		left: n * step,
-		rows: rowsOf(looks, kid),
-		dot: dotPaths({ own: cellsOf(looks.body.small.rows, n * step), others: [], isFree: under }, 11 + n * 3, 1)[0],
-	}));
+	const all = kids.map((kid) => {
+		const own = cellsOf(looks.body.small.rows, kid.left);
+		const [dot] = kid.asks ? [] : dotPaths({ own, others: [], isFree: under }, 11 + kid.turn * 3, 1);
+		return { kid, dot };
+	});
 	return filmUrl(FILM_TICKS, inksOf(looks.paint), (tick) => {
 		// Two points to a square, as their eyes stand between two rows.
 		const sheet = new Sheet(wide * 2, tall * 2);
-		const put = (x: number, y: number, ink: number) => sheet.fill(x * 2, y * 2, 2, 2, ink);
-		for (const [n, { left, rows, dot }] of all.entries()) {
-			const down = isDown(n, tick) ? 1 : 0;
+		const put = (x: number, y: number, ink: keyof typeof INKS) => sheet.fill(x * 2, y * 2, 2, 2, INKS[ink]);
+		for (const { kid, dot } of all) {
+			const { asks, turn, left } = kid;
+			const parts = partsOf(kid);
+			const down = !asks && isDown(turn, tick) ? 1 : 0;
+			const rows = isWaved(turn, tick) ? kid.waved : kid.up;
 			for (const ink of ["m", "d", "s"] as const)
-				for (const { x, y } of cellsOf(rows, left, down, ink)) put(x, y, INKS[ink]);
-			if (!isShut(n + 1, tick)) for (const { x, y } of eyesOf(looks)) put(left + x, down + y, INKS.light);
+				for (const { x, y } of cellsOf(rows, left, down, ink)) put(x, y, parts[ink]);
+			if (!isShut(turn + 1, tick)) for (const { x, y } of eyesOf(looks)) put(left + x, down + y, parts.eyes);
 			if (dot !== undefined) {
 				const { x, y } = dotAt(dot, tick);
-				put(x, y, INKS.m);
+				put(x, y, "m");
 			}
 		}
 		return sheet;
 	});
-}
-
-/** A child's own rows: its parent's small body, with one of them as no other may have it. */
-function rowsOf({ body: { small } }: Looks, kid: SessionId): readonly string[] {
-	return small.rows.map((row, y) => (y === small.row ? small.varied[randomOf(kid) % small.varied.length]! : row));
 }
 
 /** Square, with dark above and below, as its parent's are. */

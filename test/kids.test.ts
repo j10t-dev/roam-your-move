@@ -11,16 +11,17 @@ const threads = (many: number) =>
 		{ length: many },
 		(_, n) => `01a2d237-1111-733b-8f3e-713dca${(n * 7919).toString(16).padStart(6, "0")}` as SessionId,
 	);
+const EVERY_BODY = [...DESIGNS.map((design) => design.body), ...BODIES];
 const drawn = (kids: ReturnType<typeof kidsOf>) => decodeURIComponent(kids!.picture(false));
 
 describe("the children of a workspace's creature", () => {
 	it("GIVEN no thread at work WHEN asked for THEN there are none", () => {
-		assert.equal(kidsOf(PARENT, []), undefined);
+		assert.equal(kidsOf(PARENT, { asking: [], atWork: [] }), undefined);
 	});
 
 	it("GIVEN fifty threads at work WHEN drawn THEN a few stand there and the rest are a number, in no more room", () => {
-		const few = kidsOf(PARENT, threads(MOST_KIDS))!;
-		const many = kidsOf(PARENT, threads(50))!;
+		const few = kidsOf(PARENT, { asking: [], atWork: threads(MOST_KIDS) })!;
+		const many = kidsOf(PARENT, { asking: [], atWork: threads(50) })!;
 
 		assert.deepEqual([few.more, many.more], [0, 51 - MOST_KIDS]);
 		assert.ok(many.width < few.width);
@@ -30,7 +31,7 @@ describe("the children of a workspace's creature", () => {
 	it("GIVEN a droid that fills its box and one that doesn't WHEN their children stand beside them THEN only the first has a square more between them", () => {
 		const looks = (word: string): Looks => DESIGNS.find((design) => design.word === word)!;
 		const [crane, printer, drop, mailbox] = ["workshop", "printing", "blood", "mail"].map(
-			(word) => kidsOf(looks(word), threads(4))!,
+			(word) => kidsOf(looks(word), { asking: [], atWork: threads(4) })!,
 		);
 
 		assert.deepEqual([crane!.away, printer!.away, drop!.away, mailbox!.away], [2, 4, 2, 2]);
@@ -41,12 +42,15 @@ describe("the children of a workspace's creature", () => {
 	it("GIVEN the same threads in another order WHEN drawn THEN none changes places", () => {
 		const some = threads(3);
 
-		assert.equal(drawn(kidsOf(PARENT, some)), drawn(kidsOf(PARENT, [...some].reverse())));
+		assert.equal(
+			drawn(kidsOf(PARENT, { asking: [], atWork: some })),
+			drawn(kidsOf(PARENT, { asking: [], atWork: [...some].reverse() })),
+		);
 	});
 
 	it("GIVEN any body WHEN its children are drawn THEN every cell is in the picture, and not all look the same", () => {
-		for (const body of [...DESIGNS.map((design) => design.body), ...BODIES]) {
-			const picture = drawn(kidsOf({ body, paint: PARENT.paint }, threads(4)));
+		for (const body of EVERY_BODY) {
+			const picture = drawn(kidsOf({ body, paint: PARENT.paint }, { asking: [], atWork: threads(4) }));
 			for (const [, x, y] of picture.matchAll(/M(\d+) (\d+)/g))
 				assert.ok(Number(x) < 8 && Number(y) < 7, body.small.rows.join("\n"));
 			const kids = picture
@@ -56,4 +60,62 @@ describe("the children of a workspace's creature", () => {
 			assert.ok(new Set(kids).size > 1, body.small.rows.join("\n"));
 		}
 	});
+
+	describe("threads that ask", () => {
+		it("GIVEN any body WHEN its thread asks THEN its face is lit, its arm is up and all of it is in the picture, unlike one at work", () => {
+			for (const body of EVERY_BODY) {
+				const looks = { body, paint: PARENT.paint };
+				const [thread] = threads(1);
+				const [asks] = squaresOf(kidsOf(looks, { asking: [thread!], atWork: [] }));
+				const [works] = squaresOf(kidsOf(looks, { asking: [], atWork: [thread!] }));
+				const name = body.small.rows.join("\n");
+
+				assert.deepEqual([isLit(works!), isLit(asks!)], [false, true], name);
+				const added = [...asks!.keys()].filter((at) => !works!.has(at)).map((at) => at.split(",").map(Number));
+				assert.ok(
+					added.some(([x, y]) => x! >= 6 && y! <= 1),
+					name,
+				);
+				for (const at of asks!.keys()) {
+					const [x, y] = at.split(",").map(Number);
+					assert.ok(x! < 11 && y! < 7, name);
+				}
+			}
+		});
+
+		it("GIVEN more threads than fit WHEN the last of them asks THEN it stands first, and only those at work are left out", () => {
+			const all = threads(7);
+
+			const kids = kidsOf(PARENT, { asking: [all[6]!], atWork: all.slice(0, 6) })!;
+
+			assert.deepEqual(squaresOf(kids).map(isLit), [true, false, false]);
+			assert.equal(kids.more, 4);
+		});
+
+		it("GIVEN a thread that asks while it works WHEN drawn THEN it is there once, and asks", () => {
+			const [thread] = threads(1);
+
+			const kids = kidsOf(PARENT, { asking: [thread!], atWork: [thread!] })!;
+
+			assert.deepEqual([squaresOf(kids).map(isLit), kids.more], [[true], 0]);
+		});
+	});
 });
+
+/** The squares of each child from its own upper left, as "x,y", with their colours. What is drawn later covers what was there. */
+function squaresOf(kids: ReturnType<typeof kidsOf>): readonly ReadonlyMap<string, string>[] {
+	return drawn(kids)
+		.split('class="kid"')
+		.slice(1)
+		.map((kid) => {
+			const squares = new Map<string, string>();
+			for (const [, outline, fill] of kid.matchAll(/<path d="([^"]*)" fill="([^"]*)"/g))
+				for (const [, x, y] of outline!.matchAll(/M([\d.]+) ([\d.]+)/g)) squares.set(`${x},${y}`, fill!);
+			return squares;
+		});
+}
+
+/** Whether its face is lit, which has eight squares or more; two are a droid's eyes. */
+function isLit(squares: ReadonlyMap<string, string>): boolean {
+	return [...squares.values()].filter((fill) => fill === PARENT.paint.light).length >= 8;
+}

@@ -198,15 +198,41 @@ describe("a workspace's row in the sidebar", () => {
 		for (const thread of threads) await startWork(world, thread, "Do it");
 		await openChat(at.open);
 
-		// A child is 8 squares of 2 pixels, with 2 between it and the next.
-		const kids = `(() => { const { backgroundImage, backgroundSize } = getComputedStyle(${rowOf(at.place)}.parentElement, "::after"); return backgroundImage === "none" ? 0 : (parseFloat(backgroundSize) / 2 + 2) / 10; })()`;
-		await browser.wait(`${kids} === 2`);
+		await browser.wait(`${KIDS(at.place)} === 2`);
 		// Awake, since something in it works.
 		assert.equal(await browser.evaluate(IS_ASLEEP(at.place)), false);
 
 		await pressFold(at.place);
 
-		await browser.wait(`${kids} === 0`);
+		await browser.wait(`${KIDS(at.place)} === 0`);
+	});
+
+	it("GIVEN nothing at work WHEN a thread asks THEN it has a child there while its creature sleeps on, as long as it asks", async () => {
+		const at = await workshop(world, [], [askingForLater("Does it fit?"), "I asked.", SAYS_READY, "It is printed."]);
+		await addYourMove(world, at.place);
+		await openChat(at.coordinator);
+		await browser.wait(IS_ASLEEP(at.place));
+		// Until it is printed, nobody is asked for anything.
+		await say(world, at.done, "Do it", "I asked.");
+		await browser.wait(IS_ASLEEP(at.place));
+		assert.equal(await browser.evaluate(KIDS(at.place)), 0);
+
+		await say(world, at.done, "Is it printed?", "It is printed.");
+
+		await calls(at.done);
+		assert.equal(await browser.evaluate(KIDS(at.place)), 1);
+		await browser.wait(IS_ASLEEP(at.place));
+	});
+
+	it("GIVEN a main chat that asks WHEN the workspace is open THEN it has no child: the creature is its own", async () => {
+		const at = await workshop(world, [asking("Which first?"), "I asked."]);
+		await addYourMove(world, at.place);
+		await say(world, at.coordinator, "Begin", "I asked.");
+
+		await openChat(at.open);
+
+		await calls(at.coordinator);
+		assert.equal(await browser.evaluate(KIDS(at.place)), 0);
 	});
 
 	it("GIVEN threads at work WHEN the workspace is open THEN all names down to its own are the same step apart, and its sign is in the middle of its row", async () => {
@@ -379,6 +405,9 @@ const signOf = (id: string) => `${rowOf(id)}?.parentElement.querySelector("[data
 const HEIGHT = (id: string) => `${rowOf(id)}.parentElement.getBoundingClientRect().height`;
 const HAS_CREATURE = (id: string) =>
 	`getComputedStyle(${rowOf(id)}?.parentElement ?? document.body, "::before").backgroundImage.startsWith('url("data:image/')`;
+/** How many children its creature has: each is 8 squares of 2 pixels, with 2 between it and the next. */
+const KIDS = (id: string) =>
+	`(() => { const { backgroundImage, backgroundSize } = getComputedStyle(${rowOf(id)}.parentElement, "::after"); return backgroundImage === "none" ? 0 : Math.round((parseFloat(backgroundSize) / 2 + 2) / 10); })()`;
 /** Its creature is there and faint. */
 const IS_ASLEEP = (id: string) =>
 	`decodeURIComponent(getComputedStyle(${rowOf(id)}?.parentElement ?? document.body, "::before").backgroundImage).includes('opacity=".5"')`;

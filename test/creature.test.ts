@@ -4,6 +4,7 @@ import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { bodyUrl, childSvg, childUrl, DOINGS, type Looks, looksOf, workspaceLooks } from "../creature.ts";
 import { BODIES, DESIGNS } from "../creature-bodies.ts";
 import { COLOURS } from "../creature-paint.ts";
+import { rgbOf } from "../film.ts";
 
 const place = (end: number) => `01a2d237-fd7c-733b-8f3e-713dca${end.toString(16).padStart(6, "0")}` as WorkspaceId;
 
@@ -41,6 +42,20 @@ describe("a workspace's creature", () => {
 				assert.doesNotMatch(drawn, /#ffab14/);
 			}
 			assert.notEqual(pictures[0], pictures[1]);
+		}
+	});
+
+	it("GIVEN each droid's colours WHEN it stands on Roam's dark page THEN its face is no hole in it, and its eyes stand out from its face", () => {
+		const DARK_PAGE = "#1b1b1b";
+		const light = (colour: string) => {
+			const [red, green, blue] = rgbOf(colour).map((part) => (part / 255) ** 2.2);
+			return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!;
+		};
+		const contrast = (one: string, other: string) => (light(one) + 0.05) / (light(other) + 0.05);
+
+		for (const { face, light: eyes } of [...DESIGNS.map(({ paint }) => paint), ...COLOURS]) {
+			assert.ok(contrast(face, DARK_PAGE) >= 1.1, `${face}: ${contrast(face, DARK_PAGE)}`);
+			assert.ok(contrast(eyes, face) >= 7, `${face}: ${contrast(eyes, face)}`);
 		}
 	});
 
