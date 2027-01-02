@@ -30,6 +30,7 @@ import {
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import { isTry } from "./board.ts";
 import { Question, Until, WorkChange, WorkId, WorkNow, YourMoveId, YourMoveKind } from "./contract.ts";
+import { CoordinatorKind } from "./coordinator-contract/contract.ts";
 import { momentOf } from "./later.ts";
 import { doingNotes } from "./note-doing.ts";
 import { HOW_TO_ASK } from "./prompt.ts";
@@ -40,6 +41,9 @@ const DESCRIPTION =
 /** Roam's own tool for asking a person, called directly or from a script. */
 const ASK = agentTool(Workspace.name, "ask");
 
+/** Coordinator's own tool for a thread to say where its work stands. */
+const NOTE = agentTool(CoordinatorKind.name, "note");
+
 export default defineFacet((_host, self) => {
 	thingTools(self, YourMoveKind, { description: DESCRIPTION, tools: ({ here }) => [makeTool(here)] });
 	thingHarness(self, YourMoveKind, (added, { here, agent }) => {
@@ -49,7 +53,7 @@ export default defineFacet((_host, self) => {
 		return {
 			description: DESCRIPTION,
 			tools: [lookTool(nearest), changeTool(nearest), removeTool(nearest), laterTool(nearest), readyTool(nearest)],
-			hooks: [noteQuestion(nearest, here), noteDoing(nearest, agent)],
+			hooks: [noteQuestion(nearest, here), noteDoing(nearest, agent), noteLine(nearest, agent)],
 			prompt: [{ key: "your-move", render: () => HOW_TO_ASK }],
 		};
 	});
@@ -93,6 +97,21 @@ function noteDoing(list: HeldThing<typeof YourMoveKind>, agent: SessionObjects["
 	});
 }
 
+/** Tells the list what the chat's agent says of its own work, with Coordinator's tool for that. */
+function noteLine(list: HeldThing<typeof YourMoveKind>, agent: SessionObjects["agent"]) {
+	return hook(ToolTask, {
+		afterTool: async (call, result, { conversationId }, context) => {
+			const { line } = call.arguments;
+			if (call.name !== NOTE || result.isError || typeof line !== "string") return undefined;
+			if (conversationKey(conversationId) !== agent.main.value) return undefined;
+			await withTicks(list.ref, "plan")
+				?.noteLine({ line: line.slice(0, 300) }, context)
+				.catch((error: unknown) => reportError("your move: what an agent says of its work", error, context));
+			return undefined;
+		},
+	});
+}
+
 /** The request a call of `ASK` answers with. */
 function askedIn(output: readonly { readonly type: string; readonly text?: string }[]): RequestId | undefined {
 	const receipt = /"request"\s*:\s*"([^"]+)"/.exec(output.map(({ text = "" }) => text).join(""))?.[1];
@@ -120,7 +139,7 @@ function changeTool(list: HeldThing<typeof YourMoveKind>) {
 		description:
 			"Changes one piece of work, only the fields given; an `id` that is new adds one, and needs a `title`: the name " +
 			"the person uses for it. `standing`: open; in-use once it is live and the person is to judge it; done; parked " +
-			"when they put it off. `waitsFor` holds it until that is there. `chats`: the sessions that do it, all of them. " +
+			"when they put it off. `waitsFor` holds it until that is there: the id of other work, where it is that. `chats`: the sessions that do it, all of them. " +
 			"`question`: a request id from `ask` that is about this work, where the list doesn't know it. `before` " +
 			"or `after` another's id moves it. The person's \"It's good\" makes it done by itself. Answers `{}`.",
 		parameters: WorkChange,

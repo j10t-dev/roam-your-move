@@ -43,7 +43,7 @@ export function useStandWords(): StandWords {
 					return line.text;
 				case "failure": {
 					const key = Object.entries(FAILURES).find(([reason]) => reason === line.reason)?.[1];
-					return key === undefined ? t("failed") : t("failedAs", sessions(key));
+					return key === undefined ? t("failed") : sessions(key);
 				}
 				case "long":
 					return line.step === undefined

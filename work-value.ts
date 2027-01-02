@@ -1,5 +1,5 @@
-import { arr } from "@earendil-works/pi-roam/v1";
-import { Later, Question, Said, Snooze, Work, YourMoveKind } from "./contract.ts";
+import { arr, EpochMs, map } from "@earendil-works/pi-roam/v1";
+import { Later, News, Question, Said, Snooze, Work, YourMoveKind } from "./contract.ts";
 import { yourMovePlugin } from "./plugin.ts";
 
 /** A list's work as stored, in its order. */
@@ -27,4 +27,14 @@ export const SnoozesValue = yourMovePlugin.thingValue(YourMoveKind, "snoozes", {
 	version: 1,
 	schema: arr(Snooze),
 	empty: [],
+});
+
+/** What agents finished on a list, the last one last. */
+export const NewsValue = yourMovePlugin.thingValue(YourMoveKind, "news", { version: 1, schema: arr(News), empty: [] });
+
+/** Up to when each person has seen the news of a list. */
+export const SeenValue = yourMovePlugin.thingValue(YourMoveKind, "seen", {
+	version: 1,
+	schema: map(EpochMs),
+	empty: {},
 });

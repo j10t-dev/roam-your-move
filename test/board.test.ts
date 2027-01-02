@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { epochOf, type RequestId, type SessionId } from "@earendil-works/pi-roam/v1";
+import { epochOf, NO_TIME, type RequestId, type SessionId } from "@earendil-works/pi-roam/v1";
 import { type Board, boardOf, needsYou } from "../board.ts";
 import type { Work } from "../contract.ts";
 import type { Asked, Thread } from "../threads.ts";
@@ -143,10 +143,18 @@ describe("the board of work and chats", () => {
 		},
 	])
 		it(`GIVEN ${what} WHEN the board is made THEN each stands where the person looks for it`, () => {
-			assert.deepEqual(parts(boardOf({ threads, asked, work: list, later: [], said: [], snoozes: [] }, AT)), {
-				...EMPTY,
-				...board,
-			});
+			assert.deepEqual(
+				parts(
+					boardOf(
+						{ threads, asked, work: list, later: [], said: [], snoozes: [], news: [], seenUpTo: NO_TIME },
+						AT,
+					),
+				),
+				{
+					...EMPTY,
+					...board,
+				},
+			);
 		});
 
 	it("GIVEN five things to try, asked one after the other, and a decision WHEN the board is made THEN the three that waited longest are asked, and the others wait, each in one place", () => {
@@ -158,7 +166,16 @@ describe("the board of work and chats", () => {
 		const threads = [...tries, decision].map(({ asker }) => chat(asker));
 
 		const board = boardOf(
-			{ threads, asked: [decision, ...tries.toReversed()], work: [four], later: [], said: [], snoozes: [] },
+			{
+				threads,
+				asked: [decision, ...tries.toReversed()],
+				work: [four],
+				later: [],
+				said: [],
+				snoozes: [],
+				news: [],
+				seenUpTo: NO_TIME,
+			},
 			AT,
 		);
 
@@ -176,7 +193,7 @@ describe("the board of work and chats", () => {
 		const asked = [question("tablets", "a"), question("tablets", "b"), question("splint", "fit")];
 		const later = [{ question: "fit" as RequestId, at: epochOf(AT + 90), until: "Plate F is printed" }];
 		const snoozes = [{ of: { kind: "work", id: "tablets" }, until: epochOf(AT + 60) } as const];
-		const facts = { threads, asked, work: [tablets], later, snoozes, said: [] };
+		const facts = { threads, asked, work: [tablets], later, snoozes, said: [], news: [], seenUpTo: NO_TIME };
 
 		const board = boardOf(facts, AT);
 
@@ -196,7 +213,7 @@ describe("the board of work and chats", () => {
 			{ question: "fit" as RequestId, at: epochOf(AT + 60_000), until: "Plate F is printed" },
 			{ question: "other" as RequestId, at: epochOf(AT + 30_000), until: "the paint is here" },
 		];
-		const facts = { threads, asked, work: [splint], later, said: [], snoozes: [] };
+		const facts = { threads, asked, work: [splint], later, said: [], snoozes: [], news: [], seenUpTo: NO_TIME };
 
 		it("WHEN it isn't time THEN it is coming up, soonest first, calls nobody, and its chat at work still shows", () => {
 			const board = boardOf(facts, AT);
@@ -213,7 +230,7 @@ describe("the board of work and chats", () => {
 		});
 
 		it("WHEN its agent said that it is ready THEN it is the person's like any other", () => {
-			const board = boardOf({ ...facts, later: [], said: [], snoozes: [] }, AT);
+			const board = boardOf({ ...facts, later: [], said: [], snoozes: [], news: [], seenUpTo: NO_TIME }, AT);
 
 			assert.deepEqual(parts(board), { ...EMPTY, asked: ["splint", "chat:busy"] });
 			assert.equal(board.asked[0]!.later, undefined);
@@ -227,7 +244,16 @@ describe("the board of work and chats", () => {
 		const about = (id: string) => work(id, [], { questions: [`${id} 1`, `${id} 2`] as RequestId[] });
 
 		const board = boardOf(
-			{ threads: [], asked, work: [about("door"), about("shelf")], later: [], said: [], snoozes: [] },
+			{
+				threads: [],
+				asked,
+				work: [about("door"), about("shelf")],
+				later: [],
+				said: [],
+				snoozes: [],
+				news: [],
+				seenUpTo: NO_TIME,
+			},
 			AT,
 		);
 
@@ -244,7 +270,12 @@ describe("the board of work and chats", () => {
 		];
 
 		assert.deepEqual(
-			parts(boardOf({ threads: [], asked: [], work: list, later: [], said: [], snoozes: [] }, AT)).done,
+			parts(
+				boardOf(
+					{ threads: [], asked: [], work: list, later: [], said: [], snoozes: [], news: [], seenUpTo: NO_TIME },
+					AT,
+				),
+			).done,
 			["last", "first"],
 		);
 	});

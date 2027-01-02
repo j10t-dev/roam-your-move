@@ -3,7 +3,7 @@
 // Every chat that isn't settled and every piece of work is somewhere, so none can be missed.
 
 import type { EpochMs } from "@earendil-works/pi-roam/v1";
-import type { Later, Said, Snooze, SnoozeOf, Work } from "./contract.ts";
+import type { Later, News, Said, Snooze, SnoozeOf, Work } from "./contract.ts";
 import { isComing } from "./later.ts";
 import { keyOf, snoozeFor } from "./snooze.ts";
 import { type Asked, type Parts, partsOf, type Thread } from "./threads.ts";
@@ -48,6 +48,8 @@ export type Board = {
 		readonly thread: Thread | undefined;
 		readonly said: string | undefined;
 	}[];
+	/** What agents finished since the reader looked, the first one first. It stands nowhere else until they have seen it. */
+	readonly news: readonly { readonly work: Work; readonly at: EpochMs }[];
 	/** Chats at something that isn't on the list as open work. */
 	readonly others: readonly Thread[];
 	readonly inUse: readonly Work[];
@@ -56,12 +58,13 @@ export type Board = {
 	readonly finished: readonly Thread[];
 	/** Done work, the last done first. */
 	readonly done: readonly Work[];
-	/** How many pieces of work there are, the done ones too. */
+	/** How many pieces of work there are, and how many of them are done. */
 	readonly total: number;
+	readonly doneCount: number;
 };
 
 /** How far an answer and the job it began may seem apart. */
-const AS_ONE_MS = 2 * 60_000;
+export const AS_ONE_MS = 2 * 60_000;
 
 /** How many things to try are asked at once. */
 export const TRIES_AT_ONCE = 3;
@@ -79,10 +82,15 @@ export type BoardFacts = {
 	readonly later: readonly Later[];
 	readonly snoozes: readonly Snooze[];
 	readonly said: readonly Said[];
+	readonly news: readonly News[];
+	readonly seenUpTo: EpochMs;
 };
 
 /** The board at `now`. */
-export function boardOf({ threads, asked, work, later, snoozes, said }: BoardFacts, now: number): Board {
+export function boardOf(
+	{ threads, asked, work, later, snoozes, said, news, seenUpTo }: BoardFacts,
+	now: number,
+): Board {
 	const toDo = work.filter(({ standing }) => standing.kind !== "done");
 	const toDoIn = (chat: Thread["session"] | undefined) =>
 		toDo.filter(({ chats }) => chats.some((one) => one === chat));
@@ -147,20 +155,33 @@ export function boardOf({ threads, asked, work, later, snoozes, said }: BoardFac
 	const above = new Set([...asks, ...coming, ...held, ...failed, ...long].map((one) => one.work));
 	const below = toDo.filter((one) => !above.has(one));
 	const atWork = new Map([...parts.working, ...snoozedLong].map((thread) => [thread.session, thread]));
-	const going = below
-		.map((one) => {
-			const thread = one.chats.map((chat) => atWork.get(chat)).find((found) => found !== undefined);
-			const answer = said.find((last) => last.work === one.id);
-			// Its job began with the answer, as far as the page can tell.
-			const isOnIt = thread !== undefined && answer !== undefined && answer.at >= thread.since - AS_ONE_MS;
-			return { work: one, thread, said: isOnIt ? answer.words : undefined };
-		})
+	// Nobody knows which of a chat's pieces it is at: the one it was answered about, else its first.
+	const taken = new Set<Thread>();
+	const answerTo = (one: Work, thread: Thread | undefined) => {
+		const answer = said.find((last) => last.work === one.id);
+		// Its job began with the answer, as far as the page can tell.
+		return thread !== undefined && answer !== undefined && answer.at >= thread.since - AS_ONE_MS
+			? answer.words
+			: undefined;
+	};
+	const on = below.map((one) => {
+		const thread = one.chats.map((chat) => atWork.get(chat)).find((found) => found !== undefined);
+		return { work: one, thread, said: answerTo(one, thread) };
+	});
+	for (const { thread, said: answer } of on) if (thread !== undefined && answer !== undefined) taken.add(thread);
+	const going = on
 		.filter(
 			({ work: { standing }, said: answer }) =>
 				standing.kind === "open" ||
 				standing.kind === "waiting" ||
 				(standing.kind === "in-use" && answer !== undefined),
-		);
+		)
+		.map((one) => {
+			if (one.thread === undefined || one.said !== undefined) return one;
+			if (taken.has(one.thread)) return { ...one, thread: undefined };
+			taken.add(one.thread);
+			return one;
+		});
 	const isGoing = new Set(going.map((one) => one.work));
 	const shownAtWork = new Set(going.map(({ thread }) => thread));
 	// A row of work names its chats; a question's or a failure's names only the one it is from.
@@ -168,19 +189,29 @@ export function boardOf({ threads, asked, work, later, snoozes, said }: BoardFac
 		...below.flatMap(({ chats }) => chats),
 		...coming.map((one) => one.asked?.asked.session ?? one.thread?.session),
 	]);
+	const fresh = news.flatMap(({ work: id, at }) => {
+		const one = at > seenUpTo ? work.find((other) => other.id === id) : undefined;
+		const isQuietNow = one !== undefined && !above.has(one) && !isGoing.has(one);
+		return isQuietNow && (one.standing.kind === "in-use" || one.standing.kind === "done") ? [{ work: one, at }] : [];
+	});
+	const isNews = new Set(fresh.map((one) => one.work));
 	return {
 		asked: asks,
+		news: fresh,
 		coming,
 		held,
 		failed,
 		long,
 		going,
 		others: [...parts.working, ...snoozedLong].filter((thread) => !shownAtWork.has(thread)),
-		inUse: below.filter((one) => one.standing.kind === "in-use" && !isGoing.has(one)),
+		inUse: below.filter((one) => one.standing.kind === "in-use" && !isGoing.has(one) && !isNews.has(one)),
 		onHold: below.filter(({ standing }) => standing.kind === "parked"),
 		finished: parts.finished.filter(({ session }) => !named.has(session)),
-		done: work.filter(({ standing }) => standing.kind === "done").sort((a, b) => doneAt(b) - doneAt(a)),
+		done: work
+			.filter((one) => one.standing.kind === "done" && !isNews.has(one))
+			.sort((a, b) => doneAt(b) - doneAt(a)),
 		total: work.length,
+		doneCount: work.filter(({ standing }) => standing.kind === "done").length,
 	};
 }
 
@@ -199,6 +230,12 @@ function doneAt({ standing }: Work): number {
 export function needOf(text: string): string {
 	const need = text.replace(/^try it\s*:?\s*/i, "");
 	return need === "" ? text : need[0]!.toUpperCase() + need.slice(1);
+}
+
+/** The work that waits for `one`, by its id or its name. */
+export function waitingFor({ id, title }: Work, work: readonly Work[]): readonly Work[] {
+	const isIt = (what: string) => what === id || what.toLowerCase() === title.toLowerCase();
+	return work.filter(({ standing }) => standing.kind === "waiting" && isIt(standing.for));
 }
 
 /** How much needs the person: what the number beside the chat counts. */

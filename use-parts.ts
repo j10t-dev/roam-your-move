@@ -18,7 +18,7 @@ import { type Access, useHeld, useThing, useThings, useWorkspace } from "@earend
 import { markOf, type RowStatus, reasonOf } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useMemo, useSyncExternalStore } from "react";
 import { type Board, boardOf, needsYou } from "./board.ts";
-import { type Step, type YourMoveId, YourMoveKind } from "./contract.ts";
+import { type Step, type Work, type YourMoveId, YourMoveKind } from "./contract.ts";
 import { CoordinatorKind } from "./coordinator-contract/contract.ts";
 import { type Looks, workspaceLooks } from "./creature.ts";
 import { listAt, listFor, type Place, type SeenList } from "./place.ts";
@@ -42,6 +42,8 @@ export type PartsHold =
 			readonly looks: Looks;
 			/** The coordinator's own chat. */
 			readonly chief: SessionId | undefined;
+			/** All work, as it is stored. */
+			readonly work: readonly Work[];
 			/** The chats' names. */
 			readonly names: ReadonlyMap<WorkspaceId, string>;
 			/** What the reader changes the work with; `undefined` where they may only read. */
@@ -70,7 +72,7 @@ const PLACE = ["children", "info"] as const;
 const INFO = ["info"] as const;
 const SESSION = ["session"] as const;
 const NO_READ = [] as const;
-const LIST = ["work", "later", "snoozes", "said", "doings"] as const;
+const LIST = ["work", "later", "news", "seenUpTo", "snoozes", "said", "doings"] as const;
 
 /** The place whose threads the chat `session` lists: the nearest at or above its workspace with Your move. */
 export function usePlace(session: SessionId): PlaceHold {
@@ -128,7 +130,7 @@ export function usePartsWith({ rows, error, retry }: AskedHold, { place, list }:
 			coordinator?.session,
 			held.held.data.doings,
 		);
-		const { work, later, snoozes, said } = held.held.data;
+		const { work, later, snoozes, said, news, seenUpTo } = held.held.data;
 		const aboutWork = new Set(work.flatMap(({ questions }) => questions));
 		const here = rows.filter((view) => {
 			const from = view.conversation?.session ?? view.workspace;
@@ -137,7 +139,16 @@ export function usePartsWith({ rows, error, retry }: AskedHold, { place, list }:
 		// The coordinator at rest or at work is the chat itself: on the board, only its questions and failures are news.
 		const onBoard = chief?.state === "failed" ? [...threads, chief] : threads;
 		const board = boardOf(
-			{ threads: onBoard, asked: here.map((view) => askedOf(view, names)), work, later, snoozes, said },
+			{
+				threads: onBoard,
+				asked: here.map((view) => askedOf(view, names)),
+				work,
+				later,
+				snoozes,
+				said,
+				news,
+				seenUpTo,
+			},
 			now,
 		);
 		return {
@@ -147,6 +158,7 @@ export function usePartsWith({ rows, error, retry }: AskedHold, { place, list }:
 			looks: workspaceLooks(place, workspace.held.data.info.name),
 			chief: chief?.session,
 			names,
+			work,
 			plan: held.held.can.plan,
 			error,
 			retry,

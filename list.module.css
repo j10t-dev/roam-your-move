@@ -146,6 +146,25 @@
 	color: var(--semantic-color-text-primary);
 }
 
+.mark > b[data-broken] {
+	color: var(--semantic-color-text-negative);
+}
+
+.mark > b[data-news] {
+	color: var(--semantic-color-text-positive);
+	font-size: 1rem;
+}
+
+/* Under a row: what it holds up. */
+.under {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding: 0 0 var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-x-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
 .question {
 	padding: var(--semantic-dimension-space-padding-medium);
 	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);

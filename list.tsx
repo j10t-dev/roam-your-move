@@ -6,12 +6,14 @@ import type { RequestId } from "@earendil-works/pi-roam/v1";
 import { ErrorLine, NotAvailable, type ThingViewProps, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { Fragment, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
-import { type AskedAbout, type Coming, needOf, needsYou, type Trouble } from "./board.ts";
-import type { SnoozeOf, YourMoveKind } from "./contract.ts";
+import { AS_ONE_MS, type AskedAbout, type Coming, needOf, needsYou, type Trouble, waitingFor } from "./board.ts";
+import type { SnoozeOf, Work, YourMoveKind } from "./contract.ts";
+import { BODY_SIZE, bodyUrl } from "./creature.ts";
 import styles from "./list.module.css";
 import { messages } from "./messages.ts";
 import { OpenQuestion } from "./open-question.tsx";
 import type { Place } from "./place.ts";
+import { progressOf } from "./progress.ts";
 import { type Mark, Row, ThreadRow } from "./rows.tsx";
 import { type Call, snoozeOfCall } from "./snooze.ts";
 import { SnoozeMenu } from "./snooze-menu.tsx";
@@ -83,6 +85,7 @@ function Ready({
 	board,
 	stands,
 	looks,
+	work: all,
 	names,
 	plan,
 	error,
@@ -90,7 +93,8 @@ function Ready({
 	settle,
 }: Extract<PartsHold, { readonly kind: "ready" }>) {
 	const { t } = useMessages(messages);
-	const { asked, coming, held, failed, long, going, others, inUse, onHold, finished, done, total } = board;
+	const { asked, coming, held, failed, long, going, others, inUse, onHold, finished, done, total, doneCount, news } =
+		board;
 	const needs = needsYou(board);
 	// Only the reader opens a question, also where it is the only one: more is shown on a press, never by itself.
 	const [open, setOpen] = useState<RequestId | null>(null);
@@ -105,14 +109,29 @@ function Ready({
 				for (const thread of threads) await settle(thread, ctx);
 			}));
 	const words = useStandWords();
-	/** What the chat `thread` is doing. */
-	const doing = ({ session }: Thread) => {
+	/** What the chat `thread` is doing: as its agent says since this job began, else as Roam sees it. */
+	const doing = ({ session, step, since }: Thread) => {
 		const stand = stands.get(session);
+		const said = step?.note !== undefined && step.note.at >= since - AS_ONE_MS ? step.note : undefined;
+		const { line = "", count } = said === undefined ? {} : progressOf(said.line);
 		return {
 			mark: { kind: "working", looks, doing: stand?.doing ?? "running" } as const,
-			words: stand?.line === undefined ? t("working") : words.line(stand.line),
+			line: line !== "" ? line : stand?.line === undefined ? t("working") : words.line(stand.line),
+			count,
+			saidAt: said?.at,
 		};
 	};
+	/** What waits for `one`, under its row. */
+	const holdsUp = (one: Work | undefined) =>
+		one === undefined
+			? null
+			: waitingFor(one, all).map(({ id, title }) => (
+					<div className={styles.under} data-your-move-waits={id} key={id}>
+						<span aria-hidden="true">↳</span>
+						<img alt="" src={bodyUrl(looks, true)} {...BODY_SIZE} />
+						<span>{t("waits", title)}</span>
+					</div>
+				));
 	/** Puts off what `call` is about. */
 	const snoozing = (call: Call, name: string) => {
 		const of = snoozeOfCall(call);
@@ -136,7 +155,11 @@ function Ready({
 	/** What doesn't call the reader yet. */
 	const quiet = ({ at, work, asked: about, thread, until }: Coming) => {
 		const line = typeof until === "string" ? t("comingLine", at, until) : t("snoozedUntil", at);
-		const end = (name: string) => (typeof until === "string" ? null : waking(until, name));
+		// What an agent put off, the reader may put off for longer; what they did themselves, they may end.
+		const end = (name: string) =>
+			typeof until === "string"
+				? snoozing({ work, session: about?.asked.session, ...(about && { request: about.asked.request }) }, name)
+				: waking(until, name);
 		if (about !== undefined) return question(about, { line, end: end(work?.title ?? about.asked.asker) });
 		if (thread === undefined) return null;
 		return (
@@ -159,7 +182,7 @@ function Ready({
 			<ThreadRow
 				key={thread.session}
 				line={line === undefined ? t("failed") : words.line(line)}
-				mark={CALLS}
+				mark={line?.kind === "long" ? CALLS : BROKEN}
 				name={work?.title}
 				end={snoozing({ work, session: thread.session }, work?.title ?? thread.name)}
 				settle={undefined}
@@ -207,6 +230,7 @@ function Ready({
 					row({ open: isOpen, onOpen: () => setOpen(isOpen ? null : one.request) })
 				)}
 				{isOpen ? <OpenQuestion asked={one} /> : null}
+				{holdsUp(work)}
 			</Fragment>
 		);
 	};
@@ -238,6 +262,29 @@ function Ready({
 					{long.map(trouble)}
 				</section>
 			)}
+			{news.length === 0 ? null : (
+				<Section
+					end={
+						plan && (
+							<Button
+								data-your-move-seen=""
+								density="compact"
+								disabled={action.pending}
+								hierarchy="tertiary"
+								onClick={() => void action.run((ctx) => plan.seen({ upTo: news.at(-1)!.at }, ctx))}
+							>
+								{t("seen")}
+							</Button>
+						)
+					}
+					part="news"
+					title={t("since")}
+				>
+					{news.map(({ work, at }) => (
+						<WorkRow finishedAt={at} key={work.id} names={names} plan={plan} work={work} />
+					))}
+				</Section>
+			)}
 			{coming.length === 0 ? null : (
 				<Section part="coming" title={t("comingUp")}>
 					{coming.map(quiet)}
@@ -247,20 +294,22 @@ function Ready({
 				<section data-your-move-part="going">
 					<div className={styles.order}>
 						<h3>{t("going")}</h3>
-						<span data-your-move-progress="">{t("progress", done.length, total)}</span>
+						<span data-your-move-progress="">{t("progress", doneCount, total)}</span>
 					</div>
 					{going.map(({ work, thread, said }, at) => (
-						<WorkRow
-							said={said}
-							above={going[at - 1]?.work.id}
-							at={thread && { ...doing(thread), thread }}
-							below={going[at + 1]?.work.id}
-							key={work.id}
-							names={names}
-							place={at + 1}
-							plan={plan}
-							work={work}
-						/>
+						<Fragment key={work.id}>
+							<WorkRow
+								above={going[at - 1]?.work.id}
+								at={thread && { ...doing(thread), thread }}
+								below={going[at + 1]?.work.id}
+								names={names}
+								place={at + 1}
+								plan={plan}
+								said={said}
+								work={work}
+							/>
+							{holdsUp(work)}
+						</Fragment>
 					))}
 				</section>
 			)}
@@ -268,17 +317,17 @@ function Ready({
 			{others.length === 0 ? null : (
 				<Section part="others" title={t("others")}>
 					{others.map((thread) => {
-						const { mark, words: now } = doing(thread);
+						const { mark, line, count } = doing(thread);
 						return (
 							<ThreadRow
 								key={thread.session}
-								line=""
+								line={line}
 								mark={mark}
 								settle={undefined}
 								settling={false}
-								since={thread.since}
+								since={count === undefined ? thread.since : undefined}
 								thread={thread}
-								words={now}
+								words={count}
 							/>
 						);
 					})}
@@ -346,6 +395,7 @@ function useIsAway(part: RefObject<HTMLElement | null>, isThere: boolean): boole
 }
 
 const CALLS: Mark = { kind: "calls" };
+const BROKEN: Mark = { kind: "broken" };
 
 /** A part that stays closed until it is asked for. */
 function Fold({

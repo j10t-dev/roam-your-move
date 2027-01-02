@@ -290,7 +290,7 @@ describe("a thread at rest", () => {
 
 		await summary("1 needs you");
 		assert.equal(await mark(at.done), "!");
-		await browser.wait(`${SAID(at.done)} === "Choose a shelf|Failed: no model available"`);
+		await browser.wait(`${SAID(at.done)} === "Choose a shelf|No model available"`);
 		assert.equal(
 			await browser.evaluate(`document.querySelector('[aria-label="Settle Choose a shelf"]') === null`),
 			true,
@@ -398,7 +398,7 @@ describe("the work", () => {
 
 		await titles(["Shelf", "Sign", "Till"]);
 		await browser.wait(`document.querySelector("[data-your-move-progress]")?.textContent === "1 of 4 done"`);
-		await browser.wait(`${workRow("shelf")}?.textContent.startsWith("ShelfRoom for booksRunning")`);
+		await browser.wait(`${workRow("shelf")}?.textContent.startsWith("ShelfRunning")`);
 		await browser.wait(`${workRow("sign")}?.textContent === "2SignPeople find the shopNext"`);
 		assert.deepEqual(
 			await browser.evaluate(
@@ -450,6 +450,13 @@ describe("the work", () => {
 		);
 		assert.equal(await mark(at.done), "");
 		assert.equal(await browser.evaluate(`document.querySelector('${quiet} a') !== null`), true);
+
+		// The reader may put it off for longer than its agent did.
+		await browser.click(quiet + " [data-your-move-snooze]");
+		await browser.click("[data-your-move-snooze-time=monday], [data-your-move-snooze-time=tomorrow]");
+		await browser.wait(`document.querySelector('${quiet}')?.textContent.startsWith("Fit checkSnoozed until")`);
+		await browser.click(quiet + " [data-your-move-wake]");
+		await browser.wait(`document.querySelector('${quiet}')?.textContent.startsWith("Fit checkAbout")`);
 
 		await say(world, at.done, "Is it printed?", "It is printed.");
 
@@ -559,7 +566,7 @@ describe("the work", () => {
 
 		await summary("Nothing needs you");
 		await browser.wait(
-			`document.querySelector('[data-your-move-part="going"] [data-your-move-work="ring"]')?.textContent.startsWith("Ring1.6 mm, as you choseRunning")`,
+			`document.querySelector('[data-your-move-part="going"] [data-your-move-work="ring"]')?.textContent.startsWith("Ring1.6 mm, as you chose")`,
 		);
 		assert.equal(await browser.evaluate(`document.querySelectorAll('[data-your-move-row="${at.done}"]').length`), 1);
 	});
@@ -617,7 +624,42 @@ describe("the work", () => {
 		await browser.wait(`${SAID(at.done)}.startsWith("Choose a shelf|Snoozed until ")`);
 	});
 
-	it("GIVEN a thread that Coordinator has a line of WHEN the list opens THEN its work shows its note, and no line of a chat's is there", async () => {
+	it("GIVEN work an agent finished and work that waits for other WHEN the list opens THEN the first is news until it is seen, and the other stands under what it waits for", async () => {
+		const finish = callAnswer("codemode", {
+			code: [
+				"const { change } = { change: tools.j10t__your_move__list__change };",
+				"await change({ id: 'lid', title: 'Lid', note: 'Keeps dust out', standing: 'in-use' });",
+				"await change({ id: 'paint', title: 'Paint' });",
+				"await change({ id: 'photo', title: 'Photo', waitsFor: 'paint' });",
+				"await tools.badlogic__coordinator__coordinator__note({ line: '3 of 5: mixing the colour' });",
+				"await new Promise(() => undefined);",
+			].join("\n"),
+		});
+		const at = await workshop(world, [], [finish]);
+		const list = await addYourMove(world, at.place);
+		await startWork(world, at.done, "Do it");
+		await openChat(at.coordinator);
+		await browser.click(CHIP);
+
+		const news = `document.querySelector('[data-your-move-part="news"] [data-your-move-work="lid"]')`;
+		await browser.wait(`/^✓LidKeeps dust out\\d\\d:\\d\\d$/.test(${news}?.textContent)`);
+		await browser.wait(
+			`document.querySelector('[data-your-move-waits="photo"]')?.textContent === "↳Photo waits for this"`,
+		);
+		await withWork(world, { place: at.place, list }, (plan, ctx) =>
+			plan.change({ id: "paint", chats: [at.done] }, ctx),
+		);
+		await browser.wait(`${workRow("paint")}?.textContent === "PaintMixing the colour3 of 5"`);
+
+		await browser.click("[data-your-move-seen]");
+
+		await browser.wait(`${news} === null`);
+		await browser.wait(
+			`document.querySelector('[data-your-move-part="in-use"] [data-your-move-work="lid"]') !== null`,
+		);
+	});
+
+	it("GIVEN a thread that Coordinator has a line of WHEN the list opens THEN its work shows what its agent says of it, and none of a message to it", async () => {
 		const note = callAnswer("codemode", {
 			code: "await tools.badlogic__coordinator__coordinator__note({ line: 'Words for the coordinator' }); return 'Noted.';",
 		});
@@ -633,7 +675,7 @@ describe("the work", () => {
 		await browser.click(CHIP);
 
 		await browser.click(FINISHED_FOLD);
-		await browser.wait(`${SAID(at.done)} === "The shelf|Turns without a squeak."`);
+		await browser.wait(`${SAID(at.done)} === "The shelf|Words for the coordinator"`);
 		await browser.wait(`${SAID(at.open)} === "Write the notes|At rest"`);
 	});
 

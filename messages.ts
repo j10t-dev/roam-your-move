@@ -10,6 +10,17 @@ const CLOCK_ON_DAY: Intl.DateTimeFormatOptions = { ...CLOCK, weekday: "short", d
 /** A longer answer is the person's own words, hardly the name of a choice. */
 const CHOICE_MAX = 40;
 
+/** What the buttons of a question without choices say: no choice of a thing. */
+const REPLIES: ReadonlySet<string> = new Set([
+	"Not needed any more",
+	"Done",
+	"It didn't work",
+	"It's good",
+	"Something's not right",
+	"Yes",
+	"No",
+]);
+
 /** The time of day, with its day where that isn't today. */
 function clockOf(at: number): string {
 	const isDay = (days: number) => {
@@ -51,7 +62,16 @@ export const messages = yourMovePlugin.messages({
 		going: "Build order",
 		progress: (done: number, all: number) => `${done} of ${all} done`,
 		next: "Next",
-		said: (answer: string) => (answer.length > CHOICE_MAX ? `You said: ${answer}` : `${answer}, as you chose`),
+		said: (answer: string) =>
+			REPLIES.has(answer)
+				? `You said: ${answer[0]!.toLowerCase()}${answer.slice(1)}`
+				: answer.length > CHOICE_MAX
+					? `You said: ${answer}`
+					: `${answer}, as you chose`,
+		since: "Since you last looked",
+		seen: "Seen",
+		clock: (at: number) => clockOf(at),
+		waits: (name: string) => `${name} waits for this`,
 		askedLater: "You'll be asked later",
 		others: "Also at work",
 		inUse: "In use. You'll be asked if it's good",
@@ -79,7 +99,6 @@ export const messages = yourMovePlugin.messages({
 		addHint: "Add something, then Enter",
 		finished: (count: number) => `Finished chats, ${count}`,
 		failed: "Failed. Open it to see why.",
-		failedAs: (reason: string) => `Failed: ${reason[0]!.toLowerCase()}${reason.slice(1)}`,
 		quietFor: (minutes: number, last: string) =>
 			`May be stuck: no step for ${minutes} minutes. The last: ${last.toLowerCase()}`,
 		longSince: (hours: number) => `At one job for over ${hours} ${hours === 1 ? "hour" : "hours"}`,

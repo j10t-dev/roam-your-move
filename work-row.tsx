@@ -1,7 +1,7 @@
 // A piece of work on the list: its line, and under it once pressed its note, its chats and what can be done with it.
 
 import { Button, Field, Input, TextArea } from "@earendil-works/elanor-react";
-import { type Context, sessionOf, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { type Context, type EpochMs, sessionOf, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { ErrorLine, useAction, useLinks, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type KeyboardEvent, useState } from "react";
 import type { Work, WorkChange } from "./contract.ts";
@@ -21,7 +21,20 @@ type WorkRowProps = {
 	/** What the person answered, where its chat is at work on that. */
 	readonly said?: string | undefined;
 	/** The chat at it now, and what that is doing. */
-	readonly at?: { readonly thread: Thread; readonly mark: Mark; readonly words: string } | undefined;
+	readonly at?:
+		| {
+				readonly thread: Thread;
+				readonly mark: Mark;
+				/** What it is doing. */
+				readonly line: string;
+				/** How far it has got, where its agent says so. */
+				readonly count: string | undefined;
+				/** When its agent last said what it is doing. */
+				readonly saidAt: number | undefined;
+		  }
+		| undefined;
+	/** When an agent finished it, where that is news. */
+	readonly finishedAt?: EpochMs;
 	/** The work it can be moved above or below; `undefined`: it can't. */
 	readonly above?: string | undefined;
 	readonly below?: string | undefined;
@@ -30,20 +43,36 @@ type WorkRowProps = {
 };
 
 /** See the file's head. */
-export function WorkRow({ work, place, said, at, above, below, names, plan }: WorkRowProps) {
+export function WorkRow({ work, place, said, at, finishedAt, above, below, names, plan }: WorkRowProps) {
 	const { t } = useMessages(messages);
 	const [open, setOpen] = useState(false);
 	const action = useAction(plan);
 	const change = (fields: Omit<WorkChange, "id">) =>
 		plan && (() => void action.run((ctx) => plan.change({ id: work.id, ...fields }, ctx)));
 	const line = useLine(work);
-	const going = at === undefined ? { words: t("next") } : { words: at.words, since: at.thread.since };
+	// What the person answered stands there until the agent says what it makes of it.
+	const now = said !== undefined && at?.saidAt === undefined ? t("said", said) : at?.line;
+	const going =
+		finishedAt !== undefined
+			? { words: t("clock", finishedAt) }
+			: at === undefined
+				? { words: t("next") }
+				: at.count === undefined
+					? { since: at.thread.since }
+					: { words: at.count };
 	return (
 		<>
 			<Row
-				going={place === undefined ? undefined : going}
-				line={said === undefined ? line : t("said", said)}
-				mark={at?.mark ?? (place === undefined ? undefined : { kind: "place", place })}
+				going={place === undefined && finishedAt === undefined ? undefined : going}
+				line={now ?? line}
+				mark={
+					at?.mark ??
+					(finishedAt !== undefined
+						? { kind: "news" }
+						: place === undefined
+							? undefined
+							: { kind: "place", place })
+				}
 				name={work.title}
 				onOpen={() => setOpen(!open)}
 				open={open}

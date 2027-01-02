@@ -1,3 +1,18 @@
+## [0.12.0]
+
+### Added
+
+- **Since you last looked:** what agents finished stands in one block, with a green tick and its time, until you press **Seen**.
+- Under a piece of work stands what waits for it.
+- A thread at work says what it is doing, and how far it has got, where its agent says so: "3 of 5: testing at phone size".
+- What is coming up can be snoozed too.
+
+### Changed
+
+- A thread that failed has a red "!", with what happened.
+- If a thread does several pieces of work, only one of them shows it at work.
+- An answer such as "It didn't work" stands as "You said: it didn't work".
+
 ## [0.11.1]
 
 ### Added

@@ -10,6 +10,7 @@ import {
 	oneOf,
 	type PiRoamPrincipal,
 	SessionId,
+	str,
 } from "@earendil-works/pi-roam/v1";
 import { Step, YourMoveId } from "./contract.ts";
 import { DOINGS } from "./creature.ts";
@@ -22,6 +23,7 @@ export const Doings = yourMovePlugin.local("doings", {
 	members: {
 		doings: map(Step),
 		note: method(obj({ session: SessionId, doing: oneOf(...DOINGS) })),
+		say: method(obj({ session: SessionId, line: str() })),
 	},
 });
 
@@ -32,7 +34,14 @@ export function serveDoings(host: FacetHost<PiRoamPrincipal>): void {
 		return {
 			doings: self.derive([seen], ([doings]) => doings),
 			note: async ({ session, doing }) => {
-				seen.set({ ...seen.value, [session]: { doing, at: epochNow() } });
+				const note = seen.value[session]?.note;
+				seen.set({ ...seen.value, [session]: { doing, at: epochNow(), ...(note === undefined ? {} : { note }) } });
+				return null;
+			},
+			say: async ({ session, line }) => {
+				const at = epochNow();
+				const doing = seen.value[session]?.doing ?? "running";
+				seen.set({ ...seen.value, [session]: { doing, at, note: { line, at } } });
 				return null;
 			},
 		};
