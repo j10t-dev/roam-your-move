@@ -98,7 +98,11 @@ export async function lookAt(
 	);
 }
 
-async function chatStates(place: WorkspaceId, root: Ctx<PiRoamPrincipal>): Promise<ReadonlyMap<SessionId, ChatState>> {
+/** What each chat right below `place` does. */
+export async function chatStates(
+	place: WorkspaceId,
+	root: Ctx<PiRoamPrincipal>,
+): Promise<ReadonlyMap<SessionId, ChatState>> {
 	const children = await (await root.get(Workspace, { workspace: place })).children.watch(root);
 	try {
 		return new Map(
@@ -128,7 +132,7 @@ export async function isOpen(question: RequestId, root: Ctx<PiRoamPrincipal>): P
 	}
 }
 
-async function placeOf(thing: YourMoveId, root: Ctx<PiRoamPrincipal>): Promise<WorkspaceId> {
+export async function placeOf(thing: YourMoveId, root: Ctx<PiRoamPrincipal>): Promise<WorkspaceId> {
 	const place = await root.get(ThingPlace, { thing });
 	try {
 		await until(place.state, ({ kind }) => kind === "live", root);

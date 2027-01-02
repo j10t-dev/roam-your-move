@@ -82,6 +82,12 @@ A question belongs to the one piece of work its thread still does. If it does se
 work in use, the answer **It's good** makes it done and **Something's not right** makes it open again. The server does this, so
 no page has to be open.
 
+**Too few at work:** a chat that gives out the work, such as a coordinator, can say how many others it wants at work. The server
+then looks once a minute, with no model. When fewer have worked for ten minutes, though open work has nobody on it, that chat is
+woken with the count and the names, and again every 15 minutes for as long as it holds. It also hears which open work shares a
+thread, as that can be at one piece only. Not while it is at work itself, nor while Claude's five hours are used up, if
+[Plan usage](https://github.com/j10t-dev/roam-plan-usage) shares its readings. Nothing of this happens where no chat asked for it.
+
 In the sidebar nothing of Roam's is replaced: style rules on Roam's own rows draw all of it, so they stay as they are. Only a
 press on a workspace's name is taken before Roam's own link gets it (`rail-press.tsx`). What a thread is doing is told from
 the tools its agent calls, and kept in the server's memory only.
@@ -105,6 +111,8 @@ the tools its agent calls, and kept in the server's memory only.
 - A question from a thread with several pieces of work, whose agent doesn't say which, stands under the thread's name.
 - Nobody is told when you add or move work. An agent sees it when it next looks.
 - An agent may still ask in its answer's text. The thread then stands under Finished.
+- A chat that runs a command which waits, such as a test in a queue, counts as at work. Work that is asked about, failed, put off
+  or waits for something is never named as having nobody on it.
 - Lists the sessions right below the workspace, not those of places inside it.
 - A thread that fails after it was settled comes back to this list, but stays in Settled in the sidebar.
 - `coordinator-contract/` is a copy of Coordinator's contract at `88d1c89`. Should that change its version,
@@ -115,8 +123,9 @@ the tools its agent calls, and kept in the server's memory only.
 ## For agents
 
 Where it is added: `look` answers all work with how it stands now, `change` changes one piece or adds it, `remove` takes one
-off, each as `j10t__your_move__list__<name>`. Anywhere, `make({ workspace })` adds the list to a place. `prompt.ts` holds what
-agents there are told.
+off, each as `j10t__your_move__list__<name>`. `want_at_work({ threads })` wakes the chat that
+calls it while fewer others work; 0 ends it. Anywhere, `make({ workspace })` adds the list to a place. `prompt.ts` holds what agents
+there are told.
 
 ## Develop
 

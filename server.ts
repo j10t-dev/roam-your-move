@@ -8,6 +8,7 @@ import { ServerRuntime, serveMarks, serveSelections, thingServer } from "@earend
 import { Answers, serveAnswers } from "./answers.ts";
 import { SettledAsFailed, YourMoveKind, YourMoveLists } from "./contract.ts";
 import { Doings, serveDoings } from "./doings.ts";
+import { serveFewAtWork, WantedAtWork } from "./few-at-work.ts";
 import { withLater, withoutLater } from "./later.ts";
 import { withoutSnooze, withSnooze } from "./snooze.ts";
 import { withChange, withoutWork, withQuestion } from "./work-list.ts";
@@ -19,6 +20,7 @@ export default defineFacet((host) => {
 	serveSelections(host, [YourMoveLists]);
 	serveAnswers(host);
 	serveDoings(host);
+	serveFewAtWork(host);
 	thingServer(host, YourMoveKind, {
 		values: [WorkValue, LaterValue, TriesValue, SaidValue, SnoozesValue],
 		implement: ({ thing, caller, self }) => {
@@ -28,6 +30,7 @@ export default defineFacet((host) => {
 			const said = SaidValue.at(self, thing);
 			const snoozes = SnoozesValue.at(self, thing);
 			const seen = self.get(Doings, { list: thing });
+			const wanted = self.get(WantedAtWork, {});
 			const runtime = self.registry(ServerRuntime);
 			self.get(Answers, { list: thing });
 			const by = caller.kind === "person" ? "person" : "agent";
@@ -67,6 +70,10 @@ export default defineFacet((host) => {
 				noteDoing: async ({ doing }, ctx) => {
 					if (caller.kind === "agent") await seen.note({ session: caller.session, doing }, ctx);
 					return null;
+				},
+				wantAtWork: async ({ threads }, ctx) => {
+					if (caller.kind !== "agent") throw forbidden("your move: it is a chat's agent that is woken");
+					return wanted.want({ list: thing, session: caller.session, atLeast: threads }, ctx);
 				},
 				look: (_args, ctx) =>
 					runtime.value.host.root(
