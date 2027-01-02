@@ -80,17 +80,34 @@ export function withQuestion(list: WorkList, session: SessionId, question: Reque
 	return list.map((work) => (work === only ? { ...work, questions: [...work.questions, question] } : work));
 }
 
-/** `list` once `question` is settled: `answer` the person's words, `undefined` where they gave none. */
-export function afterAnswer(
-	list: WorkList,
-	{ question, answer }: { readonly question: RequestId; readonly answer: string | undefined },
-	at: EpochMs,
-): WorkList {
+/** An answer to `question`: the person's words, `undefined` where they gave none. */
+type Answered = { readonly question: RequestId; readonly answer: string | undefined };
+
+/** `list` once `question` is settled. */
+export function afterAnswer(list: WorkList, answered: Answered, at: EpochMs): WorkList {
+	return withVerdict(list, answered, at).map((work) => withoutQuestion(work, answered.question));
+}
+
+/** `list` with the standing an answer gives the work it is about, which still has the question. Safe to repeat. */
+export function withVerdict(list: WorkList, { question, answer }: Answered, at: EpochMs): WorkList {
 	return list.map((work) =>
-		work.questions.includes(question)
-			? { ...withoutQuestion(work, question), standing: afterVerdict(work.standing, answer, at) }
-			: work,
+		work.questions.includes(question) ? { ...work, standing: afterVerdict(work.standing, answer, at) } : work,
 	);
+}
+
+/** `list` without `question` on the work `id`; other work it was given to meanwhile keeps it. */
+export function withoutAsked(
+	list: WorkList,
+	{ id, question }: { readonly id: string; readonly question: RequestId },
+): WorkList {
+	return list.map((work) => (work.id === id ? withoutQuestion(work, question) : work));
+}
+
+/** The words of a question's answer; `undefined` for a result of another form. */
+export function textOf(result: unknown): string | undefined {
+	return typeof result === "object" && result !== null && "text" in result && typeof result.text === "string"
+		? result.text
+		: undefined;
 }
 
 /** The first line of an answer, without what marked the choice as the agent's pick. */
@@ -99,9 +116,10 @@ export function choiceOf(answer: string): string {
 	return first.replace(/\s*\(recommended\)$/i, "").slice(0, 200);
 }
 
-/** `list` with `said` as the last answer about its work. */
-export function withSaid(list: readonly Said[], said: Said): Said[] {
-	return [...list.filter(({ work }) => work !== said.work), said];
+/** `list` with `said` as the last answer about its work, unless a later one is there. */
+export function withSaid(list: readonly Said[], said: Said): readonly Said[] {
+	const last = list.find(({ work }) => work === said.work);
+	return last !== undefined && last.at > said.at ? list : [...list.filter((one) => one !== last), said];
 }
 
 const OPEN: Standing = { kind: "open" };

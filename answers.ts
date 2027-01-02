@@ -17,7 +17,7 @@ import { RequestOutcomeOf } from "@earendil-works/pi-roam/v1/server";
 import { YourMoveId } from "./contract.ts";
 import { withoutLater } from "./later.ts";
 import { yourMovePlugin } from "./plugin.ts";
-import { afterAnswer, choiceOf, withSaid } from "./work-list.ts";
+import { choiceOf, textOf, withoutAsked, withSaid, withVerdict } from "./work-list.ts";
 import { LaterValue, SaidValue, TriesValue, WorkValue } from "./work-value.ts";
 
 /** The follower of one list's questions: holding it keeps it at work. */
@@ -40,14 +40,21 @@ export function serveAnswers(host: FacetHost<PiRoamPrincipal>): void {
 			try {
 				const outcome = await until(asked.outcome, ({ kind }) => kind !== "open", ctx);
 				const answer = outcome.kind === "resolved" ? textOf(outcome.result) : undefined;
-				const about = work.value.value.find(({ questions }) => questions.includes(question));
-				if (about !== undefined && answer !== undefined)
-					await said.update(
-						(now) => withSaid(now, { work: about.id, words: choiceOf(answer), at: epochNow() }),
-						ctx,
-					);
-				await work.update((now) => [...afterAnswer(now, { question, answer }, epochNow())], ctx);
+				const at = outcome.kind === "resolved" ? outcome.at : epochNow();
 				await later.update((now) => withoutLater(now, question), ctx);
+				// A change of the work may already be queued: only the write that takes the verdict knows whose it is. The question
+				// goes last, so that an interruption before the words are kept has it taken in again.
+				let about: string | undefined;
+				await work.update((now) => {
+					about = now.find(({ questions }) => questions.includes(question))?.id;
+					return [...withVerdict(now, { question, answer }, at)];
+				}, ctx);
+				if (about !== undefined) {
+					const id: string = about;
+					if (answer !== undefined)
+						await said.update((now) => [...withSaid(now, { work: id, words: choiceOf(answer), at })], ctx);
+					await work.update((now) => [...withoutAsked(now, { id, question })], ctx);
+				}
 				await tries.update((now) => now.filter((one) => one !== question), ctx);
 			} finally {
 				asked.release();
@@ -94,11 +101,4 @@ export function serveAnswers(host: FacetHost<PiRoamPrincipal>): void {
 		});
 		return {};
 	});
-}
-
-/** The words of a question's answer; `undefined` for a result of another form. */
-function textOf(result: unknown): string | undefined {
-	return typeof result === "object" && result !== null && "text" in result && typeof result.text === "string"
-		? result.text
-		: undefined;
 }

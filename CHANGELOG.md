@@ -1,3 +1,11 @@
+## [0.20.2]
+
+### Fixed
+
+- An agent looking just as you answer sees the result, not a question that is over and work that still looks untried.
+- When a question moves as you answer, your words stand with the work that got the verdict, also if Roam stops in that moment.
+- An older answer that is taken in late no longer takes the place of a newer one.
+
 ## [0.20.1]
 
 ### Fixed

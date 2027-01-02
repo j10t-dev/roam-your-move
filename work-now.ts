@@ -22,6 +22,7 @@ import { TRIES_AT_ONCE } from "./board.ts";
 import type { Later, Shown, Snooze, Work, WorkNow, YourMoveId } from "./contract.ts";
 import { isComing } from "./later.ts";
 import { snoozeFor } from "./snooze.ts";
+import { afterAnswer, textOf } from "./work-list.ts";
 
 /** What a chat does, as far as its workspace's list says. */
 export type ChatState = "failed" | "working" | "resting";
@@ -88,22 +89,33 @@ export async function lookAt(
 ): Promise<WorkNow[]> {
 	const now = epochNow();
 	const coming = new Set(later.filter((one) => isComing(one, now)).map(({ question }) => question));
-	const openTries = await openOf(tries, root);
-	const states = await chatStates(await placeOf(thing, root), root);
-	return Promise.all(
-		work.map(async (stored) => {
-			const workspace = madeFor[stored.id];
-			const one = workspace === undefined ? stored : { ...stored, for: workspace };
-			const asks = asksOf(await openOf(one.questions, root), { coming, tries: openTries });
-			const stands = nowOf(one, { asks, stateOf: (chat) => states.get(chat) });
-			const snooze = [undefined, ...one.chats]
-				.map((session) => snoozeFor({ work: one, session }, { snoozes, work }, now))
-				.find((found) => found !== undefined);
-			if (snooze === undefined) return { ...one, now: stands };
-			const isQuiet = asks !== undefined || stands === "failed";
-			return { ...one, now: isQuiet ? "snoozed" : stands, snoozedUntil: snooze.until };
-		}),
+	// An agent can look as soon as a question closes, before the list's follower has written its verdict.
+	const questions = [...new Set([...tries, ...work.flatMap((one) => one.questions)])];
+	const outcomes = await Promise.all(
+		questions.map(async (question) => ({ question, outcome: await outcomeOf(question, root) })),
 	);
+	const open = new Set<RequestId>();
+	for (const { question, outcome } of outcomes) {
+		if (outcome.kind === "open") open.add(question);
+		else {
+			const answer = outcome.kind === "resolved" ? textOf(outcome.result) : undefined;
+			work = afterAnswer(work, { question, answer }, outcome.kind === "resolved" ? outcome.at : now);
+		}
+	}
+	const openTries = tries.filter((question) => open.has(question));
+	const states = await chatStates(await placeOf(thing, root), root);
+	return work.map((stored) => {
+		const workspace = madeFor[stored.id];
+		const one = workspace === undefined ? stored : { ...stored, for: workspace };
+		const asks = asksOf(one.questions, { coming, tries: openTries });
+		const stands = nowOf(one, { asks, stateOf: (chat) => states.get(chat) });
+		const snooze = [undefined, ...one.chats]
+			.map((session) => snoozeFor({ work: one, session }, { snoozes, work }, now))
+			.find((found) => found !== undefined);
+		if (snooze === undefined) return { ...one, now: stands };
+		const isQuiet = asks !== undefined || stands === "failed";
+		return { ...one, now: isQuiet ? "snoozed" : stands, snoozedUntil: snooze.until };
+	});
 }
 
 /** What each chat right below `place` does. */
@@ -133,16 +145,18 @@ export function statesOf({ rows }: Chats): ReadonlyMap<SessionId, ChatState> {
 	);
 }
 
-async function openOf(questions: readonly RequestId[], root: Ctx<PiRoamPrincipal>): Promise<RequestId[]> {
-	const isOpenNow = await Promise.all(questions.map((question) => isOpen(question, root)));
-	return questions.filter((_, at) => isOpenNow[at]);
-}
-
 /** Whether `question` still waits for an answer. */
 export async function isOpen(question: RequestId, root: Ctx<PiRoamPrincipal>): Promise<boolean> {
+	return (await outcomeOf(question, root)).kind === "open";
+}
+
+async function outcomeOf(
+	question: RequestId,
+	root: Ctx<PiRoamPrincipal>,
+): Promise<Reference<typeof RequestOutcomeOf>["outcome"]["value"]> {
 	const asked = await root.get(RequestOutcomeOf, { request: question });
 	try {
-		return (await until(asked.outcome, () => true, root)).kind === "open";
+		return await until(asked.outcome, () => true, root);
 	} finally {
 		asked.release();
 	}

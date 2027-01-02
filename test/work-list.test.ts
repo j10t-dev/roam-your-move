@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { epochOf, type RequestId, type SessionId } from "@earendil-works/pi-roam/v1";
 import type { Work } from "../contract.ts";
-import { afterAnswer, sizesOfAsked, withChange, withoutWork, withQuestion } from "../work-list.ts";
+import { afterAnswer, sizesOfAsked, withChange, withoutWork, withQuestion, withSaid } from "../work-list.ts";
 
 const AT = epochOf(1_000);
 const BY = { by: "agent", at: AT } as const;
@@ -85,6 +85,11 @@ describe("changing the work", () => {
 });
 
 describe("a question about the work", () => {
+	it("GIVEN a more recent answer WHEN an older one arrives late THEN the latest words stay", () => {
+		const recent = { work: "lid", at: AT, words: "Walnut" };
+		assert.deepEqual(withSaid([recent], { work: "lid", at: epochOf(900), words: "Oak" }), [recent]);
+	});
+
 	it("GIVEN sizes of a question that stands and of one that is over WHEN the list is gone through THEN only the first is kept", () => {
 		const list = [work("a", { questions: [ASKED] }), work("b")];
 

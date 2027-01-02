@@ -15,7 +15,7 @@ import {
 	type WorkspaceId,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
-import { raiseAsServer, Things } from "@earendil-works/pi-roam/v1/server";
+import { RequestOutcomeOf, raiseAsServer, Things } from "@earendil-works/pi-roam/v1/server";
 import { ids, owner, testServer, within } from "@earendil-works/pi-roam/v1/testing";
 import { type Work, YourMoveKind } from "../contract.ts";
 import { addYourMove, asOwner, plainWorkspace, pluginFolders, type World, withWork } from "./world.ts";
@@ -32,6 +32,87 @@ describe("an answer about work", () => {
 	after(async () => {
 		await world?.server.close(context);
 		await Promise.all((folders ?? []).map((folder) => rm(folder, { recursive: true, force: true })));
+	});
+
+	it("GIVEN an interruption after the verdict WHEN the words are not stored yet THEN the list still holds the question for replay", async () => {
+		const place = await plainWorkspace(world, "Interrupted");
+		const list = await addYourMove(world, place);
+		const question = await ask(world, place, "Try it: turn the shelf.");
+		await withWork(world, { place, list }, async (plan, ctx) => {
+			await plan.change({ id: "shelf", title: "Shelf", standing: "in-use", question }, ctx);
+			await world.server.host.root(async (root) => {
+				const inside = withTicks(await root.get(YourMoveKind.contract, { workspace: place, thing: list }), "plan")!;
+				const said = await inside.said!.watch(root);
+				try {
+					const atVerdict = until(inside.work!, (now) => now.some(isDone), within("a verdict", root)).then(
+						([shelf]) => ({ words: said.value[0]?.words, pending: shelf?.questions }),
+					);
+					await answer(world, question, "It's good");
+					const { words, pending } = await atVerdict;
+					assert.ok(
+						words === "It's good" || pending?.includes(question),
+						"the answer must be recorded or recoverable",
+					);
+				} finally {
+					await said.stop();
+				}
+			}, context);
+			await until(plan.work!, isOver, within("the question cleared", ctx));
+			const saved = await until(plan.said!, (now) => now.length > 0, within("words", ctx));
+			assert.deepEqual(
+				saved.map(({ words }) => words),
+				["It's good"],
+			);
+		});
+	});
+
+	it("GIVEN a question moving as its answer arrives WHEN the verdict is taken in THEN its words and verdict go to the same work", async () => {
+		const place = await plainWorkspace(world, "Moving");
+		const list = await addYourMove(world, place);
+		const question = await ask(world, place, "Try it: turn the shelf.");
+		await withWork(world, { place, list }, async (plan, ctx) => {
+			await plan.change({ id: "shelf", title: "Shelf", standing: "in-use", question }, ctx);
+			await plan.change({ id: "lid", title: "Lid", standing: "in-use" }, ctx);
+			await world.server.host.root(async (root) => {
+				const inside = withTicks(await root.get(YourMoveKind.contract, { workspace: place, thing: list }), "plan")!;
+				const asked = await root.get(RequestOutcomeOf, { request: question });
+				const moving = until(asked.outcome, ({ kind }) => kind === "resolved", within("answered", root)).then(() =>
+					inside.change({ id: "lid", question }, root),
+				);
+				await answer(world, question, "It's good");
+				await moving;
+			}, context);
+			const work = await until(plan.work!, isOver, within("a verdict", ctx));
+			const said = await until(plan.said!, (now) => now.length > 0, within("the person's words", ctx));
+			assert.deepEqual(
+				work.filter(isDone).map(({ id }) => id),
+				["lid"],
+			);
+			assert.deepEqual(
+				said.map(({ work, words }) => [work, words]),
+				[["lid", "It's good"]],
+			);
+		});
+	});
+
+	it("GIVEN a question just answered WHEN the agent looks before the list has caught up THEN the answer counts and it lists no open question", async () => {
+		const place = await plainWorkspace(world, "Reading");
+		const list = await addYourMove(world, place);
+		const question = await ask(world, place, "Try it: turn the shelf.");
+		await withWork(world, { place, list }, async (plan, ctx) => {
+			await plan.change({ id: "shelf", title: "Shelf", standing: "in-use", question }, ctx);
+			assert.deepEqual((await plan.look({}, ctx))[0]?.questions, [question]);
+			await world.server.host.root(async (root) => {
+				const inside = withTicks(await root.get(YourMoveKind.contract, { workspace: place, thing: list }), "plan")!;
+				const asked = await root.get(RequestOutcomeOf, { request: question });
+				const looking = until(asked.outcome, ({ kind }) => kind === "resolved", within("answered", root)).then(() =>
+					inside.look({}, root),
+				);
+				await answer(world, question, "It's good");
+				const [read] = await looking;
+				assert.deepEqual([read?.questions, read?.now, read?.standing.kind], [[], "done", "done"]);
+			}, context);
+		});
 	});
 
 	it(
