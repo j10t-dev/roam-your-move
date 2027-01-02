@@ -89,6 +89,11 @@ export const Later = obj({
 /** See `Later`. */
 export type Later = Static<typeof Later>;
 
+/** What the person answered last about a piece of work: the first line of it. */
+export const Said = obj({ work: WorkId, words: str({ max: 200 }), at: EpochMs });
+/** See `Said`. */
+export type Said = Static<typeof Said>;
+
 /** What may be asked of a piece of work's standing: when it was done, the server says. */
 export const NewStanding = oneOf("open", "parked", "in-use", "done");
 
@@ -134,9 +139,9 @@ export const YourMoveView = yourMovePlugin.view("page");
 
 /** Your move in a place. open-tabs knows the kind by this name: tell it before it is renamed. */
 export const YourMoveKind = yourMovePlugin.thing("list", {
-	// Version 1 held nothing, 2 no doings, 3 no questions for later, 4 no time of a doing. Nothing but this plugin holds the kind, so none is
+	// Version 1 held nothing, 2 no doings, 3 no questions for later, 4 no time of a doing, 5 no answers. Nothing but this plugin holds the kind, so none is
 	// served to older holders.
-	version: 5,
+	version: 6,
 	// One in a place. It is beside the chats below that place, so a chat itself can't have one.
 	override: true,
 	appliesOnlyBelow: true,
@@ -146,6 +151,8 @@ export const YourMoveKind = yourMovePlugin.thing("list", {
 		work: arr(Work),
 		/** Which questions the person can't act on yet. */
 		later: arr(Later),
+		/** What the person answered last about each piece of work. */
+		said: arr(Said),
 		/** What the chats beside it were last seen doing, and when. */
 		doings: map(Step),
 	},
@@ -169,7 +176,7 @@ export const YourMoveKind = yourMovePlugin.thing("list", {
 		look: method(obj({}), arr(WorkNow)),
 	},
 	ticks: {
-		read: { label: messages.message("tickRead"), gives: ["work", "later", "doings"], atLeast: viewer },
+		read: { label: messages.message("tickRead"), gives: ["work", "later", "said", "doings"], atLeast: viewer },
 		plan: {
 			label: messages.message("tickPlan"),
 			gives: ["read", "change", "remove", "asked", "putOff", "ready", "noteDoing", "look"],

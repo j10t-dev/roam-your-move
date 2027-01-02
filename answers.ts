@@ -17,8 +17,8 @@ import { RequestOutcomeOf } from "@earendil-works/pi-roam/v1/server";
 import { YourMoveId } from "./contract.ts";
 import { withoutLater } from "./later.ts";
 import { yourMovePlugin } from "./plugin.ts";
-import { afterAnswer } from "./work-list.ts";
-import { LaterValue, TriesValue, WorkValue } from "./work-value.ts";
+import { afterAnswer, choiceOf, withSaid } from "./work-list.ts";
+import { LaterValue, SaidValue, TriesValue, WorkValue } from "./work-value.ts";
 
 /** The follower of one list's questions: holding it keeps it at work. */
 export const Answers = yourMovePlugin.local("answers", { version: 1, params: { list: YourMoveId }, members: {} });
@@ -32,6 +32,7 @@ export function serveAnswers(host: FacetHost<PiRoamPrincipal>): void {
 		const work = WorkValue.at(self, list);
 		const later = LaterValue.at(self, list);
 		const tries = TriesValue.at(self, list);
+		const said = SaidValue.at(self, list);
 		const followed = new Set<RequestId>();
 		let live: Ctx<PiRoamPrincipal> | undefined;
 		const follow = async (question: RequestId, ctx: Ctx<PiRoamPrincipal>): Promise<void> => {
@@ -39,6 +40,12 @@ export function serveAnswers(host: FacetHost<PiRoamPrincipal>): void {
 			try {
 				const outcome = await until(asked.outcome, ({ kind }) => kind !== "open", ctx);
 				const answer = outcome.kind === "resolved" ? textOf(outcome.result) : undefined;
+				const about = work.value.value.find(({ questions }) => questions.includes(question));
+				if (about !== undefined && answer !== undefined)
+					await said.update(
+						(now) => withSaid(now, { work: about.id, words: choiceOf(answer), at: epochNow() }),
+						ctx,
+					);
 				await work.update((now) => [...afterAnswer(now, { question, answer }, epochNow())], ctx);
 				await later.update((now) => withoutLater(now, question), ctx);
 				await tries.update((now) => now.filter((one) => one !== question), ctx);

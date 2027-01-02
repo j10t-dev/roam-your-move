@@ -1,7 +1,7 @@
 # Your move
 
-One list beside the chat: what needs you in a workspace, the work there in its order, and what its threads are doing. You
-answer there, and a number at the top of every chat says how much waits. In the sidebar, a "!" stands at
+One list beside the chat: what needs you in a workspace, the work there in its order, and what its threads are doing. A press
+leads to what waits, and a number at the top of every chat says how much waits. In the sidebar, a "!" stands at
 each chat that needs you.
 
 ![The sidebar with a "!" at each chat that needs you, a chat, and the list beside it: questions, a failed thread and finished ones](docs/desktop.png)
@@ -23,7 +23,7 @@ and a picture.
 
 - **What needs you,** first, each with a yellow "!": every open question you may answer, each thread whose run failed, and each
   thread at one job for 90 minutes or more without a step in the last 30 without a step in the last 30. The one that waited longest comes first. Under the name stands what it wants.
-  Pressing a question opens it right there. Three that begin with "Try it" are asked at a time.
+  A press leads to it in its chat. Three that begin with "Try it" are asked at a time.
 - **Coming up:** questions you can't act on yet, as something has to happen first: "About 23:00, when Plate F is printed". They
   have no "!" and aren't counted. At that time, or as soon as the agent says that it is so, they need you like any other. If
   the agent said nothing by then, the line begins with "If Plate F is printed".
@@ -40,8 +40,10 @@ and a picture.
 Every thread that isn't settled is in one of these, under its own name or the name of its work. The number counts what needs
 you. If the questions can't be read, it says so instead of showing nothing.
 
-**Open in chat**, on a question and at the end of its row, leads to the chat that asked, at the question itself, and Back
-returns to the list. The other rows lead to their chats.
+A press on a question leads to the chat that asked, at the question itself. On a wide screen the list goes along and stands
+beside that chat; on a phone the button at the top leads back to it. Only a question that stands in no chat, as one asked by a
+plugin's own code, opens in the list. Once answered, its work stands in the build order with what you chose, for as long as its
+thread is at it.
 
 ## The sidebar
 

@@ -8,6 +8,7 @@ import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { ReactNode } from "react";
 import type { Doing, Looks } from "./creature.ts";
 import { CreaturePicture } from "./creature-picture.tsx";
+import { goAlongTo } from "./follow.ts";
 import styles from "./list.module.css";
 import { messages } from "./messages.ts";
 import type { Thread } from "./threads.ts";
@@ -19,9 +20,9 @@ export type Mark =
 	| { readonly kind: "working"; readonly looks: Looks; readonly doing: Doing };
 
 /** How it is going, and since when. */
-export type Going = { readonly words?: string; readonly since?: EpochMs };
+export type Going = { readonly words?: string | undefined; readonly since?: EpochMs };
 
-/** One line of the list. Pressing it opens what is under it, or the thread. */
+/** One line of the list. Pressing it opens what is under it, or leads to `href` or the thread. */
 export function Row({
 	session,
 	name,
@@ -31,6 +32,7 @@ export function Row({
 	work,
 	open = false,
 	onOpen,
+	href,
 	end,
 }: {
 	readonly session: SessionId | undefined;
@@ -43,7 +45,9 @@ export function Row({
 	readonly work?: string | undefined;
 	readonly open?: boolean;
 	/** Opens what is under it; without it the row leads to its thread. */
-	readonly onOpen?: () => void;
+	readonly onOpen?: (() => void) | undefined;
+	/** Where in its thread the row leads. */
+	readonly href?: string | undefined;
 	readonly end?: ReactNode;
 }) {
 	const links = useLinks();
@@ -69,7 +73,6 @@ export function Row({
 		<div
 			className={styles.row}
 			data-open={open ? "" : undefined}
-			data-calls={mark?.kind === "calls" ? "" : undefined}
 			data-your-move-row={session}
 			data-your-move-work={work}
 		>
@@ -78,7 +81,11 @@ export function Row({
 					{inside}
 				</button>
 			) : session === undefined ? null : (
-				<a className={styles.press} href={links.href({ kind: "workspace", workspace: session })}>
+				<a
+					className={styles.press}
+					href={href ?? links.href({ kind: "workspace", workspace: session })}
+					onClick={() => goAlongTo(session)}
+				>
 					{inside}
 				</a>
 			)}
@@ -93,6 +100,7 @@ export function ThreadRow({
 	name = chat,
 	line,
 	mark,
+	words,
 	since,
 	settle,
 	settling,
@@ -101,6 +109,8 @@ export function ThreadRow({
 	readonly name?: string | undefined;
 	readonly line: string;
 	readonly mark?: Mark;
+	/** What it is doing. */
+	readonly words?: string;
 	readonly since: EpochMs;
 	readonly settle: (() => void) | undefined;
 	/** Whether one is being settled now: a press would be lost. */
@@ -122,7 +132,7 @@ export function ThreadRow({
 					</Button>
 				)
 			}
-			going={{ since }}
+			going={{ words, since }}
 			line={line}
 			mark={mark}
 			name={name}

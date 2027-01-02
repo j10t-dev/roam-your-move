@@ -1,16 +1,9 @@
 // The list: what needs the reader, then the work in its order and how far it all is, what is in use, on hold and done. What is pressed opens right under its line. A chat without work of its own stands under its own name, and leaves
 // only when it is settled or works or asks again; opening it changes nothing.
 
-import { Button, ButtonLink } from "@earendil-works/elanor-react";
+import { Button } from "@earendil-works/elanor-react";
 import type { RequestId } from "@earendil-works/pi-roam/v1";
-import {
-	ChatBubbleIcon,
-	ErrorLine,
-	NotAvailable,
-	type ThingViewProps,
-	useAction,
-	useMessages,
-} from "@earendil-works/pi-roam/v1/web";
+import { ErrorLine, NotAvailable, type ThingViewProps, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { Fragment, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { type AskedAbout, needOf, needsYou, type Trouble } from "./board.ts";
@@ -140,40 +133,32 @@ function Ready({
 		if (later === undefined) return isOpen ? "" : needOf(one.text);
 		return isOpen ? t("unconfirmedOpen", later.until) : t("unconfirmed", later.until, needOf(one.text));
 	};
-	/** A question's row, and under it the question where it is open. `line`: why it calls nobody yet. */
+	/**
+	 * A question's row, which leads to it in its chat: there is what it is about. One that stands in no chat opens under its
+	 * row. `line`: why it calls nobody yet.
+	 */
 	const question = (about: AskedAbout, line?: string) => {
 		const { asked: one, work } = about;
+		const row = (way: Pick<Parameters<typeof Row>[0], "href" | "onOpen" | "open">) => (
+			<Row
+				{...way}
+				line={line ?? need(about)}
+				mark={line === undefined ? CALLS : undefined}
+				name={work?.title ?? one.asker}
+				session={one.session}
+				work={work?.id}
+			/>
+		);
 		const isOpen = one.request === open;
 		return (
 			<Fragment key={one.request}>
-				<Row
-					end={
-						// Open, the question has the same way in words.
-						one.session &&
-						!isOpen && (
-							<ToChat at={one.message} session={one.session}>
-								{(href) => (
-									<ButtonLink
-										aria-label={t("openInChatNamed", one.text)}
-										density="compact"
-										hierarchy="tertiary"
-										href={href}
-										title={t("openInChat")}
-									>
-										<ChatBubbleIcon />
-									</ButtonLink>
-								)}
-							</ToChat>
-						)
-					}
-					line={line ?? need(about)}
-					mark={line === undefined ? CALLS : undefined}
-					name={work?.title ?? one.asker}
-					onOpen={() => setOpen(isOpen ? null : one.request)}
-					open={isOpen}
-					session={one.session}
-					work={work?.id}
-				/>
+				{one.message !== undefined && one.session !== undefined ? (
+					<ToChat at={one.message} session={one.session}>
+						{(href) => row({ href })}
+					</ToChat>
+				) : (
+					row({ open: isOpen, onOpen: () => setOpen(isOpen ? null : one.request) })
+				)}
 				{isOpen ? <OpenQuestion asked={one} /> : null}
 			</Fragment>
 		);
@@ -217,8 +202,9 @@ function Ready({
 						<h3>{t("going")}</h3>
 						<span data-your-move-progress="">{t("progress", done.length, total)}</span>
 					</div>
-					{going.map(({ work, thread }, at) => (
+					{going.map(({ work, thread, said }, at) => (
 						<WorkRow
+							said={said}
 							above={going[at - 1]?.work.id}
 							at={thread && { ...doing(thread), thread }}
 							below={going[at + 1]?.work.id}
@@ -235,16 +221,17 @@ function Ready({
 			{others.length === 0 ? null : (
 				<Section part="others" title={t("others")}>
 					{others.map((thread) => {
-						const { mark, words: line } = doing(thread);
+						const { mark, words: now } = doing(thread);
 						return (
 							<ThreadRow
 								key={thread.session}
-								line={line}
+								line=""
 								mark={mark}
 								settle={undefined}
 								settling={false}
 								since={thread.since}
 								thread={thread}
+								words={now}
 							/>
 						);
 					})}

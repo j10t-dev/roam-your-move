@@ -2,7 +2,7 @@
 // list and leaves the given one as it was; a refusal is an error whose words say what to do.
 
 import { type EpochMs, invalid, type RequestId, type SessionId } from "@earendil-works/pi-roam/v1";
-import { type Standing, WORK_MAX, type Work, type WorkChange } from "./contract.ts";
+import { type Said, type Standing, WORK_MAX, type Work, type WorkChange } from "./contract.ts";
 
 type WorkList = readonly Work[];
 
@@ -62,6 +62,17 @@ export function afterAnswer(
 			? { ...withoutQuestion(work, question), standing: afterVerdict(work.standing, answer, at) }
 			: work,
 	);
+}
+
+/** The first line of an answer, without what marked the choice as the agent's pick. */
+export function choiceOf(answer: string): string {
+	const [first = ""] = answer.trim().split("\n", 1);
+	return first.replace(/\s*\(recommended\)$/i, "").slice(0, 200);
+}
+
+/** `list` with `said` as the last answer about its work. */
+export function withSaid(list: readonly Said[], said: Said): Said[] {
+	return [...list.filter(({ work }) => work !== said.work), said];
 }
 
 const OPEN: Standing = { kind: "open" };

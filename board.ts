@@ -2,7 +2,7 @@
 // `partsOf` makes of the chats and the questions. A piece of work takes its chats' place, under the name the person uses.
 // Every chat that isn't settled and every piece of work is somewhere, so none can be missed.
 
-import type { Later, Work } from "./contract.ts";
+import type { Later, Said, Work } from "./contract.ts";
 import { isComing } from "./later.ts";
 import { type Asked, type Parts, partsOf, type Thread } from "./threads.ts";
 
@@ -29,8 +29,15 @@ export type Board = {
 	readonly held: readonly AskedAbout[];
 	readonly failed: readonly Trouble[];
 	readonly long: readonly Trouble[];
-	/** Open work and work that waits, in their order, with the chat at it now; `undefined`: nobody is. */
-	readonly going: readonly { readonly work: Work; readonly thread: Thread | undefined }[];
+	/**
+	 * Open work, work that waits and what an answer set to work again, in their order, with the chat at it now; `undefined`:
+	 * nobody is. `said`: what the person answered, while that chat is at work on it.
+	 */
+	readonly going: readonly {
+		readonly work: Work;
+		readonly thread: Thread | undefined;
+		readonly said: string | undefined;
+	}[];
 	/** Chats at something that isn't on the list as open work. */
 	readonly others: readonly Thread[];
 	readonly inUse: readonly Work[];
@@ -42,6 +49,9 @@ export type Board = {
 	/** How many pieces of work there are, the done ones too. */
 	readonly total: number;
 };
+
+/** How far an answer and the job it began may seem apart. */
+const AS_ONE_MS = 2 * 60_000;
 
 /** How many things to try are asked at once. */
 export const TRIES_AT_ONCE = 3;
@@ -57,10 +67,11 @@ export type BoardFacts = {
 	readonly asked: readonly Asked[];
 	readonly work: readonly Work[];
 	readonly later: readonly Later[];
+	readonly said: readonly Said[];
 };
 
 /** The board at `now`. */
-export function boardOf({ threads, asked, work, later }: BoardFacts, now: number): Board {
+export function boardOf({ threads, asked, work, later, said }: BoardFacts, now: number): Board {
 	const toDo = work.filter(({ standing }) => standing.kind !== "done");
 	const toDoIn = (chat: Thread["session"] | undefined) =>
 		toDo.filter(({ chats }) => chats.some((one) => one === chat));
@@ -95,12 +106,22 @@ export function boardOf({ threads, asked, work, later }: BoardFacts, now: number
 
 	const above = new Set([...asks, ...coming, ...held, ...failed, ...long].map((one) => one.work));
 	const below = toDo.filter((one) => !above.has(one));
-	const open = below.filter(({ standing }) => standing.kind === "open" || standing.kind === "waiting");
 	const atWork = new Map(parts.working.map((thread) => [thread.session, thread]));
-	const going = open.map((one) => ({
-		work: one,
-		thread: one.chats.map((chat) => atWork.get(chat)).find((thread) => thread !== undefined),
-	}));
+	const going = below
+		.map((one) => {
+			const thread = one.chats.map((chat) => atWork.get(chat)).find((found) => found !== undefined);
+			const answer = said.find((last) => last.work === one.id);
+			// Its job began with the answer, as far as the page can tell.
+			const isOnIt = thread !== undefined && answer !== undefined && answer.at >= thread.since - AS_ONE_MS;
+			return { work: one, thread, said: isOnIt ? answer.words : undefined };
+		})
+		.filter(
+			({ work: { standing }, said: answer }) =>
+				standing.kind === "open" ||
+				standing.kind === "waiting" ||
+				(standing.kind === "in-use" && answer !== undefined),
+		);
+	const isGoing = new Set(going.map((one) => one.work));
 	const shownAtWork = new Set(going.map(({ thread }) => thread));
 	// A row of work names its chats; a question's or a failure's names only the one it is from.
 	const named = new Set([...below.flatMap(({ chats }) => chats), ...coming.map((one) => one.asked.session)]);
@@ -112,7 +133,7 @@ export function boardOf({ threads, asked, work, later }: BoardFacts, now: number
 		long,
 		going,
 		others: parts.working.filter((thread) => !shownAtWork.has(thread)),
-		inUse: below.filter(({ standing }) => standing.kind === "in-use"),
+		inUse: below.filter((one) => one.standing.kind === "in-use" && !isGoing.has(one)),
 		onHold: below.filter(({ standing }) => standing.kind === "parked"),
 		finished: parts.finished.filter(({ session }) => !named.has(session)),
 		done: work.filter(({ standing }) => standing.kind === "done").sort((a, b) => doneAt(b) - doneAt(a)),

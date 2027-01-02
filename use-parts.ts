@@ -70,7 +70,7 @@ const PLACE = ["children", "info"] as const;
 const INFO = ["info"] as const;
 const SESSION = ["session"] as const;
 const NO_READ = [] as const;
-const LIST = ["work", "later", "doings"] as const;
+const LIST = ["work", "later", "said", "doings"] as const;
 
 /** The place whose threads the chat `session` lists: the nearest at or above its workspace with Your move. */
 export function usePlace(session: SessionId): PlaceHold {
@@ -128,7 +128,7 @@ export function usePartsWith({ rows, error, retry }: AskedHold, { place, list }:
 			coordinator?.session,
 			held.held.data.doings,
 		);
-		const { work, later } = held.held.data;
+		const { work, later, said } = held.held.data;
 		const aboutWork = new Set(work.flatMap(({ questions }) => questions));
 		const here = rows.filter((view) => {
 			const from = view.conversation?.session ?? view.workspace;
@@ -136,7 +136,10 @@ export function usePartsWith({ rows, error, retry }: AskedHold, { place, list }:
 		});
 		// The coordinator at rest or at work is the chat itself: on the board, only its questions and failures are news.
 		const onBoard = chief?.state === "failed" ? [...threads, chief] : threads;
-		const board = boardOf({ threads: onBoard, asked: here.map((view) => askedOf(view, names)), work, later }, now);
+		const board = boardOf(
+			{ threads: onBoard, asked: here.map((view) => askedOf(view, names)), work, later, said },
+			now,
+		);
 		return {
 			kind: "ready",
 			board,

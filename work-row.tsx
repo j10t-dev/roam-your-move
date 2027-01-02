@@ -18,6 +18,8 @@ type WorkRowProps = {
 	readonly work: Work;
 	/** Its place in the order of the work; `undefined`: it has none. */
 	readonly place?: number;
+	/** What the person answered, where its chat is at work on that. */
+	readonly said?: string | undefined;
 	/** The chat at it now, and what that is doing. */
 	readonly at?: { readonly thread: Thread; readonly mark: Mark; readonly words: string } | undefined;
 	/** The work it can be moved above or below; `undefined`: it can't. */
@@ -28,18 +30,19 @@ type WorkRowProps = {
 };
 
 /** See the file's head. */
-export function WorkRow({ work, place, at, above, below, names, plan }: WorkRowProps) {
+export function WorkRow({ work, place, said, at, above, below, names, plan }: WorkRowProps) {
 	const { t } = useMessages(messages);
 	const [open, setOpen] = useState(false);
 	const action = useAction(plan);
 	const change = (fields: Omit<WorkChange, "id">) =>
 		plan && (() => void action.run((ctx) => plan.change({ id: work.id, ...fields }, ctx)));
+	const line = useLine(work);
 	const going = at === undefined ? { words: t("next") } : { words: at.words, since: at.thread.since };
 	return (
 		<>
 			<Row
 				going={place === undefined ? undefined : going}
-				line={useLine(work)}
+				line={said === undefined ? line : t("said", said)}
 				mark={at?.mark}
 				name={place === undefined ? work.title : `${place}. ${work.title}`}
 				onOpen={() => setOpen(!open)}

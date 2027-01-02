@@ -52,6 +52,8 @@
 	justify-content: space-between;
 	gap: var(--semantic-dimension-space-gap-medium);
 	padding-block: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-x-small);
+	/* Ends where the rows below it do. */
+	padding-inline-end: var(--semantic-dimension-space-padding-x-small);
 	font: var(--semantic-typography-ui-primary);
 	font-weight: 600;
 }
@@ -120,8 +122,8 @@
 	color: var(--semantic-color-text-primary);
 }
 
-/* What needs the reader is never cut in the middle of what it wants. */
-.row[data-calls] .line {
+/* What a row says is never cut in the middle. */
+.line {
 	display: -webkit-box;
 	white-space: normal;
 	-webkit-box-orient: vertical;

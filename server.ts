@@ -11,7 +11,7 @@ import { Doings, serveDoings } from "./doings.ts";
 import { withLater, withoutLater } from "./later.ts";
 import { withChange, withoutWork, withQuestion } from "./work-list.ts";
 import { isOpen, lookAt } from "./work-now.ts";
-import { LaterValue, TriesValue, WorkValue } from "./work-value.ts";
+import { LaterValue, SaidValue, TriesValue, WorkValue } from "./work-value.ts";
 
 export default defineFacet((host) => {
 	serveMarks(host, [SettledAsFailed]);
@@ -19,11 +19,12 @@ export default defineFacet((host) => {
 	serveAnswers(host);
 	serveDoings(host);
 	thingServer(host, YourMoveKind, {
-		values: [WorkValue, LaterValue, TriesValue],
+		values: [WorkValue, LaterValue, TriesValue, SaidValue],
 		implement: ({ thing, caller, self }) => {
 			const work = WorkValue.at(self, thing);
 			const later = LaterValue.at(self, thing);
 			const tries = TriesValue.at(self, thing);
+			const said = SaidValue.at(self, thing);
 			const seen = self.get(Doings, { list: thing });
 			const runtime = self.registry(ServerRuntime);
 			self.get(Answers, { list: thing });
@@ -31,6 +32,7 @@ export default defineFacet((host) => {
 			return {
 				work: () => work.value,
 				later: () => later.value,
+				said: () => said.value,
 				doings: () => seen.doings,
 				change: (change, ctx) => work.update((now) => withChange(now, change, { by, at: epochNow() }), ctx),
 				remove: ({ id }, ctx) => work.update((now) => withoutWork(now, id), ctx),

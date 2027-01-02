@@ -6,6 +6,9 @@ import { yourMovePlugin } from "./plugin.ts";
 const CLOCK: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
 const CLOCK_ON_DAY: Intl.DateTimeFormatOptions = { ...CLOCK, weekday: "short", day: "numeric", month: "short" };
 
+/** A longer answer is the person's own words, hardly the name of a choice. */
+const CHOICE_MAX = 40;
+
 /** The time of day, with its day where that isn't today. */
 function clockOf(at: number): string {
 	const isToday = new Date(at).toDateString() === new Date().toDateString();
@@ -28,6 +31,7 @@ export const messages = yourMovePlugin.messages({
 		going: "Build order",
 		progress: (done: number, all: number) => `${done} of ${all} done`,
 		next: "Next",
+		said: (answer: string) => (answer.length > CHOICE_MAX ? `You said: ${answer}` : `${answer}, as you chose`),
 		askedLater: "You'll be asked later",
 		others: "Also at work",
 		inUse: "In use. You'll be asked if it's good",
@@ -70,7 +74,6 @@ export const messages = yourMovePlugin.messages({
 		callAsks: "Needs you",
 		callLong: "Stuck?",
 		openInChat: "Open in chat",
-		openInChatNamed: (question: string) => `Open in chat: ${question}`,
 		notInChat: "The question itself isn't in it.",
 		settle: "Settle",
 		settleThread: (name: string) => `Settle ${name}`,

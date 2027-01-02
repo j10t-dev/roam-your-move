@@ -4,6 +4,8 @@ import { Button } from "@earendil-works/elanor-react";
 import { TaskAltIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { TitleBarItem } from "@earendil-works/pi-roam/v1/web/chrome";
 import type { SideCommandsProps } from "@earendil-works/pi-roam/v1/web/transcript";
+import { useEffect } from "react";
+import { goesAlongTo, openBeside } from "./follow.ts";
 import { messages } from "./messages.ts";
 import type { Place } from "./place.ts";
 import { countOf, useParts, usePlace } from "./use-parts.ts";
@@ -15,6 +17,10 @@ import { countOf, useParts, usePlace } from "./use-parts.ts";
  */
 export function YourMoveChip({ session, open }: SideCommandsProps<"list">) {
 	const hold = usePlace(session);
+	const isThere = hold.kind === "ready";
+	useEffect(() => {
+		if (isThere && goesAlongTo(session)) openBeside(() => open("list"));
+	}, [isThere, session, open]);
 	return hold.kind !== "ready" ? null : (
 		<TitleBarItem id="j10t.your-move.chip">
 			<Chip onOpen={() => open("list")} place={hold} />

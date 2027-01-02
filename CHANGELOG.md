@@ -1,3 +1,14 @@
+## [0.10.0]
+
+### Changed
+
+- A press on what needs you leads to its chat, at the question, and no longer unfolds it in the list. On a wide screen the list
+  goes along and stands beside that chat.
+- Once answered, a piece of work stands in the build order with what you chose, while its thread is at it.
+- Threads at something else say what they are doing at the end of their row, as the others do.
+- The line under a name is never cut off, and the number of what is done ends where the rows below it do.
+- Agents say in a line of its own why they would pick a choice, and leave out steps the answer doesn't need.
+
 ## [0.9.1]
 
 ### Changed

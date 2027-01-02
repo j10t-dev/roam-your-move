@@ -59,10 +59,6 @@ it("draws the README's pictures", { skip: folder === undefined || questionCards 
 			await browser.size(viewport);
 			await page.open(`/at/w/${at.coordinator}?app=pi.coding.app`);
 			await browser.click("[data-your-move-chip='2']");
-			if (name === "phone") {
-				await browser.click(`[data-your-move-row="${at.done}"] button`);
-				await browser.wait(`document.querySelector("[data-question-picture] iframe") !== null`);
-			}
 			await new Promise((done) => setTimeout(done, 2500));
 			const shot = (await browser.call("Page.captureScreenshot", { format: "png" })) as { data: string };
 			await writeFile(join(folder!, `${name}.png`), Buffer.from(shot.data, "base64"));

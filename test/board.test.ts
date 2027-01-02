@@ -143,7 +143,10 @@ describe("the board of work and chats", () => {
 		},
 	])
 		it(`GIVEN ${what} WHEN the board is made THEN each stands where the person looks for it`, () => {
-			assert.deepEqual(parts(boardOf({ threads, asked, work: list, later: [] }, AT)), { ...EMPTY, ...board });
+			assert.deepEqual(parts(boardOf({ threads, asked, work: list, later: [], said: [] }, AT)), {
+				...EMPTY,
+				...board,
+			});
 		});
 
 	it("GIVEN five things to try, asked one after the other, and a decision WHEN the board is made THEN the three that waited longest are asked, and the others wait, each in one place", () => {
@@ -154,7 +157,10 @@ describe("the board of work and chats", () => {
 		const four = work("4", ["four"], { standing: { kind: "in-use" }, questions: ["four?" as RequestId] });
 		const threads = [...tries, decision].map(({ asker }) => chat(asker));
 
-		const board = boardOf({ threads, asked: [decision, ...tries.toReversed()], work: [four], later: [] }, AT);
+		const board = boardOf(
+			{ threads, asked: [decision, ...tries.toReversed()], work: [four], later: [], said: [] },
+			AT,
+		);
 
 		assert.deepEqual(parts(board), {
 			...EMPTY,
@@ -175,7 +181,7 @@ describe("the board of work and chats", () => {
 			{ question: "fit" as RequestId, at: epochOf(AT + 60_000), until: "Plate F is printed" },
 			{ question: "other" as RequestId, at: epochOf(AT + 30_000), until: "the paint is here" },
 		];
-		const facts = { threads, asked, work: [splint], later };
+		const facts = { threads, asked, work: [splint], later, said: [] };
 
 		it("WHEN it isn't time THEN it is coming up, soonest first, calls nobody, and its chat at work still shows", () => {
 			const board = boardOf(facts, AT);
@@ -192,7 +198,7 @@ describe("the board of work and chats", () => {
 		});
 
 		it("WHEN its agent said that it is ready THEN it is the person's like any other", () => {
-			const board = boardOf({ ...facts, later: [] }, AT);
+			const board = boardOf({ ...facts, later: [], said: [] }, AT);
 
 			assert.deepEqual(parts(board), { ...EMPTY, asked: ["splint", "chat:busy"] });
 			assert.equal(board.asked[0]!.later, undefined);
@@ -205,7 +211,7 @@ describe("the board of work and chats", () => {
 		);
 		const about = (id: string) => work(id, [], { questions: [`${id} 1`, `${id} 2`] as RequestId[] });
 
-		const board = boardOf({ threads: [], asked, work: [about("door"), about("shelf")], later: [] }, AT);
+		const board = boardOf({ threads: [], asked, work: [about("door"), about("shelf")], later: [], said: [] }, AT);
 
 		assert.deepEqual(
 			board.asked.map(({ asked: { request } }) => request),
@@ -219,6 +225,9 @@ describe("the board of work and chats", () => {
 			work("last", [], { standing: { ...DONE, at: epochOf(AT + 1) } }),
 		];
 
-		assert.deepEqual(parts(boardOf({ threads: [], asked: [], work: list, later: [] }, AT)).done, ["last", "first"]);
+		assert.deepEqual(parts(boardOf({ threads: [], asked: [], work: list, later: [], said: [] }, AT)).done, [
+			"last",
+			"first",
+		]);
 	});
 });
