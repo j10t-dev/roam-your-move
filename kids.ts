@@ -4,12 +4,13 @@
 import type { SessionId } from "@earendil-works/pi-roam/v1";
 import { type Looks, randomOf } from "./creature.ts";
 import { SCREEN } from "./creature-paint.ts";
+import { aboveChild, FIZZ, fizzOf } from "./fizz.ts";
 
 /** How many are drawn at most. Where there are more, the number takes the last one's room. */
 export const MOST_KIDS = 4;
 
-/** A child's cells across and down, with a row to bob into. 2 CSS pixels to a cell. */
-const CELLS = { wide: 8, tall: 8 } as const;
+/** A child's cells across and down, with a row to bob into and one for a bubble above. 2 CSS pixels to a cell. */
+const CELLS = { wide: 8, tall: 9 } as const;
 /** The squares between two boxes: a child's and its parent's, and two children's. */
 const BESIDE_PARENT = 1;
 const BETWEEN = 2;
@@ -49,11 +50,11 @@ function kidsSvg(
 	{ wide, step }: { readonly wide: number; readonly step: number },
 	moves: boolean,
 ): string {
-	const all = kids.map((kid, n) => `<g transform="translate(${n * step})">${kidOf(parent, kid, n)}</g>`);
+	const all = kids.map((kid, n) => `<g transform="translate(${n * step})">${kidOf(parent, kid, n, moves)}</g>`);
 	return [
-		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${wide} ${CELLS.tall}" width="${wide * 6}" height="${CELLS.tall * 6}" shape-rendering="crispEdges">`,
+		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -1 ${wide} ${CELLS.tall}" width="${wide * 6}" height="${CELLS.tall * 6}" shape-rendering="crispEdges">`,
 		moves
-			? "<style>@keyframes bob{50%{transform:translateY(1px)}}.kid{animation:bob 1.4s steps(1) infinite}</style>"
+			? `<style>@keyframes bob{50%{transform:translateY(1px)}}.kid{animation:bob 1.4s steps(1) infinite}${FIZZ}</style>`
 			: "",
 		...all,
 		"</svg>",
@@ -73,7 +74,7 @@ function airFor(left: readonly string[], right: readonly string[]): 0 | 1 {
 }
 
 /** One child. `turn`: when it bobs, so that they don't all go at once. */
-function kidOf({ body: { small }, paint }: Looks, kid: SessionId, turn: number): string {
+function kidOf({ body: { small }, paint }: Looks, kid: SessionId, turn: number, moves: boolean): string {
 	const { rows, eyes, varied } = small;
 	const cells = rows.map((row, y) => (y === small.row ? varied[randomOf(kid) % varied.length]! : row));
 	const ofPart = (part: string) =>
@@ -87,5 +88,6 @@ function kidOf({ body: { small }, paint }: Looks, kid: SessionId, turn: number):
 		`<path d="${ofPart("s")}" fill="${SCREEN}"/>`,
 		`<path d="M${eyes.left} ${eyes.y}h1v2h-1zM${eyes.right} ${eyes.y}h1v2h-1z" fill="${paint.light}"/>`,
 		"</g>",
+		moves ? fizzOf(aboveChild(cells), 1, paint, randomOf(kid) % 10) : "",
 	].join("");
 }

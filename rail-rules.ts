@@ -3,7 +3,7 @@
 // sidebar is Roam's own again. A row stays one line with at most one sign at its end, and only a main chat's is higher.
 
 import type { SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { BODY_SIZE, bodyUrl, type Looks } from "./creature.ts";
+import { BODY_SIZE, bodyUrl, FIZZ_ROOM, fizzingUrl, type Looks } from "./creature.ts";
 import type { Kids } from "./kids.ts";
 
 /** How a workspace's row looks. */
@@ -32,11 +32,11 @@ export function creatureRules(place: WorkspaceId, { looks, isAsleep, kids }: Row
 		`@media (hover:hover){${row}${FOLDED}:not(:hover):not(:has(:focus-visible)) > [data-coding-fold]{opacity:0}}`,
 		// A heading among its chats, which may have the same name as another workspace.
 		`${row} [data-coding-row-name]{color:var(--semantic-color-text-primary);font-weight:600}`,
-		kids === undefined ? "" : kidsRules(place, kids),
+		kids === undefined ? "" : kidsRules(place, looks, kids),
 	].join("");
 }
 
-function kidsRules(place: WorkspaceId, kids: Kids): string {
+function kidsRules(place: WorkspaceId, looks: Looks, kids: Kids): string {
 	const row = `${rowOf(place)}:not(${FOLDED})`;
 	const more = kids.more === 0 ? "" : `+${kids.more}`;
 	return [
@@ -52,8 +52,8 @@ function kidsRules(place: WorkspaceId, kids: Kids): string {
 		// On a phone all rows are higher by 8.
 		`@media (width<48rem){${row} > [data-coding-row]{margin-block-start:${NAME_TOP + 2}px}${row} > [data-coding-fold]{margin-block-start:${NAME_TOP + 2}px}}`,
 		// Under the name: the row's own cell from there on is what its place is told from.
-		`${row}::after{content:${text(more)};position:absolute;grid-column:2/-1;inset-inline-start:${kids.away - BEFORE_NAME}px;inset-block-end:${FOOT - (kids.height - KID_TALL)}px;block-size:${kids.height}px;padding-inline-start:${kids.width + (more === "" ? 0 : 4)}px;pointer-events:none;white-space:nowrap;font:var(--semantic-typography-ui-tertiary);line-height:${KID_TALL}px;color:var(--semantic-color-text-secondary);background:url("${kids.picture(false)}") left top/${kids.width}px ${kids.height}px no-repeat}`,
-		`@media (prefers-reduced-motion:no-preference){${row}::after{background-image:url("${kids.picture(true)}")}}`,
+		`${row}::after{content:${text(more)};position:absolute;grid-column:2/-1;inset-inline-start:${kids.away - BEFORE_NAME}px;inset-block-end:${FOOT - KID_BELOW}px;box-sizing:border-box;block-size:${kids.height}px;padding-block-start:${kids.height - KID_TALL - KID_BELOW}px;padding-inline-start:${kids.width + (more === "" ? 0 : 4)}px;pointer-events:none;white-space:nowrap;font:var(--semantic-typography-ui-tertiary);line-height:${KID_TALL}px;color:var(--semantic-color-text-secondary);background:url("${kids.picture(false)}") left top/${kids.width}px ${kids.height}px no-repeat}`,
+		`@media (prefers-reduced-motion:no-preference){${row}::before{block-size:${BODY_SIZE.height + FIZZ_ROOM}px;background-image:url("${fizzingUrl(looks)}")}${row}::after{background-image:url("${kids.picture(true)}")}}`,
 	].join("");
 }
 
@@ -94,6 +94,8 @@ const FOOT = 5;
 const BEFORE_NAME = 8;
 /** A child's own height, without the row it bobs into. */
 const KID_TALL = 14;
+/** What its picture has below its feet, to bob into. */
+const KID_BELOW = 2;
 
 /** The rules for a workspace's row while it is folded and something in it needs the person, which is read out as `needs`. */
 export function foldedRules(place: WorkspaceId, needs: string): string {

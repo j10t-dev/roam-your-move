@@ -290,6 +290,8 @@ describe("a workspace's row in the sidebar", () => {
 		await say(world, at.done, "Do it", "I asked.");
 		await openChat(at.open);
 		await browser.wait(HAS_CREATURE(at.place));
+		// The page knows the main chat by now: a menu that is open doesn't get more items.
+		await browser.wait(`getComputedStyle(${rowOf(at.coordinator)}).visibility === "hidden"`);
 		await pressFold(at.place);
 		await browser.wait(FOLDED_CALLS(at.place));
 		const item = (name: string) => `document.querySelector('[data-coding-action="j10t.your-move.${name}"]')`;

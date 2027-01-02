@@ -1,3 +1,9 @@
+## [0.12.1]
+
+### Added
+
+- Small squares bubble off the droids' heads in the sidebar while threads work.
+
 ## [0.12.0]
 
 ### Added
