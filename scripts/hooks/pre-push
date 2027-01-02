@@ -10,5 +10,9 @@ if ! git merge-base --is-ancestor origin/main HEAD; then
 	echo "pre-push: main has moved on: rebase onto origin/main first. The tests would run for nothing." >&2
 	exit 1
 fi
+# Roam's own Node, where there is one: `pi-roam plugin check` refuses an older one.
+for node in "$HOME"/.local/share/pi/install/pi-roam/*/node/bin; do
+	[ -x "$node/node" ] && PATH="$node:$PATH"
+done
 npm run check
 npm test
