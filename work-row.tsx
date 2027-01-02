@@ -53,6 +53,8 @@ type WorkRowProps = {
 	readonly where?: string | undefined;
 	/** What it shows once it is opened. */
 	readonly shows: Shown | undefined;
+	/** The name of the work it waits for. */
+	readonly waitsFor?: string | undefined;
 	/** Whether the coordinator was told of it. */
 	readonly isTold?: boolean;
 	readonly names: ReadonlyMap<WorkspaceId, string>;
@@ -70,6 +72,7 @@ export function WorkRow({
 	onPutOff,
 	where,
 	shows,
+	waitsFor,
 	isTold = false,
 	names,
 	plan,
@@ -109,6 +112,7 @@ export function WorkRow({
 					onPutOff={onPutOff}
 					plan={plan}
 					shows={shows}
+					waitsFor={waitsFor}
 					work={work}
 				/>
 			) : null}

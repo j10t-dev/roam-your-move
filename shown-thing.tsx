@@ -10,21 +10,33 @@ import styles from "./list.module.css";
 /** Until it says how high it is, and no less or more than this whatever it says. */
 const HEIGHT = { first: 320, least: 60, most: 640 } as const;
 
-/** See the file's head. */
-export function ShownThing({ shown: { workspace, thing } }: { readonly shown: Shown }) {
+/** See the file's head. `onSized`: called once, as soon as it is as high as it says. */
+export function ShownThing({
+	shown: { workspace, thing },
+	onSized,
+}: {
+	readonly shown: Shown;
+	readonly onSized: () => void;
+}) {
 	const [piece, setPiece] = useState<readonly string[]>([]);
 	const [height, setHeight] = useState<number>(HEIGHT.first);
+	const [hasSaid, setHasSaid] = useState(false);
 	const box = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		const hear = ({ source, data }: MessageEvent) => {
 			const frames = [...(box.current?.querySelectorAll("iframe") ?? [])];
 			if (!frames.some((frame) => frame.contentWindow === source)) return;
 			const said = heightIn(data);
-			if (said !== undefined) setHeight(Math.min(Math.max(said, HEIGHT.least), HEIGHT.most));
+			if (said === undefined) return;
+			setHeight(Math.min(Math.max(said, HEIGHT.least), HEIGHT.most));
+			setHasSaid(true);
 		};
 		window.addEventListener("message", hear);
 		return () => window.removeEventListener("message", hear);
 	}, []);
+	useEffect(() => {
+		if (hasSaid) onSized();
+	}, [hasSaid, onSized]);
 	return (
 		<div className={styles.shown} data-your-move-shows={thing} ref={box} style={{ blockSize: height }}>
 			<HostedView onPiece={setPiece} piece={piece} target={{ kind: "thing", workspace, thing }} />

@@ -399,8 +399,9 @@
 	letter-spacing: 1px;
 }
 
-/* Its own ground, as it is a page of its own. */
+/* As high as the widget says, without the line above it. */
 .shown {
+	box-sizing: content-box;
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;

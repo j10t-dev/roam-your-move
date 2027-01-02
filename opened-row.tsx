@@ -4,7 +4,7 @@
 import { Button, Menu } from "@earendil-works/elanor-react";
 import { type SessionId, sessionOf, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { ErrorLine, useAction, useLinks, useMessages } from "@earendil-works/pi-roam/v1/web";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Shown, Work, WorkChange } from "./contract.ts";
 import { EditWork } from "./edit-work.tsx";
 import styles from "./list.module.css";
@@ -21,6 +21,8 @@ type OpenedRowProps = {
 	readonly shows: Shown | undefined;
 	/** Who has it, where no chat of its own is known: the coordinator, if it was told. */
 	readonly isTold: boolean;
+	/** What it waits for, by its name. */
+	readonly waitsFor: string | undefined;
 	readonly names: ReadonlyMap<WorkspaceId, string>;
 	readonly plan: Plan | undefined;
 	/** Moves it one place; `undefined`: it can't. */
@@ -31,12 +33,27 @@ type OpenedRowProps = {
 };
 
 /** See the file's head. */
-export function OpenedRow({ work, at, shows, isTold, names, plan, moveUp, moveDown, onPutOff }: OpenedRowProps) {
+export function OpenedRow({
+	work,
+	at,
+	shows,
+	isTold,
+	waitsFor,
+	names,
+	plan,
+	moveUp,
+	moveDown,
+	onPutOff,
+}: OpenedRowProps) {
 	const { t } = useMessages(messages);
 	const links = useLinks();
 	const action = useAction(plan);
 	const stands = useStands();
 	const [step, setStep] = useState<"edit" | "remove">();
+	const opened = useRef<HTMLDivElement>(null);
+	const allInSight = useCallback(() => intoSight(opened.current), []);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: back from the boxes it unfolds anew
+	useEffect(allInSight, [step === "edit"]);
 	if (step === "edit" && plan !== undefined)
 		return <EditWork done={() => setStep(undefined)} plan={plan} work={work} />;
 	const change = (fields: Omit<WorkChange, "id">) =>
@@ -44,12 +61,12 @@ export function OpenedRow({ work, at, shows, isTold, names, plan, moveUp, moveDo
 	const says = work.note.split("\n").slice(1).join("\n").trim() || purposeOf(work.note);
 	const { kind } = work.standing;
 	return (
-		<div className={styles.opened} data-your-move-details={work.id} ref={intoSight}>
+		<div className={styles.opened} data-your-move-details={work.id} ref={opened}>
 			{says === "" ? null : <p className={styles.noteText}>{says}</p>}
-			{shows === undefined ? null : <ShownThing key={shows.thing} shown={shows} />}
+			{shows === undefined ? null : <ShownThing key={shows.thing} onSized={allInSight} shown={shows} />}
 			<div data-your-move-stands="">
 				<h4>{t("stands")}</h4>
-				<p className={styles.noteText}>{stands({ work, at, isTold, names })}</p>
+				<p className={styles.noteText}>{stands({ work, at, isTold, waitsFor, names })}</p>
 			</div>
 			<ErrorLine text={action.error} />
 			<div className={styles.acts}>
@@ -134,7 +151,13 @@ function intoSight(opened: HTMLElement | null): void {
 /** Where a piece of work stands, in a sentence: read from its chats and what was decided, so nobody keeps it. */
 function useStands() {
 	const { t } = useMessages(messages);
-	return ({ work, at, isTold, names }: Pick<OpenedRowProps, "work" | "at" | "isTold" | "names">): string => {
+	return ({
+		work,
+		at,
+		isTold,
+		waitsFor,
+		names,
+	}: Pick<OpenedRowProps, "work" | "at" | "isTold" | "waitsFor" | "names">): string => {
 		const { standing, chats } = work;
 		if (at !== undefined) return t("standsAtWork", names.get(at.session) ?? t("aChat"), at.line, at.count);
 		const holder = chats.map((chat) => names.get(chat)).find((name) => name !== undefined);
@@ -143,7 +166,7 @@ function useStands() {
 				if (holder !== undefined) return t("standsRests", holder);
 				return t(isTold ? "standsTold" : "standsNobody");
 			case "waiting":
-				return t("waitsFor", standing.for);
+				return t("waitsFor", waitsFor ?? standing.for);
 			case "in-use":
 				return t("standsInUse");
 			case "parked":

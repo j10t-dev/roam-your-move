@@ -1,3 +1,11 @@
+## [0.16.1]
+
+### Fixed
+
+- A widget in an opened row is as high as it says: its last line was cut off.
+- An opened row comes wholly into sight also once its widget has found its height.
+- What a piece of work waits for stands there by its name.
+
 ## [0.16.0]
 
 ### Added

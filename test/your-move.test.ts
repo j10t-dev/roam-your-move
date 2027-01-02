@@ -393,7 +393,7 @@ describe("the work", () => {
 		const list = await addYourMove(world, at.place);
 		await withWork(world, { place: at.place, list }, async (plan, ctx) => {
 			await plan.change({ id: "shelf", title: "Shelf", note: "Room for books\nOak.", chats: [at.done] }, ctx);
-			await plan.change({ id: "sign", title: "Sign", note: "People find the shop", waitsFor: "the name" }, ctx);
+			await plan.change({ id: "sign", title: "Sign", note: "People find the shop", waitsFor: "till" }, ctx);
 			await plan.change({ id: "till", title: "Till", chats: [at.open] }, ctx);
 			await plan.change({ id: "van", title: "Van", standing: "done" }, ctx);
 		});
@@ -414,7 +414,7 @@ describe("the work", () => {
 
 		await browser.click(`[data-your-move-work="sign"] button`);
 		await browser.wait(
-			`document.querySelector('[data-your-move-details="sign"]')?.textContent.includes("Waits for: the name")`,
+			`document.querySelector('[data-your-move-details="sign"]')?.textContent.includes("Waits for: Till")`,
 		);
 	});
 
@@ -680,7 +680,7 @@ describe("the work", () => {
 		await browser.click(`[data-your-move-work="sizes"] button`);
 
 		const shown = `document.querySelector('[data-your-move-details="sizes"] [data-your-move-shows]')`;
-		await browser.wait(`${shown}?.getBoundingClientRect().height === 212`);
+		await browser.wait(`${shown}?.querySelector("iframe")?.getBoundingClientRect().height === 212`);
 		const opened = `document.querySelector('[data-your-move-details="sizes"]').textContent`;
 		assert.match(
 			String(await browser.evaluate(opened)),

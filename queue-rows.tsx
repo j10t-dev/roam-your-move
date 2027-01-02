@@ -3,7 +3,7 @@
 import { Button } from "@earendil-works/elanor-react";
 import { ErrorLine, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useContext, useEffect, useState } from "react";
-import type { YourMoveId } from "./contract.ts";
+import type { Work, YourMoveId } from "./contract.ts";
 import type { Part } from "./every-part.tsx";
 import styles from "./list.module.css";
 import { messages } from "./messages.ts";
@@ -19,6 +19,12 @@ const orderOf = (parts: readonly QueuePart[]) =>
 	queueOf(parts)
 		.map(({ part, id }) => `${part} ${id}`)
 		.join("|");
+
+/** What work that waits is waiting for: the name of other work here, or as it was put. */
+function nameOf(all: readonly Work[], standing: Work["standing"]): string | undefined {
+	if (standing.kind !== "waiting") return undefined;
+	return all.find(({ id }) => id === standing.for)?.title ?? standing.for;
+}
 
 const sameWork = (one: QueuePart, other: QueuePart | undefined) =>
 	other !== undefined &&
@@ -107,6 +113,7 @@ export function QueueRows({
 					plan={part.plan}
 					said={said}
 					shows={part.shows[work.id]}
+					waitsFor={nameOf(part.work, work.standing)}
 					where={whereOf(part)}
 					work={work}
 				/>
