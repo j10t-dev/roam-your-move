@@ -232,7 +232,7 @@ describe("the way from a question to its chat", () => {
 		await openChat(at.coordinator);
 		await browser.click(CHIP);
 
-		await browser.click(FINISHED_FOLD);
+		await pressFold("finished");
 		await browser.click(`${row(at.done)} a`);
 
 		await browser.wait(`location.pathname.endsWith("/${at.done}")`);
@@ -264,7 +264,7 @@ describe("a thread at rest", () => {
 		await say(world, at.done, "Do it", "see the page.");
 		await openChat(at.done);
 		await browser.click(CHIP);
-		await browser.click(FINISHED_FOLD);
+		await pressFold("finished");
 		await browser.wait(`${SAID(at.done)} === "Choose a shelf|At rest"`);
 		// Known from Coordinator, whose contract this one's copy meets: its own chat is no thread.
 		assert.equal(await browser.evaluate(`document.querySelector('${row(at.coordinator)}') === null`), true);
@@ -674,7 +674,7 @@ describe("the work", () => {
 		await openChat(at.coordinator);
 		await browser.click(CHIP);
 
-		await browser.click(FINISHED_FOLD);
+		await pressFold("finished");
 		await browser.wait(`${SAID(at.done)} === "The shelf|Words for the coordinator"`);
 		await browser.wait(`${SAID(at.open)} === "Write the notes|At rest"`);
 	});
@@ -716,7 +716,7 @@ describe("the work", () => {
 
 		await answerQuestionOf(world, at.done, GOOD[0]!);
 
-		await browser.click("[data-your-move-fold='done']");
+		await pressFold("done");
 		await browser.wait(`${workRow("shelf")}?.textContent.includes("you said it's good")`);
 	});
 
@@ -838,7 +838,6 @@ async function litUp(session: SessionId, words: string): Promise<void> {
 }
 
 const CHIP = "[data-your-move-chip]";
-const FINISHED_FOLD = "[data-your-move-fold='finished']";
 const QUESTION = "[data-your-move-question]";
 const row = (session: SessionId) => `[data-your-move-row="${session}"]`;
 /** A row's name and line, as an expression in the page. */
@@ -855,6 +854,13 @@ const workRow = (id: string) => `document.querySelector('[data-your-move-work="$
 async function titles(wanted: readonly string[]): Promise<void> {
 	const shown = `[...document.querySelectorAll('[data-your-move-part="going"] [data-your-move-work] button > span:nth-child(2) > span:first-child')].map((e) => e.textContent)`;
 	await browser.wait(`JSON.stringify(${shown}) === ${JSON.stringify(JSON.stringify(wanted))}`);
+}
+
+/** Unfolds a part. Not with the mouse: the rows above change as the answers come in, and it moves from under it. */
+async function pressFold(part: string): Promise<void> {
+	const fold = `document.querySelector("[data-your-move-fold='${part}']")`;
+	await browser.wait(`${fold} !== null`);
+	await browser.evaluate(`${fold}.click()`);
 }
 
 /** Presses the list's button that says `words`. */

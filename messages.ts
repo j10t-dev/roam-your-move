@@ -51,6 +51,7 @@ export const messages = yourMovePlugin.messages({
 		backToNeeds: "Show what needs you",
 		comingUp: "Coming up",
 		snooze: "Snooze",
+		later: "Later",
 		snoozeNamed: (name: string) => `Snooze ${name}`,
 		snoozeTime: ({ name, at }: SnoozeTime) => SNOOZE_TIMES[name](at),
 		snoozedUntil: (at: number) => `Snoozed until ${clockOf(at)}`,

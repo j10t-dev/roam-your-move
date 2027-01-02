@@ -249,3 +249,13 @@
 	field-sizing: content;
 	max-block-size: 16lh;
 }
+
+/* On a question card, beside its other buttons. */
+.later {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}

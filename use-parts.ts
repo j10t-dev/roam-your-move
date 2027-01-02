@@ -273,7 +273,7 @@ function useCoordinatorHold(place: WorkspaceId): CoordinatorHold | undefined {
 const MINUTE = 60_000;
 
 /** The time to the minute, so that a job turns long while it is looked at. */
-function useMinute(): number {
+export function useMinute(): number {
 	return useSyncExternalStore(everyMinute, thisMinute, thisMinute);
 }
 
