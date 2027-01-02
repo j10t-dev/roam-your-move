@@ -3,6 +3,7 @@
 
 import { type EpochMs, invalid, type RequestId, type SessionId } from "@earendil-works/pi-roam/v1";
 import { type Said, type Standing, WORK_MAX, type Work, type WorkChange } from "./contract.ts";
+import { isShort, purposeOf, SHORT_WORDS } from "./progress.ts";
 
 type WorkList = readonly Work[];
 
@@ -17,6 +18,11 @@ export function withChange(list: WorkList, change: WorkChange, { by, at }: { by:
 		if (title === undefined) throw refusal(`work "${id}" is new: give it a title, the name the person uses for it`);
 		if (list.length >= WORK_MAX) throw refusal(`the list is full (${WORK_MAX}): remove work that is long done`);
 	}
+	// The person reads it under the name. Their own notes are theirs.
+	if (by === "agent" && change.note !== undefined && !isShort(purposeOf(change.note)))
+		throw refusal(
+			`the first line of a note stands under the work's name: say there what the person gets from it, in at most ${SHORT_WORDS} words, without names of chats or plugins. Put the rest in the lines below`,
+		);
 	const work = changed(old ?? { id, title: title ?? id, note: "", standing: OPEN, chats: [], questions: [] }, change, {
 		by,
 		at,
@@ -36,6 +42,11 @@ export function withChange(list: WorkList, change: WorkChange, { by, at }: { by:
 					? list.indexOf(old)
 					: last + 1;
 	return others.toSpliced(index, 0, work);
+}
+
+/** The work the coordinator was told of, with `id`, without what is no longer in `list`. */
+export function withTold(told: readonly string[], id: string, list: WorkList): string[] {
+	return [...told.filter((one) => one !== id && list.some((work) => work.id === one)), id];
 }
 
 /** `list` without `id`. */

@@ -1,8 +1,8 @@
 # Your move
 
-One list beside the chat: what needs you in a workspace, the work there in its order, and what its threads are doing. A press
-leads to what waits, and a number at the top of every chat says how much waits. In the sidebar, a "!" stands at
-each chat that needs you.
+One list over all workspaces: what needs you, the work in its order, and what the threads are doing. It stands once at the top
+of the sidebar, and beside a chat. A press leads to what waits, and a number at the top of every page says how much waits. In
+the sidebar, a "!" stands at each chat that needs you.
 
 ![The sidebar with a "!" at each chat that needs you, a chat, and the list beside it: questions, a failed thread and finished ones](docs/desktop.png)
 
@@ -13,7 +13,8 @@ pi-roam plugin install git:github.com/j10t-dev/roam-your-move
 ```
 
 Needs Pi Roam 1.12 or a newer 1.x, and [Settled](https://github.com/j10t-dev/roam-settled) 0.2 or newer. Then add it to a workspace with
-**+ New → Your move**, or have an agent that is Admin there do it. It shows in that workspace's chats only.
+**+ New → Your move**, or have an agent that is Admin there do it. Each workspace keeps its own work, and its agents see only
+that; your page puts all of them together. You see the workspaces you have a role in.
 
 It is made for a workspace of [Coordinator](https://github.com/badlogic/pi-roam-coordinator), and works in any place that has
 sessions. With [Copy questions](https://github.com/j10t-dev/roam-copy-questions) a question can hold steps, commands to copy
@@ -22,7 +23,9 @@ and a picture.
 ## What is where
 
 - **What needs you,** first, each with a yellow "!": every open question you may answer, each thread whose run failed, and each
-  thread at one job for 90 minutes or more without a step in the last 30. The one that waited longest comes first. Under the name stands what it wants.
+  chat that may have hung: at one job for 90 minutes or more without a step in the last 30. Where a workspace has a coordinator,
+  only its own chat counts for that. Its threads are the coordinator's to notice, which
+  [Hung chats](https://github.com/j10t-dev/roam-hung) wakes for them. The one that waited longest comes first. Under the name stands what it wants.
   A press leads to it in its chat. Three that begin with "Try it" are asked at a time.
 - **Coming up:** questions you can't act on yet, as something has to happen first: "About 23:00, when Plate F is printed". They
   have no "!" and aren't counted. At that time, or as soon as the agent says that it is so, they need you like any other. If
@@ -30,9 +33,12 @@ and a picture.
 - **Later,** on a question's card: for 1 hour, for 3, until 18:00, tomorrow or Monday at 9:00. Nothing of that piece
   of work calls you until then, also not what its thread asks next, and no agent can change that. It stands under **Coming up**,
   where a press still opens it and **Wake now** brings it back.
-- **Build order:** the work that is open or waits for something, numbered, with how much of all work is done. Each piece shows
-  the first line of its note, which says what it is for, and at the end what its thread is doing and for how long, or "Next".
-  Press one to read its note, move it, change it or put it off.
+- **Next up:** the work that is open or waits for something, numbered, with how much of all work is done. The workspaces take
+  turns until you move something; the order then is yours. Drag a row, on a phone after holding it a moment. Press it to read
+  its note, move it by one, change it or put it off.
+- **A row** says under its name what the work is for, in at most eight words, or who has it. At its end stands its workspace,
+  or how far its thread is. An agent's own line stands there only if it is that short.
+- **The box for adding** says where the work goes: press that to choose another workspace. Its coordinator is told at once.
 - **Also at work:** threads at something that isn't on the list.
 - **In use:** work that is live, until you say that it's good. Things to try that wait their turn stand here.
 - **On hold:** what you put off.
@@ -45,7 +51,7 @@ you. If the questions can't be read, it says so instead of showing nothing.
 
 A press on a question leads to the chat that asked, at the question itself. On a wide screen the list goes along and stands
 beside that chat; on a phone the button at the top leads back to it. Only a question that stands in no chat, as one asked by a
-plugin's own code, opens in the list. Once answered, its work stands in the build order with what you chose, for as long as its
+plugin's own code, opens in the list. Once answered, its work stands under **Next up** with what you chose, for as long as its
 thread is at it.
 
 ## The sidebar
@@ -103,7 +109,9 @@ the tools its agent calls, and kept in the server's memory only.
 - Nor does Roam say when a job began. The list goes by what the open page saw, else by the thread's last message.
 - Roam's Inbox shows every question alike, also those that wait here under **In use** or **Coming up**.
 - A question from a thread with several pieces of work, whose agent doesn't say which, stands under the thread's name.
-- Nobody is told when you add or move work. An agent sees it when it next looks.
+- Adding or moving work tells nobody in a workspace without a coordinator. In one that has one, it is told of new work at once,
+  and of a new order a minute after the last move; if Roam stops in that minute, it sees the order when it next looks.
+- Somebody with a role in single workspaces, and none above them, has each one's list in that workspace.
 - An agent may still ask in its answer's text. The thread then stands under Finished.
 - Lists the sessions right below the workspace, not those of places inside it.
 - `coordinator-contract/` is a copy of Coordinator's contract at `88d1c89`. Should that change its version,

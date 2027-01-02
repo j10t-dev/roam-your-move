@@ -206,7 +206,8 @@ function besideTheirWork(asks: readonly AskedAbout[]): readonly AskedAbout[] {
 	return [...asks].sort((a, b) => firstOf(a) - firstOf(b));
 }
 
-function doneAt({ standing }: Work): number {
+/** When `work` was done; 0: it isn't. */
+export function doneAt({ standing }: Work): number {
 	return standing.kind === "done" ? standing.at : 0;
 }
 

@@ -15,6 +15,7 @@ function thread(name: string, state: Thread["state"], minutesAgo: number, more: 
 		state,
 		settled: false,
 		unread: false,
+		isWatched: false,
 		...more,
 	};
 }
@@ -82,6 +83,12 @@ describe("the parts of Your move", () => {
 		]);
 
 		assert.deepEqual(found, { ...NOTHING, long: ["quiet"], working: ["long"], needsYou: 1 });
+	});
+
+	it("GIVEN a thread that may have hung WHEN its coordinator hears of it THEN it stands with those at work, and doesn't count", () => {
+		const found = names([thread("stuck?", "working", 300, { isWatched: true })]);
+
+		assert.deepEqual(found, { ...NOTHING, working: ["stuck?"] });
 	});
 
 	it("GIVEN a thread that asks WHEN sorted THEN it stands under its question alone, whether it rests, works or was settled", () => {

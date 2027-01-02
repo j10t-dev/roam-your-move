@@ -128,7 +128,8 @@ export async function isOpen(question: RequestId, root: Ctx<PiRoamPrincipal>): P
 	}
 }
 
-async function placeOf(thing: YourMoveId, root: Ctx<PiRoamPrincipal>): Promise<WorkspaceId> {
+/** The workspace `thing` is in. */
+export async function placeOf(thing: YourMoveId, root: Ctx<PiRoamPrincipal>): Promise<WorkspaceId> {
 	const place = await root.get(ThingPlace, { thing });
 	try {
 		await until(place.state, ({ kind }) => kind === "live", root);

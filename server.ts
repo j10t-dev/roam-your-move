@@ -10,22 +10,27 @@ import { YourMoveKind, YourMoveLists } from "./contract.ts";
 import { Doings, serveDoings } from "./doings.ts";
 import { withLater, withoutLater } from "./later.ts";
 import { withoutSnooze, withSnooze } from "./snooze.ts";
+import { serveTells } from "./tell.ts";
 import { withChange, withoutWork, withQuestion } from "./work-list.ts";
 import { isOpen, lookAt } from "./work-now.ts";
-import { LaterValue, SaidValue, SnoozesValue, TriesValue, WorkValue } from "./work-value.ts";
+import { LaterValue, RanksValue, SaidValue, SnoozesValue, ToldValue, TriesValue, WorkValue } from "./work-value.ts";
 
 export default defineFacet((host) => {
 	serveSelections(host, [YourMoveLists]);
 	serveAnswers(host);
 	serveDoings(host);
+	const tells = serveTells(host);
 	thingServer(host, YourMoveKind, {
-		values: [WorkValue, LaterValue, TriesValue, SaidValue, SnoozesValue],
+		values: [WorkValue, LaterValue, TriesValue, SaidValue, SnoozesValue, RanksValue, ToldValue],
 		implement: ({ thing, caller, self }) => {
 			const work = WorkValue.at(self, thing);
 			const later = LaterValue.at(self, thing);
 			const tries = TriesValue.at(self, thing);
 			const said = SaidValue.at(self, thing);
 			const snoozes = SnoozesValue.at(self, thing);
+			const told = ToldValue.at(self, thing);
+			const ranks = RanksValue.at(self, thing);
+			const person = caller.kind === "person" ? caller.person : undefined;
 			const seen = self.get(Doings, { list: thing });
 			const runtime = self.registry(ServerRuntime);
 			self.get(Answers, { list: thing });
@@ -35,10 +40,22 @@ export default defineFacet((host) => {
 				later: () => later.value,
 				said: () => said.value,
 				snoozes: () => snoozes.value,
+				ranks: () => self.derive([ranks.value], ([all]) => (person === undefined ? undefined : all[person]) ?? {}),
+				told: () => told.value,
 				doings: () => seen.doings,
 				change: async (change, ctx) => {
+					const before = work.value.value;
 					await work.update((now) => withChange(now, change, { by, at: epochNow() }), ctx);
+					// An agent that adds or moves work is the one who knows of it.
+					if (by === "agent") return null;
+					const added = work.value.value.find(({ id }) => id === change.id);
+					if (added !== undefined && !before.some(({ id }) => id === change.id)) tells.added(thing, added);
+					else if (change.before !== undefined || change.after !== undefined) tells.moved(thing, before);
 					return null;
+				},
+				rank: async ({ ranks: given }, ctx) => {
+					if (person === undefined) throw forbidden("your move: the queue over all workspaces is a person's own");
+					return ranks.update((now) => ({ ...now, [person]: given }), ctx);
 				},
 				noteLine: async ({ line }, ctx) => {
 					if (caller.kind === "agent") await seen.say({ session: caller.session, line }, ctx);

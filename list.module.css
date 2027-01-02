@@ -255,3 +255,91 @@
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-secondary);
 }
+
+/* The workspace a row is from. */
+.where {
+	flex: none;
+	max-inline-size: 9rem;
+	overflow: hidden;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.row > .where {
+	padding-inline-end: var(--semantic-dimension-space-padding-x-small);
+}
+
+/* A row of the queue, which can be moved by hand. */
+.queued {
+	position: relative;
+	-webkit-touch-callout: none;
+}
+
+.queued[data-moving] {
+	user-select: none;
+}
+
+.queued[data-dragged] {
+	z-index: 2;
+	cursor: grabbing;
+}
+
+.queued[data-dragged] > .row {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	box-shadow: 0 8px 22px rgb(0 0 0 / 45%);
+	backdrop-filter: blur(12px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.queued[data-moving]:not([data-dragged]) {
+		transition: translate 0.14s ease-out;
+	}
+}
+
+/* Said to a screen reader only. */
+.unseen {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+
+/* The box for adding holds at its end where it adds to. */
+.addBox {
+	position: relative;
+}
+
+.addTo {
+	position: absolute;
+	inset-block: 0;
+	inset-inline-end: 2px;
+	margin-block: auto;
+}
+
+/* The list's one entry, at the top of the sidebar. */
+.top {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-medium);
+	padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
+	border-radius: var(--semantic-dimension-radius-medium);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.top:hover,
+.top[aria-current] {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.top > b {
+	margin-inline-start: auto;
+	color: var(--semantic-color-text-warning);
+	font-weight: 800;
+	font-variant-numeric: tabular-nums;
+}

@@ -12,6 +12,7 @@ import {
 	lit,
 	map,
 	method,
+	num,
 	obj,
 	oneOf,
 	opt,
@@ -158,9 +159,9 @@ export const YourMoveView = yourMovePlugin.view("page");
 
 /** Your move in a place. open-tabs knows the kind by this name: tell it before it is renamed. */
 export const YourMoveKind = yourMovePlugin.thing("list", {
-	// Version 1 held nothing, 2 no doings, 3 no questions for later, 4 no time of a doing, 5 no answers, 6 no snoozes, 7 no news, 8 had them. Nothing but this plugin holds the kind, so none is
+	// Version 1 held nothing, 2 no doings, 3 no questions for later, 4 no time of a doing, 5 no answers, 6 no snoozes, 7 no news, 8 had them, 9 no ranks and nothing told. Nothing but this plugin holds the kind, so none is
 	// served to older holders.
-	version: 9,
+	version: 10,
 	// One in a place. It is beside the chats below that place, so a chat itself can't have one.
 	override: true,
 	appliesOnlyBelow: true,
@@ -170,10 +171,14 @@ export const YourMoveKind = yourMovePlugin.thing("list", {
 		work: arr(Work),
 		/** Which questions the person can't act on yet. */
 		later: arr(Later),
+		/** The places the one who reads this gave its work in the one queue over all workspaces. */
+		ranks: map(num()),
 		/** What the person put off; some may be over. */
 		snoozes: arr(Snooze),
 		/** What the person answered last about each piece of work. */
 		said: arr(Said),
+		/** The work the person added that the coordinator was told of. */
+		told: arr(WorkId),
 		/** What the chats beside it were last seen doing, and when. */
 		doings: map(Step),
 	},
@@ -195,6 +200,8 @@ export const YourMoveKind = yourMovePlugin.thing("list", {
 		snooze: method(Snooze),
 		/** Ends a snooze. Theirs alone. */
 		wake: method(obj({ of: SnoozeOf })),
+		/** Gives its work places in the caller's own queue, in place of those before. Theirs alone. */
+		rank: method(obj({ ranks: map(num()) })),
 		/** Notes what the agent that calls it said of its work: a line for the person. */
 		noteLine: method(obj({ line: str({ max: 300 }) })),
 		/** Notes that the agent that calls it took a step, and what it is doing. */
@@ -205,7 +212,7 @@ export const YourMoveKind = yourMovePlugin.thing("list", {
 	ticks: {
 		read: {
 			label: messages.message("tickRead"),
-			gives: ["work", "later", "snoozes", "said", "doings"],
+			gives: ["work", "later", "ranks", "snoozes", "said", "told", "doings"],
 			atLeast: viewer,
 		},
 		plan: {
@@ -219,6 +226,7 @@ export const YourMoveKind = yourMovePlugin.thing("list", {
 				"ready",
 				"snooze",
 				"wake",
+				"rank",
 				"noteLine",
 				"noteDoing",
 				"look",

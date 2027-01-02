@@ -58,9 +58,8 @@ export const messages = yourMovePlugin.messages({
 		comingLine: (at: number, until: string) => `About ${clockOf(at)}, when ${until}`,
 		unconfirmed: (until: string, need: string) => `If ${until}: ${need}`,
 		unconfirmedOpen: (until: string) => `If ${until}`,
-		going: "Build order",
+		going: "Next up",
 		progress: (done: number, all: number) => `${done} of ${all} done`,
-		next: "Next",
 		said: (answer: string) =>
 			REPLIES.has(answer)
 				? `You said: ${answer[0]!.toLowerCase()}${answer.slice(1)}`
@@ -93,6 +92,10 @@ export const messages = yourMovePlugin.messages({
 		remove: "Remove",
 		removeSure: "Remove for good?",
 		add: "Add work",
+		addTo: (workspace: string) => `to ${workspace} ▾`,
+		coordinator: "The coordinator",
+		hasIt: (who: string) => `${who} has it`,
+		movesTo: (place: number) => `Moves to place ${place}`,
 		addHint: "Add something, then Enter",
 		finished: (count: number) => `Finished chats, ${count}`,
 		failed: "Failed. Open it to see why.",
@@ -119,7 +122,6 @@ export const messages = yourMovePlugin.messages({
 		unknown: "Can't read your questions",
 		inboxRefused: "your Inbox isn't available here",
 		retry: "Try again",
-		countsInstead: "This list was added to a single chat, so it doesn't count. Below is the workspace's, which does.",
 		notHere: "This chat's workspace has no Your move. Add it there with + New.",
 	},
 });

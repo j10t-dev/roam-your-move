@@ -20,6 +20,8 @@ export type Thread = {
 	readonly settled: boolean;
 	/** Whether it has an answer the person hasn't read. */
 	readonly unread: boolean;
+	/** Whether its workspace's coordinator hears if it may have hung: then that is no move of the person's. */
+	readonly isWatched: boolean;
 	/** Why it failed, as Roam names it. */
 	readonly reason?: string | undefined;
 };
@@ -40,7 +42,7 @@ export type Asked = {
 export type Parts = {
 	readonly asked: readonly Asked[];
 	readonly failed: readonly Thread[];
-	/** At one job for long and with no step for a while: it may be stuck. */
+	/** What may have hung, and no coordinator hears of. */
 	readonly long: readonly Thread[];
 	readonly working: readonly Thread[];
 	/** At rest and not settled, whether the reader looked at them or not. */
@@ -51,6 +53,11 @@ export type Parts = {
 export const LONG_MS = 90 * 60_000;
 export const QUIET_MS = 30 * 60_000;
 
+/** Whether `thread` is at one job for long at `now`, and took no step for a while. */
+export function mayHaveHung({ state, since, step }: Thread, now: number): boolean {
+	return state === "working" && now - since >= LONG_MS && (step === undefined || now - step.at >= QUIET_MS);
+}
+
 /** Sorts `threads` and `asked` at `now`: what waited longest first, what finished last first. */
 export function partsOf(threads: readonly Thread[], asked: readonly Asked[], now: number): Parts {
 	const asking = new Set(asked.map(({ session }) => session));
@@ -58,8 +65,7 @@ export function partsOf(threads: readonly Thread[], asked: readonly Asked[], now
 	const inState = (state: Thread["state"]) => open.filter((thread) => thread.state === state).sort(longestFirst);
 	const notAsking = ({ session }: Thread) => !asking.has(session);
 	const working = inState("working").filter(notAsking);
-	const isLong = ({ since, step }: Thread) =>
-		now - since >= LONG_MS && (step === undefined || now - step.at >= QUIET_MS);
+	const isLong = (thread: Thread) => !thread.isWatched && mayHaveHung(thread, now);
 	return {
 		asked: [...asked].sort((a, b) => a.at - b.at),
 		failed: inState("failed"),

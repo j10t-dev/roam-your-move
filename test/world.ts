@@ -116,6 +116,7 @@ export async function workshop(
 		const made = { kind: "badlogic.coordinator.workspace" as KindName, name: "Workshop", input: {} };
 		return (await at.makeWorkspace(made, ctx)).workspace;
 	});
+	made.set(place, world.server);
 	const coordinator = await onlySessionIn(world, place);
 	// Without a model each run fails.
 	const doneModel = doneAnswers === "fails" ? null : await modelAnswering(world, doneAnswers);
@@ -124,18 +125,31 @@ export async function workshop(
 	return { place, coordinator, done, open };
 }
 
+const made = new Map<WorkspaceId, TestServer>();
+
+/** Takes every workspace away again: one server serves many cases, and the list shows what all of them need. */
+export async function removeWorkspaces(world: World): Promise<void> {
+	const pi = await piOf(world);
+	await asOwner(world, async (ctx) => {
+		const at = withTicks(await ctx.get(Workspace, { workspace: pi }), "move")!;
+		for (const [workspace, server] of made) {
+			if (server !== world.server) continue;
+			await at.removeWorkspace({ workspace }, ctx);
+			made.delete(workspace);
+		}
+	});
+}
+
 /** A project, which has no main chat. */
 export async function plainWorkspace(world: World, name: string): Promise<WorkspaceId> {
 	const pi = await piOf(world);
-	return asOwner(world, async (ctx) => {
+	const place = await asOwner(world, async (ctx) => {
 		const at = withTicks(await ctx.get(Workspace, { workspace: pi }), "make")!;
-		return (
-			await at.makeWorkspace(
-				{ kind: "pi.coding.project" as KindName, name, input: { folder: tmpdir(), model: null } },
-				ctx,
-			)
-		).workspace;
+		const input = { folder: tmpdir(), model: null };
+		return (await at.makeWorkspace({ kind: "pi.coding.project" as KindName, name, input }, ctx)).workspace;
 	});
+	made.set(place, world.server);
+	return place;
 }
 
 /** Adds Your move to `place`, as its owner does from "+ New", and answers its id. */

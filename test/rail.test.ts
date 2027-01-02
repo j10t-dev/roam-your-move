@@ -20,6 +20,7 @@ import {
 	askingForLater,
 	plainWorkspace,
 	pluginFolders,
+	removeWorkspaces,
 	SAYS_READY,
 	say,
 	settleAll,
@@ -47,6 +48,7 @@ after(async () => {
 });
 afterEach(async () => {
 	await browser.leave();
+	await removeWorkspaces(world);
 	await browser.size(DESKTOP);
 	const errors = browser.errors.splice(0).filter((error) => !/warning: pi-roam: .* but never uses it/.test(error));
 	assert.deepEqual(errors, []);
@@ -178,11 +180,7 @@ describe("a workspace's row in the sidebar", () => {
 		await calls(at.coordinator);
 		const middle = (element: string) =>
 			`(() => { const { top, height } = ${element}.getBoundingClientRect(); return Math.round(top + height / 2); })()`;
-		// Both at one moment: rows above may still come in.
-		const [sign, row] = await browser.evaluate<[number, number]>(
-			`[${middle(signOf(at.coordinator))}, ${middle(`${rowOf(at.place)}.parentElement`)}]`,
-		);
-		assert.equal(sign, row);
+		await browser.wait(`${middle(signOf(at.coordinator))} === ${middle(`${rowOf(at.place)}.parentElement`)}`);
 
 		await pressFold(at.place);
 

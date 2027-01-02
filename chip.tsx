@@ -1,36 +1,90 @@
-// The number at the top of every chat of the workspace, which opens the list beside it. It stays in sight, so the tab has none.
+// The number in the title bar, of all that needs the reader anywhere. Beside a chat it opens the list next to it; on every
+// other page, such as Coordinator's own view, which has no sidebar, it leads to the list. It stays in sight, so the tab has
+// none.
 
 import { Button } from "@earendil-works/elanor-react";
-import { TaskAltIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { TaskAltIcon, useLinks, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { TitleBarItem } from "@earendil-works/pi-roam/v1/web/chrome";
+import { useRoute } from "@earendil-works/pi-roam/v1/web/kit";
 import type { SideCommandsProps } from "@earendil-works/pi-roam/v1/web/transcript";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
+import { countEvery, EveryPartFrom } from "./every-part.tsx";
 import { goesAlongTo, openBeside } from "./follow.ts";
 import { messages } from "./messages.ts";
-import type { Place } from "./place.ts";
-import { countOf, useParts, usePlace } from "./use-parts.ts";
 
 /**
- * The chip in the window's title bar; nothing where there is no Your move. Roam mounts a side view's `commands` with
- * every chat of the Coding app, whichever of its tabs shows, and hands them what opens the view: the one place from
- * which a plugin reaches the title bar for a chat.
+ * Beside a chat of the Coding app; nothing where there is no Your move. Roam mounts a side view's `commands` with every
+ * such chat, whichever of its tabs shows, and hands them what opens the view.
  */
 export function YourMoveChip({ session, open }: SideCommandsProps<"list">) {
-	const hold = usePlace(session);
-	const isThere = hold.kind === "ready";
 	useEffect(() => {
-		if (isThere && goesAlongTo(session)) openBeside(() => open("list"));
-	}, [isThere, session, open]);
-	return hold.kind !== "ready" ? null : (
-		<TitleBarItem id="j10t.your-move.chip">
-			<Chip onOpen={() => open("list")} place={hold} />
-		</TitleBarItem>
+		if (goesAlongTo(session)) openBeside(() => open("list"));
+	}, [session, open]);
+	useLayoutEffect(() => chats.add(), []);
+	return (
+		<EveryPartFrom from={session}>
+			{(every) =>
+				every.kind === "none" ? null : (
+					<TitleBarItem id={ID}>
+						<Chip count={countEvery(every)} onOpen={() => open("list")} />
+					</TitleBarItem>
+				)
+			}
+		</EveryPartFrom>
 	);
 }
 
-function Chip({ place, onOpen }: { readonly place: Place; readonly onOpen: () => void }) {
+const ID = "j10t.your-move.chip";
+
+/** How many chats on the page bring the number along themselves. */
+const chats = (() => {
+	let count = 0;
+	const told = new Set<() => void>();
+	const change = (by: 1 | -1) => {
+		count += by;
+		for (const tell of told) tell();
+	};
+	return {
+		add: () => {
+			change(1);
+			return () => change(-1);
+		},
+		follow: (tell: () => void) => {
+			told.add(tell);
+			return () => void told.delete(tell);
+		},
+		count: () => count,
+	};
+})();
+
+/** On every page where no chat brings it along. */
+export function PageChip() {
+	const route = useRoute();
+	const links = useLinks();
+	const hasChat = useSyncExternalStore(chats.follow, chats.count) > 0;
+	if (hasChat || route.kind !== "target") return null;
+	const { target } = route;
+	return (
+		<EveryPartFrom from={target.workspace} key={target.workspace}>
+			{(every) => {
+				const first = every.kind === "ready" ? every.parts[0]?.at : undefined;
+				if (every.kind !== "ready" || first === undefined) return null;
+				const isOpen = target.kind === "thing" && every.parts.some(({ at }) => at.list === target.thing);
+				return isOpen ? null : (
+					<TitleBarItem id={ID}>
+						<Chip
+							count={countEvery(every)}
+							onOpen={() => links.open({ kind: "thing", workspace: first.place, thing: first.list })}
+						/>
+					</TitleBarItem>
+				);
+			}}
+		</EveryPartFrom>
+	);
+}
+
+function Chip({ count, onOpen }: { readonly count: ReturnType<typeof countEvery>; readonly onOpen: () => void }) {
 	const { t } = useMessages(messages);
-	const count = countOf(useParts(place));
 	const calls = count === "unknown" || (count !== "loading" && count > 0);
 	return (
 		<Button

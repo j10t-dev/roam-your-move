@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "j10t.your-move",
-	"version": "0.14.0",
+	"version": "0.15.0",
 	"title": "Your move",
 	"description": "One list beside the chat of what needs you and of the work in its order, and a creature for each thread in the sidebar.",
 	"icon": "task_alt",

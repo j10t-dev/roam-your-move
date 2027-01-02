@@ -14,5 +14,8 @@ fi
 for node in "$HOME"/.local/share/pi/install/pi-roam/*/node/bin; do
 	[ -x "$node/node" ] && PATH="$node:$PATH"
 done
+# On j10t's laptop tests wait for a place and a cool machine.
+WAITS=
+[ -x "$HOME/.local/bin/roam-test" ] && WAITS="$HOME/.local/bin/roam-test 800"
 npm run check
-npm test
+$WAITS npm test

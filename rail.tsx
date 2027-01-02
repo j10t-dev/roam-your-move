@@ -153,7 +153,8 @@ function PlaceRows({
  * Applies `rules` to the page while it is mounted: a sheet of its own, as the page's policy refuses `<style>`. One for
  * each row, so that a change in one has only its own read again.
  */
-function Rules({ rules }: { readonly rules: string }) {
+/** Puts `rules` on the page while it is mounted. */
+export function Rules({ rules }: { readonly rules: string }) {
 	// Before the paint, so that a row isn't seen both ways.
 	useLayoutEffect(() => {
 		const sheet = new CSSStyleSheet();

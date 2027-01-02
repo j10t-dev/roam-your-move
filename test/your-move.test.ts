@@ -28,6 +28,7 @@ import {
 	offersYourMove,
 	pluginFolders,
 	questionOf,
+	removeWorkspaces,
 	resolvedIn,
 	SAYS_READY,
 	say,
@@ -61,6 +62,7 @@ after(async () => {
 });
 afterEach(async () => {
 	await browser.leave();
+	await removeWorkspaces(world);
 	await browser.size(DESKTOP);
 	assert.deepEqual(
 		browser.errors.splice(0).filter((error) => !LEFT_WHILE_LOADING.test(error)),
@@ -310,7 +312,9 @@ describe("the work", () => {
 		const LOOK = callAnswer("codemode", {
 			code: "return (await tools.j10t__your_move__list__look({})).map(({ id, now }) => id + ' is ' + now).join(', ');",
 		});
-		const at = await workshop(world, [LOOK, "Looked from the chat."], [LOOK, "Looked from the thread."]);
+		// It is told of each piece of work the person adds, and looks then too.
+		const looks = Array.from({ length: 4 }, () => [LOOK, "Looked from the chat."]).flat();
+		const at = await workshop(world, looks, [LOOK, "Looked from the thread."]);
 		const list = await addYourMove(world, at.place);
 		const [busy, broken] = await threadsIn(world, at.place, [
 			{ name: "Busy", answers: [callAnswer("bash", { command: "sleep 30" })] },
@@ -326,7 +330,7 @@ describe("the work", () => {
 		await openChat(at.coordinator);
 		await browser.click(CHIP);
 		await browser.wait(`${workRow("busy")}?.textContent.startsWith("BusyRunning")`);
-		await browser.wait(`${workRow("rests")}?.textContent === "2RestsNext"`);
+		await browser.wait(`${workRow("rests")}?.textContent === "2RestsWrite the notes has it"`);
 		assert.equal(await browser.evaluate(`document.querySelectorAll("[data-your-move] [data-pose]").length`), 1);
 
 		const stands = "busy is being worked on, rests is nobody is on it, broken is failed";
@@ -399,8 +403,8 @@ describe("the work", () => {
 
 		await titles(["Shelf", "Sign", "Till"]);
 		await browser.wait(`document.querySelector("[data-your-move-progress]")?.textContent === "1 of 4 done"`);
-		await browser.wait(`${workRow("shelf")}?.textContent.startsWith("ShelfRunning")`);
-		await browser.wait(`${workRow("sign")}?.textContent === "2SignPeople find the shopNext"`);
+		await browser.wait(`${workRow("shelf")}?.textContent.startsWith("ShelfRoom for books")`);
+		await browser.wait(`${workRow("sign")}?.textContent === "2SignPeople find the shop"`);
 		assert.deepEqual(
 			await browser.evaluate(
 				`[...document.querySelectorAll("[data-your-move] [data-pose]")].map((e) => e.dataset.pose)`,
@@ -428,7 +432,7 @@ describe("the work", () => {
 		await browser.click(CHIP);
 
 		await browser.wait(`${workRow("tabs")}?.textContent.startsWith("!Tabs openOpen a tab.")`);
-		await browser.wait(`${workRow("strip")}?.textContent === "1Tab stripNext"`);
+		await browser.wait(`${workRow("strip")}?.textContent === "1Tab stripChoose a shelf has it"`);
 		assert.equal(await browser.evaluate(`document.querySelectorAll("[data-your-move] [data-pose]").length`), 0);
 	});
 
@@ -726,7 +730,7 @@ describe("the work", () => {
 		await browser.call("Input.insertText", { text: "Buy screws" });
 		await enter();
 		await titles(["Saw the boards", "Paint them", "Buy screws"]);
-		await press("3Buy screwsNext");
+		await press("3Buy screwsThe coordinator has it");
 		await press("Move up");
 		await titles(["Saw the boards", "Buy screws", "Paint them"]);
 		await press("Move up");
@@ -734,7 +738,7 @@ describe("the work", () => {
 		await press("Move down");
 		await titles(["Saw the boards", "Buy screws", "Paint them"]);
 
-		await press("2Buy screwsNext");
+		await press("2Buy screwsThe coordinator has it");
 		await browser.click(`[data-your-move-work="b"] button`);
 		await browser.wait(`document.querySelector('[data-your-move-details="b"]')?.textContent.includes("Green.")`);
 		await press("Edit");

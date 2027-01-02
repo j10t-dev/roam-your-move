@@ -1,3 +1,26 @@
+## [0.15.0]
+
+### Added
+
+- **One list over all workspaces.** It stands once, at the top of the sidebar, and each row says whose it is. The number in
+  the title bar counts all of it and is on every page, also in Coordinator's own view.
+- **Next up** takes turns: the first of each workspace, then the second of each. Drag a row to move it, on a phone after
+  holding it a moment. Each person's order is their own; a workspace's agents follow the order of its own work.
+- The box for adding says which workspace it adds to.
+- A workspace's coordinator is told of work you add at once, and of a new order once you have moved nothing for a minute. The
+  row says who has it.
+
+### Changed
+
+- Under a name stands what the work is for, in at most eight words. What an agent says it is doing stands there only if it
+  is that short. Agents can't write a longer first line.
+- A thread that may have hung needs its coordinator, no longer you. A coordinator's own chat, and one in a workspace without a
+  coordinator, still do.
+
+### Removed
+
+- The lists' own rows inside the workspaces, and "Next" at the end of each row.
+
 ## [0.14.0]
 
 ### Added
