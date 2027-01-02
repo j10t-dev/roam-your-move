@@ -13,7 +13,7 @@ const HOLD_MS = 350;
 /** What is pressed or typed in, in an opened row. */
 const OWN = "[data-your-move-details], [data-your-move-edit]";
 
-/** See the file's head. The rows are the children of the element `rows` is given to. `onBegin`: closes what is open in them. */
+/** See the file's head. The rows are the children with `data-your-move-queued` of the element `rows` is given to. `onBegin`: closes what is open in them. */
 export function useReorder({
 	onBegin,
 	onMove,
@@ -124,7 +124,9 @@ export function useReorder({
 type Rest = { readonly boxes: readonly DOMRect[]; readonly own: DOMRect; readonly scrolled: number };
 
 function restOf(rows: Element | null, from: number, scroller: Element | null): Rest | undefined {
-	const boxes = [...(rows?.children ?? [])].map((row) => row.getBoundingClientRect());
+	const boxes = [...(rows?.querySelectorAll(":scope > [data-your-move-queued]") ?? [])].map((row) =>
+		row.getBoundingClientRect(),
+	);
 	const own = boxes[from];
 	return own && { boxes, own, scrolled: scroller?.scrollTop ?? 0 };
 }

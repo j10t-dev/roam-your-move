@@ -17,6 +17,7 @@ import {
 import type { YourMoveId } from "../contract.ts";
 import {
 	addYourMove,
+	answerQuestionOf,
 	asking,
 	newSession,
 	plainWorkspace,
@@ -310,4 +311,20 @@ it("GIVEN the box for adding WHEN it stands beside a chat THEN it adds to that c
 	await page.open(`/at/w/${at.done}?app=pi.coding.app`);
 	await browser.click("[data-your-move-chip]");
 	await addsTo("Workshop");
+});
+
+it("GIVEN an order of the person's WHEN they answer a question and its work comes back THEN it stands below what they placed", async () => {
+	const { at } = await twoWorkspaces(world);
+	await page.open(`/at/w/${at.coordinator}?app=pi.coding.app`);
+	await browser.click(TOP);
+	await queue(...AS_MADE);
+	const first = await middleOf(0);
+	await browser.drag("[data-your-move-queued]:nth-child(4)", first.x, first.y - 10);
+	await queue("1SplintPrinting", "2ShelfWorkshop", "3RingPrinting", "4SignWorkshop");
+
+	await answerQuestionOf(world, at.done, "Yes");
+
+	await browser.wait(`${QUEUED}.length === 5`);
+	await browser.wait(`${QUEUED}[0].textContent.startsWith("1Splint")`);
+	await browser.wait(`${QUEUED}[1].querySelector("[data-your-move-work]").dataset.yourMoveWork === "asks"`);
 });

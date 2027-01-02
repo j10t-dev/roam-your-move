@@ -45,6 +45,8 @@ type WorkRowProps = {
 	/** Moves it one place; `undefined`: it can't. */
 	readonly moveUp?: (() => void) | undefined;
 	readonly moveDown?: (() => void) | undefined;
+	/** The person has put it off. */
+	readonly onPutOff?: () => void;
 	/** The workspace it is from. */
 	readonly where?: string | undefined;
 	/** Whether the coordinator was told of it. */
@@ -54,7 +56,19 @@ type WorkRowProps = {
 };
 
 /** See the file's head. */
-export function WorkRow({ work, place, said, at, moveUp, moveDown, where, isTold = false, names, plan }: WorkRowProps) {
+export function WorkRow({
+	work,
+	place,
+	said,
+	at,
+	moveUp,
+	moveDown,
+	onPutOff,
+	where,
+	isTold = false,
+	names,
+	plan,
+}: WorkRowProps) {
 	const { t } = useMessages(messages);
 	const own = useId();
 	const [openRow, setOpenRow] = useContext(OpenRow);
@@ -89,6 +103,7 @@ export function WorkRow({ work, place, said, at, moveUp, moveDown, where, isTold
 					change={change}
 					note={shown === purposeOf(work.note) ? work.note.split("\n").slice(1).join("\n").trim() : work.note}
 					moveDown={moveDown}
+					onPutOff={onPutOff}
 					moveUp={moveUp}
 					names={names}
 					plan={plan}
@@ -124,10 +139,11 @@ function Details({
 	note,
 	moveUp,
 	moveDown,
+	onPutOff,
 	names,
 	plan,
 	change,
-}: Pick<WorkRowProps, "work" | "moveUp" | "moveDown" | "names" | "plan"> & {
+}: Pick<WorkRowProps, "work" | "moveUp" | "moveDown" | "onPutOff" | "names" | "plan"> & {
 	/** What the row doesn't say already. */
 	readonly note: string;
 	readonly change: (fields: Omit<WorkChange, "id">) => (() => void) | undefined;
@@ -158,12 +174,20 @@ function Details({
 				})}
 				{plan === undefined ? null : (
 					<>
-						{moveUp === undefined ? null : <Act onPress={moveUp} words={t("moveUp")} />}
-						{moveDown === undefined ? null : <Act onPress={moveDown} words={t("moveDown")} />}
+						{moveUp === undefined ? null : <Act isByKeys onPress={moveUp} words={t("moveUp")} />}
+						{moveDown === undefined ? null : <Act isByKeys onPress={moveDown} words={t("moveDown")} />}
 						{kind === "in-use" ? <Act onPress={change({ standing: "done" })} words={t("itsGood")} /> : null}
-						{kind === "open" ? <Act onPress={change({ standing: "parked" })} words={t("putOff")} /> : null}
+						{kind === "open" ? (
+							<Act
+								onPress={() => {
+									change({ standing: "parked" })?.();
+									onPutOff?.();
+								}}
+								words={t("putOff")}
+							/>
+						) : null}
 						{kind === "parked" || kind === "waiting" || kind === "done" ? (
-							<Act onPress={change({ standing: "open" })} words={t("takeUp")} />
+							<Act onPress={change({ standing: "open" })} words={t(kind === "parked" ? "toNextUp" : "takeUp")} />
 						) : null}
 						<Act onPress={() => setEdits(true)} words={t("edit")} />
 						<Remove plan={plan} work={work} />
@@ -174,9 +198,23 @@ function Details({
 	);
 }
 
-function Act({ words, onPress }: { readonly words: string; readonly onPress: (() => void) | undefined }) {
+/** `isByKeys`: seen only once the keyboard is on it, as there is a better way by hand. */
+function Act({
+	words,
+	onPress,
+	isByKeys = false,
+}: {
+	readonly words: string;
+	readonly onPress: (() => void) | undefined;
+	readonly isByKeys?: boolean;
+}) {
 	return (
-		<Button density="compact" hierarchy="secondary" onClick={onPress}>
+		<Button
+			className={isByKeys ? styles.byKeys : undefined}
+			density="compact"
+			hierarchy="secondary"
+			onClick={onPress}
+		>
 			{words}
 		</Button>
 	);
@@ -219,6 +257,7 @@ function EditWork({ work, plan, done }: { readonly work: Work; readonly plan: Pl
 		if ((await action.run((ctx: Context) => plan.change(changes, ctx))).kind === "done") done();
 	};
 	const onKeyDown = (event: KeyboardEvent) => {
+		if (event.key === "Escape") return done();
 		if (!isSendKey(event.nativeEvent)) return;
 		event.preventDefault();
 		void save();
@@ -237,6 +276,7 @@ function EditWork({ work, plan, done }: { readonly work: Work; readonly plan: Pl
 			<Field.Root>
 				<TextArea
 					aria-label={t("note")}
+					placeholder={t("noteHint")}
 					maxLength={8_000}
 					onKeyDown={onKeyDown}
 					onValueChange={setNote}
@@ -304,7 +344,7 @@ export function AddWork({ to, beside }: { readonly to: readonly AddTo[]; readonl
 							if (event.key === "Enter" && !event.nativeEvent.isComposing) void add();
 						}}
 						onValueChange={setTitle}
-						placeholder={t("addHint")}
+						placeholder={t(to.length === 1 ? "addHint" : "addHintShort")}
 						value={title}
 					/>
 				</Field.Root>

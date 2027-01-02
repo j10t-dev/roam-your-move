@@ -1,3 +1,21 @@
+## [0.15.1]
+
+### Added
+
+- After **Move to On hold** the row says where it went, with **Take back**.
+
+### Changed
+
+- **Put off** is called **Move to On hold** now, and on hold stands **Move to Next up**.
+- **Move up** and **Move down** are there for the keyboard and screen readers only. By hand a row is dragged.
+
+### Fixed
+
+- Work that comes back after an answer stands below what you placed, no longer between. Once you have an order of your own, new
+  work goes to its end, unless its workspace has it before other work.
+- While you edit a row, Escape closes the boxes, and the lower one says what goes in it.
+- On a phone the grey words in the box for adding are no longer cut.
+
 ## [0.15.0]
 
 ### Added

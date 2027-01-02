@@ -731,6 +731,12 @@ describe("the work", () => {
 		await enter();
 		await titles(["Saw the boards", "Paint them", "Buy screws"]);
 		await press("3Buy screwsThe coordinator has it");
+		const isSeen = `[...document.querySelectorAll("[data-your-move-details] button")].find((e) => e.textContent === "Move up").getBoundingClientRect().width > 10`;
+		assert.equal(await browser.evaluate(isSeen), false);
+		for (let n = 0; n < 9 && !(await browser.evaluate(isSeen)); n++)
+			for (const type of ["keyDown", "keyUp"])
+				await browser.call("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
+		assert.equal(await browser.evaluate(isSeen), true);
 		await press("Move up");
 		await titles(["Saw the boards", "Buy screws", "Paint them"]);
 		await press("Move up");
@@ -746,7 +752,18 @@ describe("the work", () => {
 		await browser.call("Input.insertText", { text: " twice" });
 		await enter();
 		await titles(["Saw the boards", "Buy screws", "Paint them twice"]);
-		await press("Put off");
+		await press("Move to On hold");
+		await titles(["Saw the boards", "Buy screws"]);
+		const gone = `document.querySelector('[data-your-move-gone="b"]')`;
+		await browser.wait(`${gone}?.textContent === "Paint them twice is on hold now, further downTake back"`);
+		await press("Take back");
+		await titles(["Saw the boards", "Buy screws", "Paint them twice"]);
+		await browser.click(`[data-your-move-work="b"] button`);
+		await press("Edit");
+		await browser.click(`[data-your-move-edit="b"] textarea`);
+		await browser.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" });
+		await browser.wait(`document.querySelector('[data-your-move-edit="b"]') === null`);
+		await press("Move to On hold");
 		await titles(["Saw the boards", "Buy screws"]);
 
 		await withWork(world, { place: at.place, list }, async (plan, ctx) => {

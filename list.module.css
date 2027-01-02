@@ -292,8 +292,9 @@
 	}
 }
 
-/* Said to a screen reader only. */
-.unseen {
+/* Said to a screen reader only, or reached by keyboard. */
+.unseen,
+.byKeys:not(:focus-visible) {
 	position: absolute;
 	inline-size: 1px;
 	block-size: 1px;

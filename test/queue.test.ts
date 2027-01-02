@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { afterMove, moveIn, type QueuePart, queueOf } from "../queue.ts";
 
-const part = (...ids: string[]): QueuePart => ({ ids, ranks: {} });
+const part = (...ids: string[]): QueuePart => ({ ids, away: new Set(), ranks: {} });
+const without = (one: QueuePart, ...away: string[]): QueuePart => ({ ...one, away: new Set(away) });
 const SHOP = part("s1", "s2", "s3");
 const PRINT = part("p1", "p2");
 const MAIL = part("m1");
@@ -38,6 +39,25 @@ describe("the queue over all workspaces", () => {
 		assert.deepEqual(ids(down), ["s1", "m1", "p1", "s2", "p2", "s3"]);
 
 		assert.deepEqual(ids(moved(down, 2, 1)), ["s1", "p1", "m1", "s2", "p2", "s3"]);
+	});
+
+	it("GIVEN a piece that is asked about WHEN another is placed and it comes back THEN it stands below what was placed", () => {
+		const asked = [SHOP, without(PRINT, "p1"), MAIL];
+		assert.deepEqual(ids(asked), ["s1", "p2", "m1", "s2", "s3"]);
+
+		const placed = moved(asked, 4, 1);
+		assert.deepEqual(ids(placed), ["s1", "s3", "p2", "m1", "s2"]);
+
+		const back = placed.map((one) => without(one));
+		assert.deepEqual(ids(back).slice(0, 2), ["s1", "s3"]);
+		assert.ok(ids(back).includes("p1"));
+	});
+
+	it("GIVEN an order of the person's WHEN an agent puts new work before other THEN it stands right before that", () => {
+		const [shop, print, mail] = moved([SHOP, PRINT, MAIL], 5, 0);
+		const more = { ...print!, ids: ["new", ...print!.ids] };
+
+		assert.deepEqual(ids([shop!, more, mail!]), ["s3", "s1", "new", "p1", "m1", "s2", "p2"]);
 	});
 
 	it("GIVEN a piece WHEN moved to where it is THEN nothing changes", () => {
