@@ -1,3 +1,10 @@
+## [0.20.1]
+
+### Fixed
+
+- An answer also reaches work that its question is given to in the very moment the answer is taken in. That work stood as in use, its
+  answer unheard, until something else on the list changed.
+
 ## [0.20.0]
 
 ### Added

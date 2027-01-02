@@ -67,7 +67,7 @@ export function serveAnswers(host: FacetHost<PiRoamPrincipal>): void {
 			}
 		};
 		const followNew = (): void => {
-			if (live === undefined) return;
+			if (live === undefined || live.abortSignal?.aborted === true) return;
 			const ctx = live;
 			const open = [
 				...work.value.value.flatMap(({ questions }) => questions),
@@ -77,7 +77,11 @@ export function serveAnswers(host: FacetHost<PiRoamPrincipal>): void {
 			for (const question of open) {
 				if (followed.has(question)) continue;
 				followed.add(question);
-				void followUntilTaken(question, ctx).finally(() => followed.delete(question));
+				void followUntilTaken(question, ctx).finally(() => {
+					followed.delete(question);
+					// It may have been given to other work while its answer was taken in, which was passed over above.
+					followNew();
+				});
 			}
 		};
 		self.on(work.value, followNew);
