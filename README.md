@@ -56,8 +56,8 @@ thread is at it.
   failed. It takes the place of Roam's own sign, so a row never has two. A folded workspace has it when anything in it needs
   you: red if only failures do. All other signs are Roam's: a blue dot for news, the swirl for work.
 - **Each workspace has one creature,** in the place of its icon. It sleeps while nothing in the workspace works. In an open
-  workspace a child stands at its side for each thread at work. Above four it is three and a number. While threads work, two dots jump
-  about each of them. Folded, nothing moves.
+  workspace a child stands at its side for each thread at work. Above four it is three and a number. While threads work, two dots
+  jump about it and one under each child, they blink, and it uses a part of its own, such as a crane its hook. Folded, nothing moves.
 - **Workspace names are headings,** white and bold. All names are the same step apart; only after one with children is it longer.
 - **A workspace and its main chat,** which Coordinator makes, are one row. Press it to open the chat; the arrow beside the
   name folds the threads. The chat's own sign or time stands at the row's end.
@@ -69,7 +69,7 @@ In the list only a thread at work has a creature: its workspace's, and the squar
 if your system asks for less motion.
 
 **A creature of its own** for a workspace is a drawing in text, in `creature-bodies.ts` (`DESIGNS`): an entry with a word of
-the workspace's name, its colours, 12 by 11 squares for it and 8 by 7 for its child. Ask an agent for one: a machine that is
+the workspace's name, its colours, 12 by 11 squares for it and 8 by 7 for its child. It may have a part that moves (`part`). Ask an agent for one: a machine that is
 what the workspace does. A workspace without one gets a machine by its id.
 
 ## How it works

@@ -2,9 +2,11 @@
 // with one thing of its own. Pure. A few are drawn and the rest are a number, so that a row stays one row however many run.
 
 import type { SessionId } from "@earendil-works/pi-roam/v1";
-import { type Looks, randomOf } from "./creature.ts";
+import { INKS, inksOf, keyOfLooks, type Looks, randomOf } from "./creature.ts";
 import { SCREEN } from "./creature-paint.ts";
-import { type Cell, cellsOf, dotsOf } from "./dots.ts";
+import { type Cell, cellsOf, dotPaths } from "./dots.ts";
+import { filmUrl, kept, Sheet } from "./film.ts";
+import { dotAt, FILM_TICKS, isDown, isShut } from "./moves.ts";
 
 /** How many are drawn at most. Where there are more, the number takes the last one's room. */
 export const MOST_KIDS = 4;
@@ -43,7 +45,7 @@ export function kidsOf(parent: Looks, atWork: readonly SessionId[]): Kids | unde
 	const wide = shown.length * step - (step - CELLS.wide);
 	return {
 		away: (BESIDE_PARENT + airFor(rows, small.rows)) * 2,
-		picture: (moves) => `data:image/svg+xml,${encodeURIComponent(kidsSvg(parent, shown, { wide, step }, moves))}`,
+		picture: (moves) => (moves ? atWorkUrl : stillUrl)(parent, shown, { wide, step }),
 		width: wide * 2,
 		height: (CELLS.tall + BELOW) * 2,
 		below: BELOW * 2,
@@ -52,26 +54,68 @@ export function kidsOf(parent: Looks, atWork: readonly SessionId[]): Kids | unde
 	};
 }
 
-function kidsSvg(
-	parent: Looks,
-	kids: readonly SessionId[],
-	{ wide, step }: { readonly wide: number; readonly step: number },
-	moves: boolean,
-): string {
-	const all = kids.map((kid, n) => `<g transform="translate(${n * step})">${kidOf(parent, kid, n)}</g>`);
-	const under = ({ x, y }: Cell) => x >= 0 && x < wide && y > CELLS.tall && y < CELLS.tall + BELOW;
-	const dots = kids.map((_, n) =>
-		dotsOf({ own: cellsOf(parent.body.small.rows, n * step), others: [], isFree: under }, parent.paint, 11 + n * 3),
-	);
-	return [
-		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${wide} ${CELLS.tall + BELOW}" width="${wide * 6}" height="${(CELLS.tall + BELOW) * 6}" shape-rendering="crispEdges">`,
-		moves
-			? `<style>@keyframes bob{50%{transform:translateY(1px)}}.kid{animation:bob 1.4s steps(1) infinite}</style>`
-			: "",
-		...all,
-		...(moves ? dots : []),
-		"</svg>",
-	].join("");
+type Row = { readonly wide: number; readonly step: number };
+
+/** The children standing still. */
+function stillUrl(looks: Looks, kids: readonly SessionId[], { wide, step }: Row): string {
+	const { paint } = looks;
+	const fills = { m: paint.main, d: paint.deep, s: SCREEN };
+	const all = kids.map((kid, n) => {
+		const rows = rowsOf(looks, kid);
+		const shapes = (["m", "d", "s"] as const).map(
+			(ink) =>
+				`<path d="${cellsOf(rows, 0, 0, ink)
+					.map(({ x, y }) => `M${x} ${y}h1v1h-1z`)
+					.join("")}" fill="${fills[ink]}"/>`,
+		);
+		const eyes = eyesOf(looks).map(({ x, y }) => `M${x} ${y}h1v1h-1z`);
+		return `<g class="kid" transform="translate(${n * step})">${shapes.join("")}<path d="${eyes.join("")}" fill="${paint.light}"/></g>`;
+	});
+	const tall = CELLS.tall + BELOW;
+	return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${wide} ${tall}" width="${wide * 6}" height="${tall * 6}" shape-rendering="crispEdges">${all.join("")}</svg>`)}`;
+}
+
+/** See `atWorkFilm`. */
+function atWorkUrl(looks: Looks, kids: readonly SessionId[], row: Row): string {
+	return kept(`${keyOfLooks(looks)} ${kids.join(" ")} ${row.step}`, () => atWorkFilm(looks, kids, row));
+}
+
+/** The children at work, as a film: each bobs, blinks, and has one dot jumping under its feet. */
+function atWorkFilm(looks: Looks, kids: readonly SessionId[], { wide, step }: Row): string {
+	const tall = CELLS.tall + BELOW;
+	const under = ({ x, y }: Cell) => x >= 0 && x < wide && y > CELLS.tall && y < tall;
+	const all = kids.map((kid, n) => ({
+		left: n * step,
+		rows: rowsOf(looks, kid),
+		dot: dotPaths({ own: cellsOf(looks.body.small.rows, n * step), others: [], isFree: under }, 11 + n * 3, 1)[0],
+	}));
+	return filmUrl(FILM_TICKS, inksOf(looks.paint), (tick) => {
+		// Two points to a square, as their eyes stand between two rows.
+		const sheet = new Sheet(wide * 2, tall * 2);
+		const put = (x: number, y: number, ink: number) => sheet.fill(x * 2, y * 2, 2, 2, ink);
+		for (const [n, { left, rows, dot }] of all.entries()) {
+			const down = isDown(n, tick) ? 1 : 0;
+			for (const ink of ["m", "d", "s"] as const)
+				for (const { x, y } of cellsOf(rows, left, down, ink)) put(x, y, INKS[ink]);
+			if (!isShut(n + 1, tick)) for (const { x, y } of eyesOf(looks)) put(left + x, down + y, INKS.light);
+			if (dot !== undefined) {
+				const { x, y } = dotAt(dot, tick);
+				put(x, y, INKS.m);
+			}
+		}
+		return sheet;
+	});
+}
+
+/** A child's own rows: its parent's small body, with one of them as no other may have it. */
+function rowsOf({ body: { small } }: Looks, kid: SessionId): readonly string[] {
+	return small.rows.map((row, y) => (y === small.row ? small.varied[randomOf(kid) % small.varied.length]! : row));
+}
+
+/** Square, with dark above and below, as its parent's are. */
+function eyesOf({ body: { small } }: Looks): readonly Cell[] {
+	const { left, right, y } = small.eyes;
+	return [left, right].map((x) => ({ x, y: y + 0.5 }));
 }
 
 /**
@@ -84,22 +128,4 @@ function airFor(left: readonly string[], right: readonly string[]): 0 | 1 {
 	for (let up = 1; up <= rows; up++)
 		empty += /\.*$/.exec(left.at(-up)!)![0].length + /^\.*/.exec(right.at(-up)!)![0].length;
 	return empty / rows < 1 ? 1 : 0;
-}
-
-/** One child. `turn`: when it bobs, so that they don't all go at once. */
-function kidOf({ body: { small }, paint }: Looks, kid: SessionId, turn: number): string {
-	const { rows, eyes, varied } = small;
-	const cells = rows.map((row, y) => (y === small.row ? varied[randomOf(kid) % varied.length]! : row));
-	const ofPart = (part: string) =>
-		cells
-			.flatMap((row, y) => [...row].flatMap((found, x) => (found === part ? [`M${x} ${y}h1v1h-1z`] : [])))
-			.join("");
-	return [
-		`<g class="kid" style="animation-delay:${turn * -0.35}s">`,
-		`<path d="${ofPart("m")}" fill="${paint.main}"/>`,
-		`<path d="${ofPart("d")}" fill="${paint.deep}"/>`,
-		`<path d="${ofPart("s")}" fill="${SCREEN}"/>`,
-		`<path d="M${eyes.left} ${eyes.y}h1v2h-1zM${eyes.right} ${eyes.y}h1v2h-1z" fill="${paint.light}"/>`,
-		"</g>",
-	].join("");
 }

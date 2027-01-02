@@ -212,6 +212,7 @@
 
 .creature > img {
 	display: block;
+	image-rendering: pixelated;
 }
 
 .details {

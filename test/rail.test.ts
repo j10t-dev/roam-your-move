@@ -200,7 +200,8 @@ describe("a workspace's row in the sidebar", () => {
 		for (const thread of threads) await startWork(world, thread, "Do it");
 		await openChat(at.open);
 
-		const kids = `(decodeURIComponent(getComputedStyle(${rowOf(at.place)}.parentElement, "::after").backgroundImage).match(/class="kid"/g) ?? []).length`;
+		// A child is 8 squares of 2 pixels, with 2 between it and the next.
+		const kids = `(() => { const { backgroundImage, backgroundSize } = getComputedStyle(${rowOf(at.place)}.parentElement, "::after"); return backgroundImage === "none" ? 0 : (parseFloat(backgroundSize) / 2 + 2) / 10; })()`;
 		await browser.wait(`${kids} === 2`);
 		// Awake, since something in it works.
 		assert.equal(await browser.evaluate(IS_ASLEEP(at.place)), false);
@@ -379,7 +380,7 @@ const rowOf = (id: string) => `document.querySelector('[data-coding-row="${id}"]
 const signOf = (id: string) => `${rowOf(id)}?.parentElement.querySelector("[data-coding-status]")`;
 const HEIGHT = (id: string) => `${rowOf(id)}.parentElement.getBoundingClientRect().height`;
 const HAS_CREATURE = (id: string) =>
-	`getComputedStyle(${rowOf(id)}?.parentElement ?? document.body, "::before").backgroundImage.startsWith('url("data:image/svg')`;
+	`getComputedStyle(${rowOf(id)}?.parentElement ?? document.body, "::before").backgroundImage.startsWith('url("data:image/')`;
 /** Its creature is there and faint. */
 const IS_ASLEEP = (id: string) =>
 	`decodeURIComponent(getComputedStyle(${rowOf(id)}?.parentElement ?? document.body, "::before").backgroundImage).includes('opacity=".5"')`;

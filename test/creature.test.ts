@@ -18,7 +18,7 @@ describe("a workspace's creature", () => {
 	});
 
 	it("GIVEN a chat at work WHEN nothing may move THEN what it does still looks different", () => {
-		const still = DOINGS.map((doing) => childSvg(DESIGNS[0]!, doing, false));
+		const still = DOINGS.map((doing) => childSvg(DESIGNS[0]!, doing));
 		// The light runs over the lines that writing lets grow: without movement these two are told by the words beside them.
 		const told = still.filter((_, at) => DOINGS[at] !== "reading");
 
@@ -72,6 +72,6 @@ describe("a workspace's creature", () => {
 	it("GIVEN a picture's address WHEN put into a style sheet between quotes THEN nothing in it ends the quotes", () => {
 		for (const looks of DESIGNS)
 			for (const url of [childUrl(looks, "writing", true), bodyUrl(looks, true)])
-				assert.match(url, /^data:image\/svg\+xml,[^"\\\n]+$/);
+				assert.ok(/^data:image\/(svg\+xml|png;base64),[^"\\\n]+$/.test(url), url.slice(0, 60));
 	});
 });

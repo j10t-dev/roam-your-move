@@ -2,6 +2,7 @@
 // same on both sides, so that they are told apart by outline, and a screen for a face.
 
 import { type Paint, paintOf } from "./creature-paint.ts";
+import type { Part } from "./moves.ts";
 
 /** One body. `rows`: `m` its colour, `d` the darker, `s` the screen, `.` nothing. */
 export type Body = {
@@ -13,6 +14,8 @@ export type Body = {
 	readonly fold: number;
 	/** Its children: 8 by 7. */
 	readonly small: Small;
+	/** What of it moves while it works; without one it only blinks. */
+	readonly part?: Part;
 };
 
 /** A body's child. `row` is drawn as one of `varied`, which is what it has of its own. */
@@ -22,6 +25,13 @@ export type Small = {
 	readonly eyes: { readonly y: number; readonly left: number; readonly right: number };
 	readonly row: number;
 	readonly varied: readonly string[];
+};
+
+/** A way along one line: out to `far` squares, `hold` steps there, and back. */
+const outAndBack = (far: number, hold: number, along: "x" | "y"): Part["way"] => {
+	const out = Array.from({ length: Math.abs(far) + 1 }, (_, n) => n * Math.sign(far));
+	const ways = [...out, ...Array.from({ length: hold }, () => far), ...out.slice(1, -1).reverse()];
+	return ways.map((n) => (along === "x" ? { x: n, y: 0 } : { x: 0, y: n }));
 };
 
 const body = (x: number, y: number, fold: number, small: Small, ...rows: string[]): Body => ({
@@ -211,140 +221,160 @@ export const DESIGNS: readonly Design[] = [
 		// A crane, which reaches over its head and holds a hook.
 		word: "workshop",
 		paint: paintOf(80, 0.2, 135),
-		body: body(
-			1,
-			5,
-			4,
-			small(
+		body: {
+			...body(
 				1,
-				3,
-				3,
-				3,
-				["sssss.dd", "sssss..d", "sssssddd"],
-				"..dddddd",
-				"..d....d",
-				"mmmmm..d",
-				"sssss.dd",
-				"sssss...",
-				"mmmmm...",
-				"dddddd..",
+				5,
+				4,
+				small(
+					1,
+					3,
+					3,
+					3,
+					["sssss.dd", "sssss..d", "sssssddd"],
+					"..dddddd",
+					"..d....d",
+					"mmmmm..d",
+					"sssss.dd",
+					"sssss...",
+					"mmmmm...",
+					"dddddd..",
+				),
+				".ddddddddddd",
+				"..d........d",
+				"mmmmmmmm...d",
+				"mmmmmmmm...d",
+				"ssssssss.ddd",
+				"ssssssss.d..",
+				"ssssssss.ddd",
+				"ssssssss....",
+				"mmmmmmmm....",
+				"mmmmmmmm....",
+				"dddddddddd..",
 			),
-			".ddddddddddd",
-			"..d........d",
-			"mmmmmmmm...d",
-			"mmmmmmmm...d",
-			"ssssssss.ddd",
-			"ssssssss.d..",
-			"ssssssss.ddd",
-			"ssssssss....",
-			"mmmmmmmm....",
-			"mmmmmmmm....",
-			"dddddddddd..",
-		),
+			// It lets its hook down.
+			part: {
+				has: ({ x, y }) => x > 8 && y > 0 && y < 7,
+				leaves: ({ x }) => x === 11,
+				way: outAndBack(3, 3, "y"),
+			},
+		},
 	},
 	{
 		// A printer, its head running along the top. In Prusa's orange and black, as light as black can be and still be seen.
 		word: "printing",
 		paint: { main: "#fa6831", deep: "#4b4b4f", light: "#ffffff" },
-		body: body(
-			3,
-			5,
-			4,
-			small(
-				2,
+		body: {
+			...body(
+				3,
 				5,
-				2,
-				1,
-				["d...mm.d", "dmm....d", "d..mm..d", "d....mmd"],
-				"dddddddd",
-				"d...mm.d",
-				"dssssssd",
-				"dssssssd",
-				"mmmmmmmm",
-				"mmmmmmmm",
-				"d......d",
+				4,
+				small(
+					2,
+					5,
+					2,
+					1,
+					["d...mm.d", "dmm....d", "d..mm..d", "d....mmd"],
+					"dddddddd",
+					"d...mm.d",
+					"dssssssd",
+					"dssssssd",
+					"mmmmmmmm",
+					"mmmmmmmm",
+					"d......d",
+				),
+				"dddddddddddd",
+				"d.....mmm..d",
+				"d......m...d",
+				"d..........d",
+				"dssssssssssd",
+				"dssssssssssd",
+				"dssssssssssd",
+				"dssssssssssd",
+				"mmmmmmmmmmmm",
+				"mmmmmmmmdmmm",
+				"dd........dd",
 			),
-			"dddddddddddd",
-			"d.....mmm..d",
-			"d......m...d",
-			"d..........d",
-			"dssssssssssd",
-			"dssssssssssd",
-			"dssssssssssd",
-			"dssssssssssd",
-			"mmmmmmmmmmmm",
-			"mmmmmmmmdmmm",
-			"dd........dd",
-		),
+			// Its head runs along the rail.
+			part: { has: ({ y }, colour) => colour === "m" && y < 3, way: outAndBack(-4, 2, "x") },
+		},
 	},
 	{
 		// A drop, in the red and white of Blood's own site.
 		word: "blood",
 		paint: { main: "#dc1f3a", deep: "#8a1024", light: "#ffffff" },
-		body: body(
-			3,
-			5,
-			4,
-			small(
-				2,
-				5,
+		body: {
+			...body(
 				3,
-				0,
-				["...mm...", "..mm....", "...m....", "...mm..m"],
-				"...mm...",
-				"..mmmm..",
-				".mmmmmm.",
-				"mssssssm",
-				"mssssssm",
-				"mmmmmmmm",
-				".mmmmdd.",
+				5,
+				4,
+				small(
+					2,
+					5,
+					3,
+					0,
+					["...mm...", "..mm....", "...m....", "...mm..m"],
+					"...mm...",
+					"..mmmm..",
+					".mmmmmm.",
+					"mssssssm",
+					"mssssssm",
+					"mmmmmmmm",
+					".mmmmdd.",
+				),
+				".....mm.....",
+				"....mmmm....",
+				"..mmmmmmmm..",
+				".mmmmmmmmmm.",
+				"mssssssssssm",
+				"mssssssssssm",
+				"mssssssssssm",
+				"mssssssssssm",
+				"mmmmmmmmmmmm",
+				".mmmmmmmmdd.",
+				"...mmmmdd...",
 			),
-			".....mm.....",
-			"....mmmm....",
-			"..mmmmmmmm..",
-			".mmmmmmmmmm.",
-			"mssssssssssm",
-			"mssssssssssm",
-			"mssssssssssm",
-			"mssssssssssm",
-			"mmmmmmmmmmmm",
-			".mmmmmmmmdd.",
-			"...mmmmdd...",
-		),
+			// Its tip wobbles.
+			part: { has: ({ y }) => y === 0, way: [...outAndBack(1, 0, "x"), ...outAndBack(-1, 0, "x")] },
+		},
 	},
 	{
 		// A mailbox on its post, the flag up.
 		word: "mail",
 		paint: paintOf(72, 0.16, 262),
-		body: body(
-			2,
-			5,
-			4,
-			small(
+		body: {
+			...body(
 				2,
 				5,
-				2,
-				0,
-				["......dd", "........", "....dddd"],
-				"......dd",
-				".mmmmmd.",
-				"mssssssm",
-				"mssssssm",
-				"mmmmmmmm",
-				"...dd...",
-				"...dd...",
+				4,
+				small(
+					2,
+					5,
+					2,
+					0,
+					["......dd", "........", "....dddd"],
+					"......dd",
+					".mmmmmd.",
+					"mssssssm",
+					"mssssssm",
+					"mmmmmmmm",
+					"...dd...",
+					"...dd...",
+				),
+				".........ddd",
+				".........ddd",
+				"..mmmmmmmd..",
+				".mmmmmmmmd..",
+				"mssssssssmm.",
+				"mssssssssmm.",
+				"mssssssssmm.",
+				"mssssssssmm.",
+				"mmmmmmmmmmm.",
+				".....dd.....",
+				".....dd.....",
 			),
-			".........ddd",
-			".........ddd",
-			"..mmmmmmmd..",
-			".mmmmmmmmd..",
-			"mssssssssmm.",
-			"mssssssssmm.",
-			"mssssssssmm.",
-			"mssssssssmm.",
-			"mmmmmmmmmmm.",
-			".....dd.....",
-			".....dd.....",
-		),
+			// Its flag goes down and up again.
+			part: { has: ({ x, y }) => x > 8 && y < 2, way: outAndBack(2, 2, "y") },
+		},
 	},
 ];

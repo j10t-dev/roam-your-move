@@ -3,7 +3,7 @@
 // sidebar is Roam's own again. A row stays one line with at most one sign at its end, and only a main chat's is higher.
 
 import type { SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { BODY_SIZE, bodyUrl, CREATURE_CELLS, DOTS_ROOM, dottedUrl, type Looks } from "./creature.ts";
+import { atWorkUrl, BODY_SIZE, bodyUrl, CREATURE_CELLS, DOTS_ROOM, type Looks } from "./creature.ts";
 import type { Kids } from "./kids.ts";
 
 /** A "!": yellow for the person's turn, red where something is broken. `words`: what it is read out as. */
@@ -59,7 +59,7 @@ function kidsRules(place: WorkspaceId, looks: Looks, kids: Kids): string {
 		`@media (width<48rem){${row} > [data-coding-row]{margin-block-start:${NAME_TOP + 2}px}${row} > [data-coding-fold]{margin-block-start:${NAME_TOP + 2}px}}`,
 		// Under the name: the row's own cell from there on is what its place is told from.
 		`${row}::after{content:${text(more)};position:absolute;grid-column:2/-1;inset-inline-start:${kids.away - BEFORE_NAME}px;inset-block-end:${FOOT - kids.below}px;box-sizing:border-box;block-size:${kids.height}px;padding-inline-start:${kids.width + (more === "" ? 0 : 4)}px;pointer-events:none;white-space:nowrap;font:var(--semantic-typography-ui-tertiary);line-height:${KID_TALL}px;color:var(--semantic-color-text-secondary);background:url("${kids.picture(false)}") left top/${kids.width}px ${kids.height}px no-repeat}`,
-		`@media (prefers-reduced-motion:no-preference){${row}::before{inline-size:${DOTS_ROOM.left + BODY_SIZE.width + DOTS_ROOM.right}px;block-size:${DOTS_ROOM.above + BODY_SIZE.height}px;margin-inline-end:-${DOTS_ROOM.right}px;background-image:url("${dottedUrl(looks, beside)}")}${row}::after{background-image:url("${kids.picture(true)}")}}`,
+		`@media (prefers-reduced-motion:no-preference){${row}::before{inline-size:${DOTS_ROOM.left + BODY_SIZE.width + DOTS_ROOM.right}px;block-size:${DOTS_ROOM.above + BODY_SIZE.height}px;margin-inline-end:-${DOTS_ROOM.right}px;image-rendering:pixelated;background-image:url("${atWorkUrl(looks, beside)}")}${row}::after{image-rendering:pixelated;background-image:url("${kids.picture(true)}")}}`,
 	].join("");
 }
 

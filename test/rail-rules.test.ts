@@ -43,7 +43,7 @@ describe("the sidebar's rules", () => {
 	it("GIVEN less motion is asked for WHEN read THEN the children's moving picture is only under the rule for those who don't", () => {
 		const [still, moving] = creatureRules(PLACE, ROW).split("@media (prefers-reduced-motion:no-preference)");
 
-		assert.deepEqual([still!.includes("keyframes"), moving!.includes("keyframes")], [false, true]);
+		assert.deepEqual([still!.includes("image/png"), moving!.includes("image/png")], [false, true]);
 	});
 
 	it("GIVEN rules WHEN read THEN none looks for what has something that has something, which browsers refuse", () => {
