@@ -1,3 +1,15 @@
+## [0.11.0]
+
+### Added
+
+- **Snooze:** put off what needs you, for 1 hour, for 3, until 18:00, tomorrow or Monday at 9:00. It stands under **Coming up**
+  until then and calls nowhere, also not with what its thread asks next. **Wake now** brings it back.
+- Other plugins can show a workspace's droid (`Droid` in `contract.web.ts`).
+
+### Changed
+
+- The number of a piece of work stands in the margin. While a thread is at it, its creature stands there instead.
+
 ## [0.10.1]
 
 ### Changed

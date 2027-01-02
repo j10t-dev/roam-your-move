@@ -324,8 +324,8 @@ describe("the work", () => {
 		await startWork(world, busy!, "Do it");
 		await openChat(at.coordinator);
 		await browser.click(CHIP);
-		await browser.wait(`${workRow("busy")}?.textContent.startsWith("1. BusyRunning")`);
-		await browser.wait(`${workRow("rests")}?.textContent === "2. RestsNext"`);
+		await browser.wait(`${workRow("busy")}?.textContent.startsWith("BusyRunning")`);
+		await browser.wait(`${workRow("rests")}?.textContent === "2RestsNext"`);
 		assert.equal(await browser.evaluate(`document.querySelectorAll("[data-your-move] [data-pose]").length`), 1);
 
 		const stands = "busy is being worked on, rests is nobody is on it, broken is failed";
@@ -396,10 +396,10 @@ describe("the work", () => {
 		await openChat(at.coordinator);
 		await browser.click(CHIP);
 
-		await titles(["1. Shelf", "2. Sign", "3. Till"]);
+		await titles(["Shelf", "Sign", "Till"]);
 		await browser.wait(`document.querySelector("[data-your-move-progress]")?.textContent === "1 of 4 done"`);
-		await browser.wait(`${workRow("shelf")}?.textContent.startsWith("1. ShelfRoom for booksRunning")`);
-		await browser.wait(`${workRow("sign")}?.textContent === "2. SignPeople find the shopNext"`);
+		await browser.wait(`${workRow("shelf")}?.textContent.startsWith("ShelfRoom for booksRunning")`);
+		await browser.wait(`${workRow("sign")}?.textContent === "2SignPeople find the shopNext"`);
 		assert.deepEqual(
 			await browser.evaluate(
 				`[...document.querySelectorAll("[data-your-move] [data-pose]")].map((e) => e.dataset.pose)`,
@@ -427,7 +427,7 @@ describe("the work", () => {
 		await browser.click(CHIP);
 
 		await browser.wait(`${workRow("tabs")}?.textContent.startsWith("!Tabs openOpen a tab.")`);
-		await browser.wait(`${workRow("strip")}?.textContent === "1. Tab stripNext"`);
+		await browser.wait(`${workRow("strip")}?.textContent === "1Tab stripNext"`);
 		assert.equal(await browser.evaluate(`document.querySelectorAll("[data-your-move] [data-pose]").length`), 0);
 	});
 
@@ -520,7 +520,7 @@ describe("the work", () => {
 		await say(world, at.done, "Do it", "I asked.");
 		await openChat(at.coordinator);
 		await browser.click(CHIP);
-		await titles(Array.from({ length: 30 }, (_, n) => `${n + 1}. Work ${n + 1}`));
+		await titles(Array.from({ length: 30 }, (_, n) => `Work ${n + 1}`));
 		const back = `document.querySelector("[data-your-move-back]")`;
 		assert.equal(await browser.evaluate(`${back} === null`), true);
 
@@ -559,9 +559,62 @@ describe("the work", () => {
 
 		await summary("Nothing needs you");
 		await browser.wait(
-			`document.querySelector('[data-your-move-part="going"] [data-your-move-work="ring"]')?.textContent.startsWith("1. Ring1.6 mm, as you choseRunning")`,
+			`document.querySelector('[data-your-move-part="going"] [data-your-move-work="ring"]')?.textContent.startsWith("Ring1.6 mm, as you choseRunning")`,
 		);
 		assert.equal(await browser.evaluate(`document.querySelectorAll('[data-your-move-row="${at.done}"]').length`), 1);
+	});
+
+	it("GIVEN work that needs the person WHEN they snooze it until tomorrow THEN it is quiet, whatever its chat asks or says, and one press brings it back", async () => {
+		const readies = callAnswer("codemode", {
+			code: [
+				"const before = (await tools.j10t__your_move__list__look({}))[0];",
+				"await tools.j10t__your_move__list__ready({ question: before.questions[0] });",
+				"await tools.pi__things__workspace__ask({ question: 'Which lid?', choices: ['Flat', 'Round'] });",
+				"const { now, snoozedUntil } = (await tools.j10t__your_move__list__look({}))[0];",
+				"return 'It is ' + now + ' ' + (snoozedUntil > Date.now());",
+			].join("\n"),
+		});
+		const at = await workshop(world, [], [asking("Which base?"), "I asked.", readies, "I asked again."]);
+		const list = await addYourMove(world, at.place);
+		await withWork(world, { place: at.place, list }, async (plan, ctx) => {
+			await plan.change({ id: "tablets", title: "Tablets", chats: [at.done] }, ctx);
+		});
+		await say(world, at.done, "Do it", "I asked.");
+		await openChat(at.coordinator);
+		await number(1);
+		await browser.click(CHIP);
+
+		await browser.click(`${row(at.done)} [data-your-move-snooze]`);
+		await browser.click("[data-your-move-snooze-time=tomorrow]");
+
+		await summary("Nothing needs you");
+		await number(0);
+		const quiet = `document.querySelector('[data-your-move-part="coming"] [data-your-move-work="tablets"]')`;
+		await browser.wait(`${quiet}?.textContent === "TabletsSnoozed until tomorrow 09:00Wake now"`);
+		await say(world, at.done, "Go on", "It is snoozed true");
+		await number(0);
+		assert.equal(await browser.evaluate(`document.querySelectorAll('[data-your-move-work="tablets"]').length`), 1);
+
+		await browser.click("[data-your-move-wake]");
+
+		await number(2);
+		assert.equal(await mark(at.done), "!");
+	});
+
+	it("GIVEN a failed thread, on a phone WHEN the person snoozes it THEN it is quiet and says until when", async () => {
+		await browser.size(PHONE);
+		const at = await workshop(world, [], "fails");
+		await addYourMove(world, at.place);
+		await say(world, at.done, "Do it", "no_model");
+		await openChat(at.coordinator);
+		await number(1);
+		await browser.click(CHIP);
+
+		await browser.click(`${row(at.done)} [data-your-move-snooze]`);
+		await browser.click("[data-your-move-snooze-time=hour]");
+
+		await number(0);
+		await browser.wait(`${SAID(at.done)}.startsWith("Choose a shelf|Snoozed until ")`);
 	});
 
 	it("GIVEN a thread that Coordinator has a line of WHEN the list opens THEN its work shows its note, and no line of a chat's is there", async () => {
@@ -580,7 +633,7 @@ describe("the work", () => {
 		await browser.click(CHIP);
 
 		await browser.click(FINISHED_FOLD);
-		await browser.wait(`${SAID(at.done)} === "1. The shelf|Turns without a squeak."`);
+		await browser.wait(`${SAID(at.done)} === "The shelf|Turns without a squeak."`);
 		await browser.wait(`${SAID(at.open)} === "Write the notes|At rest"`);
 	});
 
@@ -638,25 +691,25 @@ describe("the work", () => {
 		await browser.click("[data-your-move-add]");
 		await browser.call("Input.insertText", { text: "Buy screws" });
 		await enter();
-		await titles(["1. Saw the boards", "2. Paint them", "3. Buy screws"]);
-		await press("3. Buy screwsNext");
+		await titles(["Saw the boards", "Paint them", "Buy screws"]);
+		await press("3Buy screwsNext");
 		await press("Move up");
-		await titles(["1. Saw the boards", "2. Buy screws", "3. Paint them"]);
+		await titles(["Saw the boards", "Buy screws", "Paint them"]);
 		await press("Move up");
-		await titles(["1. Buy screws", "2. Saw the boards", "3. Paint them"]);
+		await titles(["Buy screws", "Saw the boards", "Paint them"]);
 		await press("Move down");
-		await titles(["1. Saw the boards", "2. Buy screws", "3. Paint them"]);
+		await titles(["Saw the boards", "Buy screws", "Paint them"]);
 
-		await press("2. Buy screwsNext");
+		await press("2Buy screwsNext");
 		await browser.click(`[data-your-move-work="b"] button`);
 		await browser.wait(`document.querySelector('[data-your-move-details="b"]')?.textContent.includes("Green.")`);
 		await press("Edit");
 		await browser.click(`[data-your-move-edit="b"] input`);
 		await browser.call("Input.insertText", { text: " twice" });
 		await enter();
-		await titles(["1. Saw the boards", "2. Buy screws", "3. Paint them twice"]);
+		await titles(["Saw the boards", "Buy screws", "Paint them twice"]);
 		await press("Put off");
-		await titles(["1. Saw the boards", "2. Buy screws"]);
+		await titles(["Saw the boards", "Buy screws"]);
 
 		await withWork(world, { place: at.place, list }, async (plan, ctx) => {
 			assert.deepEqual(

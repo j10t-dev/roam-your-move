@@ -2,12 +2,13 @@
 // sidebar, and the kind's words.
 
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { type RouteShape, TaskAltIcon, thingPage } from "@earendil-works/pi-roam/v1/web";
+import { Components, componentOf, type RouteShape, TaskAltIcon, thingPage } from "@earendil-works/pi-roam/v1/web";
 import { CodingRailActions, CodingRailSections } from "@earendil-works/pi-roam/v1/web/coding";
 import { SessionParts, sidePart } from "@earendil-works/pi-roam/v1/web/transcript";
 import { YourMoveChip } from "./chip.tsx";
 import { YourMoveKind, YourMoveView } from "./contract.ts";
-import { YourMovePane } from "./contract.web.ts";
+import { Droid, YourMovePane } from "./contract.web.ts";
+import { WorkspaceDroid } from "./droid.tsx";
 import { YourMoveList, YourMovePage } from "./list.tsx";
 import { messages } from "./messages.ts";
 import { yourMovePlugin } from "./plugin.ts";
@@ -34,6 +35,7 @@ export default defineFacet((_host, self) => {
 		{ slot: "body", part: yourMovePlugin.id("creatures"), order: 99, component: RailSigns },
 	]);
 	self.contribute(CodingRailActions, MENU_ITEMS);
+	self.contribute(Components, [componentOf(Droid, WorkspaceDroid)]);
 	self.contribute(SessionParts, [
 		sidePart({
 			token: YourMovePane,

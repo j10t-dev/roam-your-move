@@ -1,5 +1,5 @@
-// The list's lines. Before the name stands one of three things: "!" where it is the reader's turn, a creature where a chat
-// is at work, or nothing. At the end stands how it is going.
+// The list's lines. Before the name stands one thing: "!" where it is the reader's turn, a creature where a chat is
+// at work, else the number of work that has a place in the order. At the end stands how it is going.
 
 import { Button } from "@earendil-works/elanor-react";
 import type { EpochMs, SessionId } from "@earendil-works/pi-roam/v1";
@@ -17,7 +17,9 @@ import type { Thread } from "./threads.ts";
  * that, drawn as its workspace's creature, whose `looks` they are. */
 export type Mark =
 	| { readonly kind: "calls" }
-	| { readonly kind: "working"; readonly looks: Looks; readonly doing: Doing };
+	| { readonly kind: "working"; readonly looks: Looks; readonly doing: Doing }
+	/** Its place in the order of the work. */
+	| { readonly kind: "place"; readonly place: number };
 
 /** How it is going, and since when. */
 export type Going = { readonly words?: string | undefined; readonly since?: EpochMs };
@@ -53,8 +55,9 @@ export function Row({
 	const links = useLinks();
 	const inside = (
 		<>
-			<span aria-hidden="true" className={styles.mark} data-your-move-mark="">
+			<span aria-hidden={mark?.kind === "place" ? undefined : "true"} className={styles.mark} data-your-move-mark="">
 				{mark?.kind === "calls" ? <b>!</b> : null}
+				{mark?.kind === "place" ? <i>{mark.place}</i> : null}
 				{mark?.kind === "working" ? <CreaturePicture doing={mark.doing} looks={mark.looks} /> : null}
 			</span>
 			<span className={styles.words}>
@@ -104,6 +107,7 @@ export function ThreadRow({
 	since,
 	settle,
 	settling,
+	end,
 }: {
 	readonly thread: Thread;
 	readonly name?: string | undefined;
@@ -111,16 +115,20 @@ export function ThreadRow({
 	readonly mark?: Mark;
 	/** What it is doing. */
 	readonly words?: string;
-	readonly since: EpochMs;
+	readonly since: EpochMs | undefined;
 	readonly settle: (() => void) | undefined;
 	/** Whether one is being settled now: a press would be lost. */
 	readonly settling: boolean;
+	/** What stands at its end where it can't be settled. */
+	readonly end?: ReactNode;
 }) {
 	const { t } = useMessages(messages);
 	return (
 		<Row
 			end={
-				settle && (
+				settle === undefined ? (
+					end
+				) : (
 					<Button
 						aria-label={t("settleThread", name)}
 						density="compact"
@@ -132,7 +140,7 @@ export function ThreadRow({
 					</Button>
 				)
 			}
-			going={{ words, since }}
+			going={since === undefined ? undefined : { words, since }}
 			line={line}
 			mark={mark}
 			name={name}

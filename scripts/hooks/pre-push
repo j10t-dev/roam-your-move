@@ -5,5 +5,10 @@ if [ -n "$(git status --porcelain)" ]; then
 	echo "pre-push: commit or put aside your changes first, so that what is tested is what is pushed." >&2
 	exit 1
 fi
+git fetch -q
+if ! git merge-base --is-ancestor origin/main HEAD; then
+	echo "pre-push: main has moved on: rebase onto origin/main first. The tests would run for nothing." >&2
+	exit 1
+fi
 npm run check
 npm test

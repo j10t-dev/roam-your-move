@@ -15,8 +15,9 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { RequestOutcomeOf } from "@earendil-works/pi-roam/v1/server";
 import { TRIES_AT_ONCE } from "./board.ts";
-import type { Later, Work, WorkNow, YourMoveId } from "./contract.ts";
+import type { Later, Snooze, Work, WorkNow, YourMoveId } from "./contract.ts";
 import { isComing } from "./later.ts";
+import { snoozeFor } from "./snooze.ts";
 
 /** What a chat does, as far as its workspace's list says. */
 export type ChatState = "failed" | "working" | "resting";
@@ -70,7 +71,13 @@ export async function lookAt(
 		work,
 		later,
 		tries,
-	}: { readonly work: readonly Work[]; readonly later: readonly Later[]; readonly tries: readonly RequestId[] },
+		snoozes,
+	}: {
+		readonly work: readonly Work[];
+		readonly later: readonly Later[];
+		readonly tries: readonly RequestId[];
+		readonly snoozes: readonly Snooze[];
+	},
 	root: Ctx<PiRoamPrincipal>,
 ): Promise<WorkNow[]> {
 	const now = epochNow();
@@ -80,7 +87,13 @@ export async function lookAt(
 	return Promise.all(
 		work.map(async (one) => {
 			const asks = asksOf(await openOf(one.questions, root), { coming, tries: openTries });
-			return { ...one, now: nowOf(one, { asks, stateOf: (chat) => states.get(chat) }) };
+			const stands = nowOf(one, { asks, stateOf: (chat) => states.get(chat) });
+			const snooze = [undefined, ...one.chats]
+				.map((session) => snoozeFor({ work: one, session }, { snoozes, work }, now))
+				.find((found) => found !== undefined);
+			if (snooze === undefined) return { ...one, now: stands };
+			const isQuiet = asks !== undefined || stands === "failed";
+			return { ...one, now: isQuiet ? "snoozed" : stands, snoozedUntil: snooze.until };
 		}),
 	);
 }

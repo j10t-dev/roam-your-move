@@ -27,6 +27,9 @@ and a picture.
 - **Coming up:** questions you can't act on yet, as something has to happen first: "About 23:00, when Plate F is printed". They
   have no "!" and aren't counted. At that time, or as soon as the agent says that it is so, they need you like any other. If
   the agent said nothing by then, the line begins with "If Plate F is printed".
+- **Snooze,** the clock at the end of a row that needs you: for 1 hour, for 3, until 18:00, tomorrow or Monday at 9:00. Nothing of that piece
+  of work calls you until then, also not what its thread asks next, and no agent can change that. It stands under **Coming up**,
+  where a press still opens it and **Wake now** brings it back.
 - **Build order:** the work that is open or waits for something, numbered, with how much of all work is done. Each piece shows
   the first line of its note, which says what it is for, and at the end what its thread is doing and for how long, or "Next".
   Press one to read its note, move it, change it or put it off.

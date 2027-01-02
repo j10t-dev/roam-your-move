@@ -43,8 +43,8 @@ export function WorkRow({ work, place, said, at, above, below, names, plan }: Wo
 			<Row
 				going={place === undefined ? undefined : going}
 				line={said === undefined ? line : t("said", said)}
-				mark={at?.mark}
-				name={place === undefined ? work.title : `${place}. ${work.title}`}
+				mark={at?.mark ?? (place === undefined ? undefined : { kind: "place", place })}
+				name={work.title}
 				onOpen={() => setOpen(!open)}
 				open={open}
 				session={at?.thread.session ?? work.chats[0]}

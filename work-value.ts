@@ -1,5 +1,5 @@
 import { arr } from "@earendil-works/pi-roam/v1";
-import { Later, Question, Said, Work, YourMoveKind } from "./contract.ts";
+import { Later, Question, Said, Snooze, Work, YourMoveKind } from "./contract.ts";
 import { yourMovePlugin } from "./plugin.ts";
 
 /** A list's work as stored, in its order. */
@@ -21,3 +21,10 @@ export const TriesValue = yourMovePlugin.thingValue(YourMoveKind, "tries", {
 
 /** What the person answered last about the work of a list. */
 export const SaidValue = yourMovePlugin.thingValue(YourMoveKind, "said", { version: 1, schema: arr(Said), empty: [] });
+
+/** What the person put off on a list. */
+export const SnoozesValue = yourMovePlugin.thingValue(YourMoveKind, "snoozes", {
+	version: 1,
+	schema: arr(Snooze),
+	empty: [],
+});

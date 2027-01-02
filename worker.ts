@@ -106,7 +106,7 @@ function lookTool(list: HeldThing<typeof YourMoveKind>) {
 		description:
 			"Answers all work here in its order, done work among it. `now` is how each stands, read from its chats and its " +
 			"question: nobody has to keep it. Where it is `asked later`, the list holds the question back: don't say that it " +
-			"waits for them. `standing` is what was decided about it.",
+			"waits for them. Nor where it is `snoozed`: they put it off themselves, until `snoozedUntil`. `standing` is what was decided about it.",
 		parameters: obj({}),
 		structuredOutputSchema: arr(WorkNow),
 		replay: "safe",

@@ -3,15 +3,16 @@
 // roam-test: keeps no state (the work is a stored value of its thing, a mark is its person's and its session's, and what a
 // chat is doing belongs to that chat)
 
-import { defineFacet, epochNow, invalid } from "@earendil-works/pi-roam/v1";
+import { defineFacet, epochNow, forbidden, invalid } from "@earendil-works/pi-roam/v1";
 import { ServerRuntime, serveMarks, serveSelections, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { Answers, serveAnswers } from "./answers.ts";
 import { SettledAsFailed, YourMoveKind, YourMoveLists } from "./contract.ts";
 import { Doings, serveDoings } from "./doings.ts";
 import { withLater, withoutLater } from "./later.ts";
+import { withoutSnooze, withSnooze } from "./snooze.ts";
 import { withChange, withoutWork, withQuestion } from "./work-list.ts";
 import { isOpen, lookAt } from "./work-now.ts";
-import { LaterValue, SaidValue, TriesValue, WorkValue } from "./work-value.ts";
+import { LaterValue, SaidValue, SnoozesValue, TriesValue, WorkValue } from "./work-value.ts";
 
 export default defineFacet((host) => {
 	serveMarks(host, [SettledAsFailed]);
@@ -19,12 +20,13 @@ export default defineFacet((host) => {
 	serveAnswers(host);
 	serveDoings(host);
 	thingServer(host, YourMoveKind, {
-		values: [WorkValue, LaterValue, TriesValue, SaidValue],
+		values: [WorkValue, LaterValue, TriesValue, SaidValue, SnoozesValue],
 		implement: ({ thing, caller, self }) => {
 			const work = WorkValue.at(self, thing);
 			const later = LaterValue.at(self, thing);
 			const tries = TriesValue.at(self, thing);
 			const said = SaidValue.at(self, thing);
+			const snoozes = SnoozesValue.at(self, thing);
 			const seen = self.get(Doings, { list: thing });
 			const runtime = self.registry(ServerRuntime);
 			self.get(Answers, { list: thing });
@@ -33,6 +35,7 @@ export default defineFacet((host) => {
 				work: () => work.value,
 				later: () => later.value,
 				said: () => said.value,
+				snoozes: () => snoozes.value,
 				doings: () => seen.doings,
 				change: (change, ctx) => work.update((now) => withChange(now, change, { by, at: epochNow() }), ctx),
 				remove: ({ id }, ctx) => work.update((now) => withoutWork(now, id), ctx),
@@ -46,6 +49,14 @@ export default defineFacet((host) => {
 					return later.update((now) => withLater(now, one, epochNow()), ctx);
 				},
 				ready: ({ question }, ctx) => later.update((now) => withoutLater(now, question), ctx),
+				snooze: async (one, ctx) => {
+					ofPerson(caller);
+					return snoozes.update((now) => withSnooze(now, one, epochNow()), ctx);
+				},
+				wake: async ({ of }, ctx) => {
+					ofPerson(caller);
+					return snoozes.update((now) => withoutSnooze(now, of), ctx);
+				},
 				noteDoing: async ({ doing }, ctx) => {
 					if (caller.kind === "agent") await seen.note({ session: caller.session, doing }, ctx);
 					return null;
@@ -55,7 +66,12 @@ export default defineFacet((host) => {
 						(root) =>
 							lookAt(
 								thing,
-								{ work: work.value.value, later: later.value.value, tries: tries.value.value },
+								{
+									work: work.value.value,
+									later: later.value.value,
+									tries: tries.value.value,
+									snoozes: snoozes.value.value,
+								},
 								root,
 							),
 						ctx,
@@ -64,3 +80,8 @@ export default defineFacet((host) => {
 		},
 	});
 });
+
+/** Refuses an agent: what the person puts off, none of them may wake or silence. */
+function ofPerson({ kind }: { readonly kind: string }): void {
+	if (kind !== "person") throw forbidden("your move: only the person snoozes, and only they wake it early");
+}

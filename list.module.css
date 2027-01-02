@@ -179,6 +179,14 @@
 	block-size: 28px;
 }
 
+.mark > i {
+	inline-size: 26px;
+	color: var(--semantic-color-text-secondary);
+	font-style: normal;
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+}
+
 .mark > b {
 	inline-size: 26px;
 	color: var(--semantic-color-text-warning);

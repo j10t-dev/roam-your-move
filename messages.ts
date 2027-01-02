@@ -2,6 +2,7 @@
 
 import { formatTime } from "@earendil-works/pi-roam/v1";
 import { yourMovePlugin } from "./plugin.ts";
+import type { SnoozeTime } from "./snooze.ts";
 
 const CLOCK: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
 const CLOCK_ON_DAY: Intl.DateTimeFormatOptions = { ...CLOCK, weekday: "short", day: "numeric", month: "short" };
@@ -11,9 +12,22 @@ const CHOICE_MAX = 40;
 
 /** The time of day, with its day where that isn't today. */
 function clockOf(at: number): string {
-	const isToday = new Date(at).toDateString() === new Date().toDateString();
-	return formatTime(at, isToday ? CLOCK : CLOCK_ON_DAY);
+	const isDay = (days: number) => {
+		const day = new Date();
+		day.setDate(day.getDate() + days);
+		return new Date(at).toDateString() === day.toDateString();
+	};
+	if (isDay(1)) return `tomorrow ${formatTime(at, CLOCK)}`;
+	return formatTime(at, isDay(0) ? CLOCK : CLOCK_ON_DAY);
 }
+
+const SNOOZE_TIMES: Readonly<Record<SnoozeTime["name"], (at: number) => string>> = {
+	hour: () => "1 hour",
+	hours: () => "3 hours",
+	evening: (at) => `Today ${formatTime(at, CLOCK)}`,
+	tomorrow: (at) => `Tomorrow ${formatTime(at, CLOCK)}`,
+	monday: (at) => `Monday ${formatTime(at, CLOCK)}`,
+};
 
 export const messages = yourMovePlugin.messages({
 	en: {
@@ -25,6 +39,12 @@ export const messages = yourMovePlugin.messages({
 		nothing: "Nothing needs you",
 		backToNeeds: "Show what needs you",
 		comingUp: "Coming up",
+		snooze: "Snooze",
+		snoozeNamed: (name: string) => `Snooze ${name}`,
+		snoozeTime: ({ name, at }: SnoozeTime) => SNOOZE_TIMES[name](at),
+		snoozedUntil: (at: number) => `Snoozed until ${clockOf(at)}`,
+		wake: "Wake now",
+		wakeNamed: (name: string) => `Wake ${name} now`,
 		comingLine: (at: number, until: string) => `About ${clockOf(at)}, when ${until}`,
 		unconfirmed: (until: string, need: string) => `If ${until}: ${need}`,
 		unconfirmedOpen: (until: string) => `If ${until}`,

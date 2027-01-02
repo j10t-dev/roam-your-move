@@ -2,8 +2,10 @@
 // `partsOf` makes of the chats and the questions. A piece of work takes its chats' place, under the name the person uses.
 // Every chat that isn't settled and every piece of work is somewhere, so none can be missed.
 
-import type { Later, Said, Work } from "./contract.ts";
+import type { EpochMs } from "@earendil-works/pi-roam/v1";
+import type { Later, Said, Snooze, SnoozeOf, Work } from "./contract.ts";
 import { isComing } from "./later.ts";
+import { keyOf, snoozeFor } from "./snooze.ts";
 import { type Asked, type Parts, partsOf, type Thread } from "./threads.ts";
 
 /** A question, and the work it is about. */
@@ -14,8 +16,16 @@ export type AskedAbout = {
 	readonly later: Later | undefined;
 };
 
-/** A question the person can't act on yet. */
-export type Coming = AskedAbout & { readonly later: Later };
+/** What doesn't call the person yet: a question that waits for something, or what they put off themselves. */
+export type Coming = {
+	readonly at: EpochMs;
+	readonly work: Work | undefined;
+	/** The question that waited longest; `undefined`: its chat failed. */
+	readonly asked: AskedAbout | undefined;
+	readonly thread: Thread | undefined;
+	/** What has to be so first, or the snooze. */
+	readonly until: string | SnoozeOf;
+};
 
 /** A chat that needs the person, and the work it does. */
 export type Trouble = { readonly thread: Thread; readonly work: Work | undefined };
@@ -67,11 +77,12 @@ export type BoardFacts = {
 	readonly asked: readonly Asked[];
 	readonly work: readonly Work[];
 	readonly later: readonly Later[];
+	readonly snoozes: readonly Snooze[];
 	readonly said: readonly Said[];
 };
 
 /** The board at `now`. */
-export function boardOf({ threads, asked, work, later, said }: BoardFacts, now: number): Board {
+export function boardOf({ threads, asked, work, later, snoozes, said }: BoardFacts, now: number): Board {
 	const toDo = work.filter(({ standing }) => standing.kind !== "done");
 	const toDoIn = (chat: Thread["session"] | undefined) =>
 		toDo.filter(({ chats }) => chats.some((one) => one === chat));
@@ -86,14 +97,21 @@ export function boardOf({ threads, asked, work, later, said }: BoardFacts, now: 
 		work: work.find(({ questions }) => questions.includes(one.request)) ?? onlyWorkOf(one.session),
 		later: later.find(({ question }) => question === one.request),
 	});
-	const coming = asked
-		.map(about)
-		.filter((one): one is Coming => one.later !== undefined && isComing(one.later, now))
-		.sort((a, b) => a.later.at - b.later.at);
-	const isForLater = new Set(coming.map((one) => one.asked));
+	const isSnoozed = ({ thread, work: of, asked: one }: Partial<Coming>) =>
+		snoozeFor(
+			{ work: of, session: one?.asked.session ?? thread?.session, request: one?.asked.request },
+			{ snoozes, work },
+			now,
+		);
+	const all = asked.map(about).sort((a, b) => a.asked.at - b.asked.at);
+	const snoozedAsks = all.filter((one) => isSnoozed({ work: one.work, asked: one }) !== undefined);
+	const forLater = all.filter(
+		(one) => one.later !== undefined && isComing(one.later, now) && !snoozedAsks.includes(one),
+	);
+	const isQuiet = new Set([...snoozedAsks, ...forLater].map((one) => one.asked));
 	const parts: Parts = partsOf(
 		threads,
-		asked.filter((one) => !isForLater.has(one)),
+		asked.filter((one) => !isQuiet.has(one)),
 		now,
 	);
 	const questions = parts.asked.map(about);
@@ -101,12 +119,34 @@ export function boardOf({ threads, asked, work, later, said }: BoardFacts, now: 
 	const held = questions.filter(({ asked: { text } }) => isTry(text)).slice(TRIES_AT_ONCE);
 	const asks = besideTheirWork(questions.filter((one) => !held.includes(one)));
 	const troubled = (list: readonly Thread[]) => list.map((thread) => ({ thread, work: onlyWorkOf(thread.session) }));
-	const failed = troubled(parts.failed);
-	const long = troubled(parts.long);
+	const isHeard = (one: Trouble) => isSnoozed(one) === undefined;
+	const failed = troubled(parts.failed).filter(isHeard);
+	const long = troubled(parts.long).filter(isHeard);
+	const snoozedLong = parts.long.filter((thread) => !long.some((one) => one.thread === thread));
+	const snoozedFailed = troubled(parts.failed).filter((one) => !isHeard(one));
+	// One row for each snooze, however much of it waits.
+	const snoozed = new Map<string, Coming>();
+	for (const one of [
+		...snoozedAsks.map((asks) => ({ work: asks.work, asked: asks, thread: undefined })),
+		...snoozedFailed.map((one) => ({ ...one, asked: undefined })),
+	]) {
+		const { of, until } = isSnoozed(one)!;
+		if (!snoozed.has(keyOf(of))) snoozed.set(keyOf(of), { ...one, at: until, until: of });
+	}
+	const coming: readonly Coming[] = [
+		...snoozed.values(),
+		...forLater.map((one) => ({
+			at: one.later!.at,
+			work: one.work,
+			asked: one,
+			thread: undefined,
+			until: one.later!.until,
+		})),
+	].sort((a, b) => a.at - b.at);
 
 	const above = new Set([...asks, ...coming, ...held, ...failed, ...long].map((one) => one.work));
 	const below = toDo.filter((one) => !above.has(one));
-	const atWork = new Map(parts.working.map((thread) => [thread.session, thread]));
+	const atWork = new Map([...parts.working, ...snoozedLong].map((thread) => [thread.session, thread]));
 	const going = below
 		.map((one) => {
 			const thread = one.chats.map((chat) => atWork.get(chat)).find((found) => found !== undefined);
@@ -124,7 +164,10 @@ export function boardOf({ threads, asked, work, later, said }: BoardFacts, now: 
 	const isGoing = new Set(going.map((one) => one.work));
 	const shownAtWork = new Set(going.map(({ thread }) => thread));
 	// A row of work names its chats; a question's or a failure's names only the one it is from.
-	const named = new Set([...below.flatMap(({ chats }) => chats), ...coming.map((one) => one.asked.session)]);
+	const named = new Set([
+		...below.flatMap(({ chats }) => chats),
+		...coming.map((one) => one.asked?.asked.session ?? one.thread?.session),
+	]);
 	return {
 		asked: asks,
 		coming,
@@ -132,7 +175,7 @@ export function boardOf({ threads, asked, work, later, said }: BoardFacts, now: 
 		failed,
 		long,
 		going,
-		others: parts.working.filter((thread) => !shownAtWork.has(thread)),
+		others: [...parts.working, ...snoozedLong].filter((thread) => !shownAtWork.has(thread)),
 		inUse: below.filter((one) => one.standing.kind === "in-use" && !isGoing.has(one)),
 		onHold: below.filter(({ standing }) => standing.kind === "parked"),
 		finished: parts.finished.filter(({ session }) => !named.has(session)),

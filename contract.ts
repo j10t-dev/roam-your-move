@@ -89,6 +89,19 @@ export const Later = obj({
 /** See `Later`. */
 export type Later = Static<typeof Later>;
 
+/** What a snooze is of. */
+export const SnoozeOf = union([
+	obj({ kind: lit("work"), id: WorkId }),
+	obj({ kind: lit("chat"), session: SessionId }),
+	obj({ kind: lit("question"), question: Question }),
+]);
+/** See `SnoozeOf`. */
+export type SnoozeOf = Static<typeof SnoozeOf>;
+/** What the person put off themselves: nothing of it calls them before `until`. */
+export const Snooze = obj({ of: SnoozeOf, until: EpochMs });
+/** See `Snooze`. */
+export type Snooze = Static<typeof Snooze>;
+
 /** What the person answered last about a piece of work: the first line of it. */
 export const Said = obj({ work: WorkId, words: str({ max: 200 }), at: EpochMs });
 /** See `Said`. */
@@ -118,9 +131,12 @@ export type WorkChange = Static<typeof WorkChange>;
 /** A piece of work with how it stands now, as agents read it. */
 export const WorkNow = obj({
 	...workFields,
+	/** Until when the person has put it off. */
+	snoozedUntil: opt(EpochMs),
 	now: oneOf(
 		"your turn",
 		"asked later",
+		"snoozed",
 		"coming up",
 		"failed",
 		"being worked on",
@@ -139,9 +155,9 @@ export const YourMoveView = yourMovePlugin.view("page");
 
 /** Your move in a place. open-tabs knows the kind by this name: tell it before it is renamed. */
 export const YourMoveKind = yourMovePlugin.thing("list", {
-	// Version 1 held nothing, 2 no doings, 3 no questions for later, 4 no time of a doing, 5 no answers. Nothing but this plugin holds the kind, so none is
+	// Version 1 held nothing, 2 no doings, 3 no questions for later, 4 no time of a doing, 5 no answers, 6 no snoozes. Nothing but this plugin holds the kind, so none is
 	// served to older holders.
-	version: 6,
+	version: 7,
 	// One in a place. It is beside the chats below that place, so a chat itself can't have one.
 	override: true,
 	appliesOnlyBelow: true,
@@ -151,6 +167,8 @@ export const YourMoveKind = yourMovePlugin.thing("list", {
 		work: arr(Work),
 		/** Which questions the person can't act on yet. */
 		later: arr(Later),
+		/** What the person put off; some may be over. */
+		snoozes: arr(Snooze),
 		/** What the person answered last about each piece of work. */
 		said: arr(Said),
 		/** What the chats beside it were last seen doing, and when. */
@@ -170,16 +188,24 @@ export const YourMoveKind = yourMovePlugin.thing("list", {
 		putOff: method(Later),
 		/** Says that `question` can be acted on now. */
 		ready: method(obj({ question: Question })),
+		/** Puts off what calls the person. Theirs alone: no agent does. */
+		snooze: method(Snooze),
+		/** Ends a snooze. Theirs alone. */
+		wake: method(obj({ of: SnoozeOf })),
 		/** Notes that the agent that calls it took a step, and what it is doing. */
 		noteDoing: method(obj({ doing: oneOf(...DOINGS) })),
 		/** All work with how it stands now. */
 		look: method(obj({}), arr(WorkNow)),
 	},
 	ticks: {
-		read: { label: messages.message("tickRead"), gives: ["work", "later", "said", "doings"], atLeast: viewer },
+		read: {
+			label: messages.message("tickRead"),
+			gives: ["work", "later", "snoozes", "said", "doings"],
+			atLeast: viewer,
+		},
 		plan: {
 			label: messages.message("tickPlan"),
-			gives: ["read", "change", "remove", "asked", "putOff", "ready", "noteDoing", "look"],
+			gives: ["read", "change", "remove", "asked", "putOff", "ready", "snooze", "wake", "noteDoing", "look"],
 			atLeast: participant,
 		},
 	},

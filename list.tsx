@@ -6,13 +6,15 @@ import type { RequestId } from "@earendil-works/pi-roam/v1";
 import { ErrorLine, NotAvailable, type ThingViewProps, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { Fragment, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
-import { type AskedAbout, needOf, needsYou, type Trouble } from "./board.ts";
-import type { YourMoveKind } from "./contract.ts";
+import { type AskedAbout, type Coming, needOf, needsYou, type Trouble } from "./board.ts";
+import type { SnoozeOf, YourMoveKind } from "./contract.ts";
 import styles from "./list.module.css";
 import { messages } from "./messages.ts";
 import { OpenQuestion } from "./open-question.tsx";
 import type { Place } from "./place.ts";
 import { type Mark, Row, ThreadRow } from "./rows.tsx";
+import { type Call, snoozeOfCall } from "./snooze.ts";
+import { SnoozeMenu } from "./snooze-menu.tsx";
 import { useStandWords } from "./stand-words.ts";
 import type { Thread } from "./threads.ts";
 import { ToChat } from "./to-chat.tsx";
@@ -111,6 +113,45 @@ function Ready({
 			words: stand?.line === undefined ? t("working") : words.line(stand.line),
 		};
 	};
+	/** Puts off what `call` is about. */
+	const snoozing = (call: Call, name: string) => {
+		const of = snoozeOfCall(call);
+		if (plan === undefined || of === undefined) return null;
+		return <SnoozeMenu name={name} onPick={(until) => void action.run((ctx) => plan.snooze({ of, until }, ctx))} />;
+	};
+	/** Ends the snooze `of`. */
+	const waking = (of: SnoozeOf, name: string) =>
+		plan && (
+			<Button
+				aria-label={t("wakeNamed", name)}
+				data-your-move-wake=""
+				density="compact"
+				disabled={action.pending}
+				hierarchy="tertiary"
+				onClick={() => void action.run((ctx) => plan.wake({ of }, ctx))}
+			>
+				{t("wake")}
+			</Button>
+		);
+	/** What doesn't call the reader yet. */
+	const quiet = ({ at, work, asked: about, thread, until }: Coming) => {
+		const line = typeof until === "string" ? t("comingLine", at, until) : t("snoozedUntil", at);
+		const end = (name: string) => (typeof until === "string" ? null : waking(until, name));
+		if (about !== undefined) return question(about, { line, end: end(work?.title ?? about.asked.asker) });
+		if (thread === undefined) return null;
+		return (
+			<ThreadRow
+				end={end(work?.title ?? thread.name)}
+				key={thread.session}
+				line={line}
+				name={work?.title}
+				settle={undefined}
+				settling={false}
+				since={undefined}
+				thread={thread}
+			/>
+		);
+	};
 	/** A chat that failed or may be stuck: a press leads to it. It can't be put away here, where nobody has read why. */
 	const trouble = ({ thread, work }: Trouble) => {
 		const line = stands.get(thread.session)?.line;
@@ -120,6 +161,7 @@ function Ready({
 				line={line === undefined ? t("failed") : words.line(line)}
 				mark={CALLS}
 				name={work?.title}
+				end={snoozing({ work, session: thread.session }, work?.title ?? thread.name)}
 				settle={undefined}
 				settling={false}
 				since={thread.since}
@@ -135,15 +177,20 @@ function Ready({
 	};
 	/**
 	 * A question's row, which leads to it in its chat: there is what it is about. One that stands in no chat opens under its
-	 * row. `line`: why it calls nobody yet.
+	 * row. `quiet`: why it calls nobody yet, and what can be done about that.
 	 */
-	const question = (about: AskedAbout, line?: string) => {
+	const question = (about: AskedAbout, quietly?: { readonly line: string; readonly end?: ReactNode }) => {
 		const { asked: one, work } = about;
 		const row = (way: Pick<Parameters<typeof Row>[0], "href" | "onOpen" | "open">) => (
 			<Row
 				{...way}
-				line={line ?? need(about)}
-				mark={line === undefined ? CALLS : undefined}
+				end={
+					quietly === undefined
+						? snoozing({ work, session: one.session, request: one.request }, work?.title ?? one.asker)
+						: quietly.end
+				}
+				line={quietly?.line ?? need(about)}
+				mark={quietly === undefined ? CALLS : undefined}
 				name={work?.title ?? one.asker}
 				session={one.session}
 				work={work?.id}
@@ -193,7 +240,7 @@ function Ready({
 			)}
 			{coming.length === 0 ? null : (
 				<Section part="coming" title={t("comingUp")}>
-					{coming.map((one) => question(one, t("comingLine", one.later.at, one.later.until)))}
+					{coming.map(quiet)}
 				</Section>
 			)}
 			{total === 0 ? null : (
@@ -242,7 +289,7 @@ function Ready({
 					{inUse.map((work) => (
 						<WorkRow key={work.id} names={names} plan={plan} work={work} />
 					))}
-					{held.map((one) => question(one, t("askedLater")))}
+					{held.map((one) => question(one, { line: t("askedLater") }))}
 				</Section>
 			)}
 			{onHold.length === 0 ? null : (
