@@ -1,8 +1,8 @@
-// What an agent is told, in a real worker: how to ask, and only where Your move was added.
+// What an agent is told, in a real worker: how to ask, and only where Your move was added. Both cases share one chat.
 
 import assert from "node:assert/strict";
 import { rm } from "node:fs/promises";
-import { afterEach, beforeEach, it } from "node:test";
+import { after, before, it } from "node:test";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { makeThing, Things } from "@earendil-works/pi-roam/v1/server";
 import {
@@ -21,8 +21,13 @@ let folders: string[];
 let server: TestServer;
 let harness: TestHarness;
 
-/** Adds Your move above the chat. */
-async function addAbove(): Promise<void> {
+let added: Promise<void> | undefined;
+/** Has Your move stand above the chat, from the first call on. */
+function addAbove(): Promise<void> {
+	added ??= addOnce();
+	return added;
+}
+async function addOnce(): Promise<void> {
 	const by = { kind: "person", person: (await owner(server, context)).person } as const;
 	const { thing } = await server.host.root(async (ctx) => {
 		const things = await ctx.get(Things, {});
@@ -32,15 +37,29 @@ async function addAbove(): Promise<void> {
 	await harness.held(thing, ({ granted }) => granted !== undefined, context);
 }
 
-beforeEach(async () => {
+before(async () => {
 	folders = await pluginFolders();
 	server = await testServer({ plugins: [...folders, TEST_MODEL_PROVIDER] }, context);
 	harness = await testHarness(server, { plugins: [folders[0]!], settings: "agent thing" }, context);
 });
-afterEach(async () => {
+after(async () => {
 	await harness?.close(context);
 	await server?.close(context);
 	await Promise.all((folders ?? []).map((folder) => rm(folder, { recursive: true, force: true })));
+});
+
+// First: it needs the chat as it is before.
+it("GIVEN a chat WHEN Your move is added above it THEN its agent is told how to ask, and wasn't before", async () => {
+	const told = async () => {
+		harness.respond([fauxAssistantMessage([fauxText("Done.")])]);
+		await harness.ask("Hello", context);
+		return harness.sections().get("your-move");
+	};
+	assert.equal(await told(), undefined);
+
+	await addAbove();
+
+	assert.match((await told()) ?? "", /ask with pi__things__workspace__ask/);
 });
 
 it("GIVEN Your move in its workspace WHEN an agent adds work, asks about it and looks THEN the work is the person's turn", async () => {
@@ -60,17 +79,4 @@ it("GIVEN Your move in its workspace WHEN an agent adds work, asks about it and 
 
 	const [answered] = harness.results();
 	assert.match(JSON.stringify(answered), /shelf.{1,12}The shelf.{1,12}your turn/);
-});
-
-it("GIVEN a chat WHEN Your move is added above it THEN its agent is told how to ask, and wasn't before", async () => {
-	const told = async () => {
-		harness.respond([fauxAssistantMessage([fauxText("Done.")])]);
-		await harness.ask("Hello", context);
-		return harness.sections().get("your-move");
-	};
-	assert.equal(await told(), undefined);
-
-	await addAbove();
-
-	assert.match((await told()) ?? "", /ask with pi__things__workspace__ask/);
 });

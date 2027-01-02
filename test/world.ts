@@ -2,8 +2,9 @@
 // Your move, and what the tests do there as its owner.
 
 import { execFileSync } from "node:child_process";
-import { cp, mkdtemp, readdir } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { existsSync } from "node:fs";
+import { cp, mkdir, mkdtemp, readdir, rename, rm } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -65,8 +66,9 @@ const COORDINATOR = {
 	repository: "https://github.com/badlogic/pi-roam-coordinator",
 	commit: "88d1c893d393c38d6edfe4a3d3b209a8fb2a1213",
 };
+const NEWEST = "HEAD";
 /** As its repository has it now, whatever we test with. */
-export const NEWEST_COORDINATOR = { ...COORDINATOR, commit: "HEAD" };
+export const NEWEST_COORDINATOR = { ...COORDINATOR, commit: NEWEST };
 const SETTLED = {
 	repository: "https://github.com/j10t-dev/roam-settled",
 	commit: "dd81cb2a72685da6a8e8ae05380858dc2937a4fc",
@@ -77,16 +79,35 @@ export async function pluginFolders(): Promise<string[]> {
 	return [await ownFolder(), await fetched(SETTLED), await fetched(COORDINATOR)];
 }
 
+/** Where a plugin at a commit stays once it was fetched: every test file needs the same two. */
+const FETCHED = join(homedir(), ".cache", "your-move-tests");
+
 /** A plugin as it was at `commit` of its repository, in a folder of its own. */
 export async function fetched({ repository, commit }: typeof COORDINATOR): Promise<string> {
 	const folder = await mkdtemp(join(tmpdir(), "your-move-test-"));
+	if (commit === NEWEST) {
+		fetchInto(folder, repository, commit);
+		return folder;
+	}
+	const kept = join(FETCHED, commit);
+	if (!existsSync(kept)) {
+		await mkdir(FETCHED, { recursive: true });
+		const fresh = await mkdtemp(join(FETCHED, "fetching-"));
+		fetchInto(fresh, repository, commit);
+		// Another test file may have been first.
+		await rename(fresh, kept).catch(() => rm(fresh, { recursive: true }));
+	}
+	await cp(kept, folder, { recursive: true });
+	return folder;
+}
+
+function fetchInto(folder: string, repository: string, commit: string): void {
 	// Run by a push from a worktree, git's own variables name that repository: these calls would change it.
 	const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")));
 	const git = (...args: string[]) => execFileSync("git", ["-C", folder, ...args], { stdio: "pipe", env });
 	git("init", "--quiet");
 	git("fetch", "--quiet", "--depth", "1", repository, commit);
 	git("checkout", "--quiet", "FETCH_HEAD");
-	return folder;
 }
 
 /** This plugin in a folder of its own without `node_modules`, where a test server takes it. */
