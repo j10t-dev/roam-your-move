@@ -103,20 +103,26 @@ describe("a chat's row in the sidebar", () => {
 		await browser.wait(`location.pathname.includes("/${at.done}")`);
 	});
 
-	it("GIVEN a chat whose run failed WHEN the sidebar shows THEN it has Roam's own red sign and nothing of ours", async () => {
+	it('GIVEN a chat whose run failed WHEN the sidebar shows THEN a red "!" stands in the place of Roam\'s sign, and on the workspace too when it is folded', async () => {
 		const at = await workshop(world, [], "fails");
 		await addYourMove(world, at.place);
 		await say(world, at.done, "Do it", "no_model");
 		await openChat(at.coordinator);
+		const colourOf = (element: string, part: string) =>
+			`getComputedStyle(${element}, "${part}").backgroundImage.match(/rgb[^)]*\\)|oklch[^)]*\\)|color[^)]*\\)/)?.[0]`;
+		const red = await browser.evaluate<string>(
+			`(() => { const probe = document.createElement("i"); probe.style.color = "var(--semantic-color-text-negative)"; document.body.append(probe); const { color } = getComputedStyle(probe); probe.remove(); return color; })()`,
+		);
 
-		await browser.wait(`${signOf(at.done)}?.querySelector('[data-session-mark="failed"]') != null`);
+		await calls(at.done);
+		assert.equal(await browser.evaluate(colourOf(signOf(at.done), "::after")), red);
+		assert.equal(await browser.evaluate(ROAMS_SIGN(at.done)), false);
+
 		await pressFold(at.place);
+
 		await browser.wait(FOLDED_CALLS(at.place));
-		await pressFold(at.place);
-
-		await browser.wait(`${signOf(at.done)}?.querySelector('[data-session-mark="failed"]') != null`);
-		assert.equal(await browser.evaluate(CALLS(at.done)), false);
-		assert.equal(await browser.evaluate(ROAMS_SIGN(at.done)), true);
+		const cell = `${rowOf(at.place)}.parentElement.querySelector("span:has(> span > [data-coding-more])")`;
+		assert.equal(await browser.evaluate(colourOf(cell, "::after")), red);
 	});
 });
 

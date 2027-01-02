@@ -1,3 +1,10 @@
+## [0.13.2]
+
+### Changed
+
+- Two dots jump about each droid at work in the sidebar, two or three times a second. The bubbles are gone.
+- A chat that failed has a red "!" in the sidebar, as in the list, and so has a folded workspace where only failures need you.
+
 ## [0.13.1]
 
 ### Removed

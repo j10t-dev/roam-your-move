@@ -3,8 +3,11 @@
 // sidebar is Roam's own again. A row stays one line with at most one sign at its end, and only a main chat's is higher.
 
 import type { SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { BODY_SIZE, bodyUrl, FIZZ_ROOM, fizzingUrl, type Looks } from "./creature.ts";
+import { BODY_SIZE, bodyUrl, CREATURE_CELLS, DOTS_ROOM, dottedUrl, type Looks } from "./creature.ts";
 import type { Kids } from "./kids.ts";
+
+/** A "!": yellow for the person's turn, red where something is broken. `words`: what it is read out as. */
+export type Call = { readonly words: string; readonly isBroken: boolean };
 
 /** How a workspace's row looks. */
 export type RowLooks = {
@@ -39,6 +42,9 @@ export function creatureRules(place: WorkspaceId, { looks, isAsleep, kids }: Row
 function kidsRules(place: WorkspaceId, looks: Looks, kids: Kids): string {
 	const row = `${rowOf(place)}:not(${FOLDED})`;
 	const more = kids.more === 0 ? "" : `+${kids.more}`;
+	// Where the first child stands in its parent's grid, whose last row is the ground of both.
+	const [right, down] = [(BODY_SIZE.width + kids.away) / 2, CREATURE_CELLS.tall - 1 - KID_TALL / 2];
+	const beside = kids.first.map(({ x, y }) => ({ x: x + right, y: y + down }));
 	return [
 		// The main chat's row, which lies under it, is as high (`mainChatRules`).
 		`[data-coding-rail] [data-coding-item="${place}"]{${HEIGHT}:${WITH_KIDS}px}`,
@@ -52,8 +58,8 @@ function kidsRules(place: WorkspaceId, looks: Looks, kids: Kids): string {
 		// On a phone all rows are higher by 8.
 		`@media (width<48rem){${row} > [data-coding-row]{margin-block-start:${NAME_TOP + 2}px}${row} > [data-coding-fold]{margin-block-start:${NAME_TOP + 2}px}}`,
 		// Under the name: the row's own cell from there on is what its place is told from.
-		`${row}::after{content:${text(more)};position:absolute;grid-column:2/-1;inset-inline-start:${kids.away - BEFORE_NAME}px;inset-block-end:${FOOT - KID_BELOW}px;box-sizing:border-box;block-size:${kids.height}px;padding-block-start:${kids.height - KID_TALL - KID_BELOW}px;padding-inline-start:${kids.width + (more === "" ? 0 : 4)}px;pointer-events:none;white-space:nowrap;font:var(--semantic-typography-ui-tertiary);line-height:${KID_TALL}px;color:var(--semantic-color-text-secondary);background:url("${kids.picture(false)}") left top/${kids.width}px ${kids.height}px no-repeat}`,
-		`@media (prefers-reduced-motion:no-preference){${row}::before{block-size:${BODY_SIZE.height + FIZZ_ROOM}px;background-image:url("${fizzingUrl(looks)}")}${row}::after{background-image:url("${kids.picture(true)}")}}`,
+		`${row}::after{content:${text(more)};position:absolute;grid-column:2/-1;inset-inline-start:${kids.away - BEFORE_NAME}px;inset-block-end:${FOOT - kids.below}px;box-sizing:border-box;block-size:${kids.height}px;padding-inline-start:${kids.width + (more === "" ? 0 : 4)}px;pointer-events:none;white-space:nowrap;font:var(--semantic-typography-ui-tertiary);line-height:${KID_TALL}px;color:var(--semantic-color-text-secondary);background:url("${kids.picture(false)}") left top/${kids.width}px ${kids.height}px no-repeat}`,
+		`@media (prefers-reduced-motion:no-preference){${row}::before{inline-size:${DOTS_ROOM.left + BODY_SIZE.width + DOTS_ROOM.right}px;block-size:${DOTS_ROOM.above + BODY_SIZE.height}px;margin-inline-end:-${DOTS_ROOM.right}px;background-image:url("${dottedUrl(looks, beside)}")}${row}::after{background-image:url("${kids.picture(true)}")}}`,
 	].join("");
 }
 
@@ -92,34 +98,32 @@ const NAME_TOP = 6;
 const FOOT = 5;
 /** From a creature's box to the name. */
 const BEFORE_NAME = 8;
-/** A child's own height, without the row it bobs into. */
+/** A child's own height. */
 const KID_TALL = 14;
-/** What its picture has below its feet, to bob into. */
-const KID_BELOW = 2;
 
-/** The rules for a workspace's row while it is folded and something in it needs the person, which is read out as `needs`. */
-export function foldedRules(place: WorkspaceId, needs: string): string {
+/** The rules for a workspace's row while it is folded and something in it needs the person. */
+export function foldedRules(place: WorkspaceId, call: Call): string {
 	const end = `${rowOf(place)}${FOLDED} > :last-child`;
 	// With the ⋯ in it, as on a desktop.
 	const cell = "> span:has(> span > [data-coding-more])";
 	return [
-		`${end}:not(:has(> span > span > [data-coding-more]))::before{${mark(needs)}}`,
-		`${end} ${cell}::after{${mark(needs)}grid-area:1/1}`,
+		`${end}:not(:has(> span > span > [data-coding-more]))::before{${mark(call)}}`,
+		`${end} ${cell}::after{${mark(call)}grid-area:1/1}`,
 		`${end} ${cell} > :has(> [data-coding-more]){margin-inline-end:${ICON}}`,
 	].join("");
 }
 
 /**
- * The rules for the row of a chat that needs the person, which is read out as `needs`: a "!" in the place of Roam's own
+ * The rules for the row of a chat that needs the person: a "!" in the place of Roam's own
  * sign. It stays while the row is pointed at, where Roam's gives way to the ⋯.
  */
-export function callRules(session: SessionId, needs: string): string {
+export function callRules(session: SessionId, call: Call): string {
 	const sign = `${rowOf(session)} [data-coding-status]`;
 	return [
 		// A press on it is one on the row, which opens the chat.
 		`${sign}{display:inline-flex;flex:none;opacity:1!important;pointer-events:none}`,
 		`${sign} > *{display:none}`,
-		`${sign}::after{${mark(needs)}}`,
+		`${sign}::after{${mark(call)}}`,
 		// As Roam does where it has a sign: the time makes room, and is still read out.
 		`${sign} + *{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}`,
 		// The ⋯, beside it.
@@ -131,11 +135,11 @@ const FOLDED = ':has(> [data-coding-fold][aria-expanded="false"])';
 const ICON = "var(--semantic-dimension-size-icon)";
 
 /** A "!" of squares in the middle of Roam's column for signs. */
-function mark(needs: string): string {
-	const part = (place: string, height: number) =>
-		`linear-gradient(var(--semantic-color-text-warning) 0 0) ${place}/4px ${height}px no-repeat`;
+function mark({ words, isBroken }: Call): string {
+	const colour = `var(--semantic-color-text-${isBroken ? "negative" : "warning"})`;
+	const part = (place: string, height: number) => `linear-gradient(${colour} 0 0) ${place}/4px ${height}px no-repeat`;
 	// The second `content` says what it is read out as, where a browser knows how.
-	return `content:"";content:"" / ${text(needs)};align-self:center;pointer-events:none;inline-size:${ICON};block-size:16px;forced-color-adjust:none;background:${part("top", 10)},${part("bottom", 4)};`;
+	return `content:"";content:"" / ${text(words)};align-self:center;pointer-events:none;inline-size:${ICON};block-size:16px;forced-color-adjust:none;background:${part("top", 10)},${part("bottom", 4)};`;
 }
 
 /** The row of a chat or a place, by what Roam marks its link with. */

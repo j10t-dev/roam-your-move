@@ -108,6 +108,7 @@ export const messages = yourMovePlugin.messages({
 		openWaiting: "Open what needs you",
 		openOverview: "Open Coordinator's overview",
 		callAsks: "Needs you",
+		callFailed: "Failed",
 		callLong: "Stuck?",
 		openInChat: "Open in chat",
 		notInChat: "The question itself isn't in it.",

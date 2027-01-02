@@ -12,22 +12,32 @@ const ROW = { looks: DESIGNS[0]!, isAsleep: false, kids: kidsOf(DESIGNS[0]!, [CH
 
 describe("the sidebar's rules", () => {
 	it("GIVEN words with quotes, a backslash, a bracket and a line break WHEN written as a rule THEN they stay one text", () => {
-		const found = foldedRules(PLACE, 'Say "yes"\\ }\n* { display: none }');
+		const found = foldedRules(PLACE, { words: 'Say "yes"\\ }\n* { display: none }', isBroken: false });
 
 		assert.ok(found.includes(String.raw`content:"" / "Say \"yes\"\\ }* { display: none }"`), found);
 	});
 
 	it("GIVEN very long words WHEN written THEN they are cut, and never in the middle of an escape", () => {
-		const found = foldedRules(PLACE, '"'.repeat(1_000));
+		const found = foldedRules(PLACE, { words: '"'.repeat(1_000), isBroken: false });
 
 		assert.ok(found.includes(`content:"" / "${'\\"'.repeat(160)}"`));
 	});
 
 	it("GIVEN what needs the person and what doesn't WHEN written THEN only the first is yellow", () => {
-		for (const found of [callRules(CHAT, "Needs you"), foldedRules(PLACE, "1 needs you")])
+		for (const found of [
+			callRules(CHAT, { words: "Needs you", isBroken: false }),
+			foldedRules(PLACE, { words: "1 needs you", isBroken: false }),
+		])
 			assert.match(found, /color-text-warning/);
 		for (const found of [creatureRules(PLACE, ROW), mainChatRules(PLACE, CHAT, true)])
 			assert.doesNotMatch(found, /warning|ffab14/);
+	});
+
+	it("GIVEN a chat that failed WHEN its rule is written THEN its sign is red and not yellow", () => {
+		const found = callRules(CHAT, { words: "Failed", isBroken: true });
+
+		assert.match(found, /color-text-negative/);
+		assert.doesNotMatch(found, /warning/);
 	});
 
 	it("GIVEN less motion is asked for WHEN read THEN the children's moving picture is only under the rule for those who don't", () => {
@@ -41,8 +51,8 @@ describe("the sidebar's rules", () => {
 			creatureRules(PLACE, ROW),
 			mainChatRules(PLACE, CHAT, true),
 			mainChatRules(PLACE, CHAT, false),
-			callRules(CHAT, "Needs you"),
-			foldedRules(PLACE, "1 needs you"),
+			callRules(CHAT, { words: "Needs you", isBroken: false }),
+			foldedRules(PLACE, { words: "1 needs you", isBroken: false }),
 		].join("");
 
 		for (let at = all.indexOf(":has("); at !== -1; at = all.indexOf(":has(", at + 1)) {

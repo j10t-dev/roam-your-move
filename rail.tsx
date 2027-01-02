@@ -127,10 +127,11 @@ function PlaceRows({
 	// Where the questions can't be read, nothing is said rather than something wrong: the signs are Roam's own.
 	const stands = [...(hold.kind === "ready" && typeof count === "number" ? hold.stands : [])];
 	const main = hold.kind === "ready" ? hold.chief : undefined;
-	// A failed one has Roam's own red sign.
 	const calling = stands.flatMap(([session, { calls }]) =>
-		calls === undefined || calls === "failed" ? [] : [{ session, needs: words.call(calls) }],
+		calls === undefined ? [] : [{ session, call: { words: words.call(calls), isBroken: calls === "failed" } }],
 	);
+	// Yellow comes first: it is the reader's turn, whatever else has failed.
+	const isOnlyBroken = calling.length > 0 && calling.every(({ call }) => call.isBroken);
 	return (
 		<>
 			{isTop ? <MainChat isCalling={calling.some(({ session }) => session === main)} place={place.place} /> : null}
@@ -138,11 +139,11 @@ function PlaceRows({
 				place={place.place}
 				waiting={hold.kind === "ready" && typeof count === "number" ? firstWaiting(hold.board) : undefined}
 			/>
-			{calling.map(({ session, needs }) => (
-				<Rules key={session} rules={callRules(session, needs)} />
+			{calling.map(({ session, call }) => (
+				<Rules key={session} rules={callRules(session, call)} />
 			))}
 			{typeof count !== "number" || count === 0 ? null : (
-				<Rules rules={foldedRules(place.place, t("needYou", count))} />
+				<Rules rules={foldedRules(place.place, { words: t("needYou", count), isBroken: isOnlyBroken })} />
 			)}
 		</>
 	);

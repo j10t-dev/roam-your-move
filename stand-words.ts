@@ -59,4 +59,4 @@ export function useStandWords(): StandWords {
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
-const CALL_WORDS = { asks: "callAsks", long: "callLong" } as const;
+const CALL_WORDS = { asks: "callAsks", failed: "callFailed", long: "callLong" } as const;

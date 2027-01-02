@@ -5,7 +5,7 @@
 import type { SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { BODIES, type Body, DESIGNS } from "./creature-bodies.ts";
 import { COLOURS, type Paint, SCREEN } from "./creature-paint.ts";
-import { aboveHead, FIZZ, fizzOf } from "./fizz.ts";
+import { type Cell, cellsOf, dotsOf } from "./dots.ts";
 
 /** What a chat at work is doing. */
 export const DOINGS = ["writing", "reading", "running", "helpers"] as const;
@@ -43,17 +43,23 @@ export function bodyUrl(looks: Looks, asleep: boolean): string {
 	return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${room}" width="${wide * 6}" height="${tall * 6}" shape-rendering="crispEdges"><g${asleep ? ' opacity=".5"' : ""}>${figureOf(looks, asleep ? "asleep" : "awake").figure}</g></svg>`)}`;
 }
 
-/** How much higher the picture of a droid at work is, in CSS pixels: room for its bubbles. */
-export const FIZZ_ROOM = 8;
+/** How much wider, to its left and its right, and higher the picture of a droid with dots is, in CSS pixels. */
+export const DOTS_ROOM = { left: 8, right: 4, above: 12 } as const;
 
-/** The same picture with bubbles leaving its head, and room for them above. */
-export function fizzingUrl(looks: Looks): string {
+/**
+ * The same picture with two dots jumping about it (`dots.ts`), and room for them. `child`: the squares of the first one
+ * beside it, by this picture's own.
+ */
+export function dottedUrl(looks: Looks, child: readonly Cell[]): string {
 	const { rows } = looks.body;
-	const [wide, tall] = [BODY_SIZE.width / 2, (BODY_SIZE.height + FIZZ_ROOM) / 2];
 	const top = CREATURE_CELLS.tall - 1 - rows.length;
-	const bubbles = aboveHead(rows).map(({ x, y }) => ({ x, y: y + top }));
-	const room = `0 ${CREATURE_CELLS.tall - 1 - tall} ${wide} ${tall}`;
-	return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${room}" width="${wide * 6}" height="${tall * 6}" shape-rendering="crispEdges"><style>${FIZZ}</style>${figureOf(looks, "awake").figure}${fizzOf(bubbles, 3, looks.paint, 3)}</svg>`)}`;
+	const { left, right, above } = DOTS_ROOM;
+	const [x, wide] = [-left / 2, (left + BODY_SIZE.width + right) / 2];
+	const tall = (above + BODY_SIZE.height) / 2;
+	const y = CREATURE_CELLS.tall - 1 - tall;
+	const isFree = (cell: Cell) => cell.x >= x && cell.x < x + wide && cell.y >= y && cell.y < CREATURE_CELLS.tall - 1;
+	const dots = dotsOf({ own: cellsOf(rows, 0, top), others: child, isFree }, looks.paint, 1);
+	return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${wide} ${tall}" width="${wide * 6}" height="${tall * 6}" shape-rendering="crispEdges">${figureOf(looks, "awake").figure}${dots}</svg>`)}`;
 }
 
 /** The looks of the workspace `place`: those drawn for it, by its `name`, else some by its id. */
@@ -116,7 +122,6 @@ export function childSvg(looks: Looks, doing: Doing, moves: boolean): string {
 
 // Cells ---------------------------------------------------------------------------------------------------------------
 
-type Cell = { readonly x: number; readonly y: number };
 const keyOf = (x: number, y: number) => y * 100 + x;
 
 /** The outline of `cells`, each a square. */
