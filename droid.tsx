@@ -32,5 +32,5 @@ function DroidOfMain({ place, session }: { readonly place: WorkspaceId; readonly
 function DroidOf({ place }: { readonly place: WorkspaceId }) {
 	const workspace = useWorkspace(place, INFO);
 	if (workspace.kind !== "ready") return null;
-	return <img alt="" src={bodyUrl(workspaceLooks(place, workspace.held.data.info.name), false)} {...BODY_SIZE} />;
+	return <img alt="" src={bodyUrl(workspaceLooks(place, workspace.held.data.info.name), "awake")} {...BODY_SIZE} />;
 }

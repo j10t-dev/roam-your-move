@@ -1,3 +1,15 @@
+## [0.19.0]
+
+### Added
+
+- In the sidebar the small droid of a thread that failed stays for as long as its red "!" does, broken as its machine breaks.
+- In the list each thread at work has a droid with a small thing of its own, the same one as in the sidebar, and they no longer
+  all move in step.
+
+### Changed
+
+- The droid of work that waits is awake now and looks up at what it waits for. It looked like one that sleeps.
+
 ## [0.18.2]
 
 ### Changed

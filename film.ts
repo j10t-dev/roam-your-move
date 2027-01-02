@@ -27,7 +27,8 @@ export const TICK_MS = 200;
 
 /** The films made last, by what they show: a sidebar asks again with every change in any of its chats. */
 const MADE = new Map<string, string>();
-const MOST_KEPT = 48;
+/** More than all droids a full list and sidebar show at once: one that is let go while shown is made anew each time. */
+const MOST_KEPT = 128;
 
 /** The film that `make` makes, made once for each `key`, which says all it shows. */
 export function kept(key: string, make: () => string): string {

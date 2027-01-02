@@ -266,6 +266,11 @@ export function useCoordinator(place: WorkspaceId): SessionId | undefined {
 	return useCoordinatorHold(place)?.session;
 }
 
+/** Whether it is read by now which chat is the main one of `place`, or that it has none. */
+export function useKnowsCoordinator(place: WorkspaceId): boolean {
+	return useCoordinatorHold(place) !== NOT_READ_YET;
+}
+
 /** The coordinator of a place: its own chat, if it is known yet, and what marks a thread resolved for it, where the reader may. */
 type CoordinatorHold = {
 	readonly session: SessionId | undefined;

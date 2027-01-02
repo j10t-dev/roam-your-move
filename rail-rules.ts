@@ -14,7 +14,7 @@ export type RowLooks = {
 	readonly looks: Looks;
 	/** Nothing in it works. */
 	readonly isAsleep: boolean;
-	/** A child for each thread that asks or is at work, while the workspace is open; `undefined`: none. */
+	/** A child for each thread that asks, has failed or is at work, while the workspace is open; `undefined`: none. */
 	readonly kids: Kids | undefined;
 };
 
@@ -28,7 +28,7 @@ export function creatureRules(place: WorkspaceId, { looks, isAsleep, kids }: Row
 	return [
 		`${row}{grid-template-columns:${ICON} minmax(0,max-content) ${ICON} minmax(max-content,1fr)}`,
 		// Wider than the icon: it ends where that does, so that the name stays where it is.
-		`${row}::before{content:"";justify-self:end;inline-size:${BODY_SIZE.width}px;block-size:${BODY_SIZE.height}px;background:url("${bodyUrl(looks, isAsleep)}") center/contain no-repeat}`,
+		`${row}::before{content:"";justify-self:end;inline-size:${BODY_SIZE.width}px;block-size:${BODY_SIZE.height}px;background:url("${bodyUrl(looks, isAsleep ? "asleep" : "awake")}") center/contain no-repeat}`,
 		`${fold}{order:1}${row} > :last-child{order:2;justify-self:end}`,
 		`${fold} > span:not([aria-hidden]){display:none}${fold} > span[aria-hidden]{display:inline-flex}`,
 		// At rest the arrow is only where something is unfolded, or where nothing can point at the row.

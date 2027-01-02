@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { crc32, inflateSync } from "node:zlib";
 import type { SessionId } from "@earendil-works/pi-roam/v1";
-import { atWorkUrl, childUrl, DOINGS } from "../creature.ts";
+import { atWorkUrl, childUrl, DOINGS, variedOf, waitingUrl } from "../creature.ts";
 import { DESIGNS } from "../creature-bodies.ts";
 import { filmUrl, kept, rgbOf, Sheet } from "../film.ts";
 import { kidsOf } from "../kids.ts";
+
+const SESSION = "01a2d237-1111-733b-8f3e-713dca000001" as SessionId;
 
 /** The chunks of a film, as any reader of PNGs takes them. */
 function read(url: string) {
@@ -43,8 +45,9 @@ describe("a film", () => {
 		for (const looks of DESIGNS)
 			for (const url of [
 				atWorkUrl(looks, []),
-				kidsOf(looks, { asking: [], atWork: threads })!.picture(true),
-				kidsOf(looks, { asking: threads, atWork: [] })!.picture(true),
+				kidsOf(looks, { asking: [], failed: [], atWork: threads })!.picture(true),
+				kidsOf(looks, { asking: threads, failed: [], atWork: [] })!.picture(true),
+				kidsOf(looks, { asking: [], failed: threads, atWork: [] })!.picture(true),
 			]) {
 				const chunks = read(url);
 				const order = chunks
@@ -63,7 +66,7 @@ describe("a film", () => {
 	it("GIVEN a thread that asks WHEN filmed THEN it waves now and then, and stands still for seconds between", () => {
 		const thread = "01a2d237-1111-733b-8f3e-713dca000001" as SessionId;
 		for (const looks of DESIGNS) {
-			const times = read(kidsOf(looks, { asking: [thread], atWork: [] })!.picture(true))
+			const times = read(kidsOf(looks, { asking: [thread], failed: [], atWork: [] })!.picture(true))
 				.filter(({ name }) => name === "fcTL")
 				.map(({ data }) => data.readUInt16BE(20));
 
@@ -71,9 +74,42 @@ describe("a film", () => {
 		}
 	});
 
+	it("GIVEN a thread that failed WHEN filmed THEN its one eye flickers, and it doesn't bob as one at work", () => {
+		const frames = (threads: Partial<Parameters<typeof kidsOf>[1]>, looks: (typeof DESIGNS)[number]) =>
+			read(kidsOf(looks, { asking: [], failed: [], atWork: [], ...threads })!.picture(true)).filter(
+				({ name }) => name === "fcTL",
+			).length;
+		for (const looks of DESIGNS.filter(({ word }) => word !== "workshop")) {
+			const failed = frames({ failed: [SESSION] }, looks);
+
+			assert.ok(failed > 1 && failed < 10 && frames({ atWork: [SESSION] }, looks) > 20, `${looks.word}: ${failed}`);
+		}
+	});
+
+	it("GIVEN many chats at work in one list WHEN filmed THEN they don't all move in step", () => {
+		const chats = Array.from(
+			{ length: 30 },
+			(_, n) => `01a2d237-1111-733b-8f3e-713dca${(n * 7919).toString(16).padStart(6, "0")}` as SessionId,
+		);
+		const [looks] = DESIGNS;
+		const alike = chats.filter((session) => variedOf(looks!.body, session) === variedOf(looks!.body, chats[0]!));
+
+		assert.ok(new Set(alike.map((session) => childUrl({ looks: looks!, session }, "running", true))).size > 1);
+	});
+
+	it("GIVEN a droid that waits WHEN filmed THEN it looks up, and now and then at the reader", () => {
+		for (const looks of DESIGNS) {
+			const times = read(waitingUrl(looks, true))
+				.filter(({ name }) => name === "fcTL")
+				.map(({ data }) => data.readUInt16BE(20));
+
+			assert.ok(times.length >= 3, `${looks.word}: ${times}`);
+		}
+	});
+
 	it("GIVEN a chat at work in the list WHEN filmed THEN each thing it may do is another film, and a short one", () => {
 		for (const looks of DESIGNS) {
-			const films = DOINGS.map((doing) => childUrl(looks, doing, true));
+			const films = DOINGS.map((doing) => childUrl({ looks, session: SESSION }, doing, true));
 
 			assert.equal(new Set(films).size, DOINGS.length);
 			for (const film of films) {
@@ -91,8 +127,8 @@ describe("a film", () => {
 		const make = () => `${made++}`;
 
 		assert.deepEqual([kept("a", make), kept("a", make)], ["0", "0"]);
-		for (let n = 0; n < 60; n++) kept(`other ${n}`, make);
-		assert.equal(kept("a", make), "61");
+		for (let n = 0; n < 200; n++) kept(`other ${n}`, make);
+		assert.equal(kept("a", make), "201");
 	});
 
 	it("GIVEN colours as they are written WHEN turned into light THEN they are what a browser shows", () => {

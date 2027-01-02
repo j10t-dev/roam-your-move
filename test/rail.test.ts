@@ -105,7 +105,7 @@ describe("a chat's row in the sidebar", () => {
 		await browser.wait(`location.pathname.includes("/${at.done}")`);
 	});
 
-	it('GIVEN a chat whose run failed WHEN the sidebar shows THEN a red "!" stands in the place of Roam\'s sign, and on the workspace too when it is folded', async () => {
+	it('GIVEN a chat whose run failed WHEN the sidebar shows THEN a red "!" stands in the place of Roam\'s sign, its droid stays, and there is a "!" on the workspace too when it is folded', async () => {
 		const at = await workshop(world, [], "fails");
 		await addYourMove(world, at.place);
 		await say(world, at.done, "Do it", "no_model");
@@ -119,6 +119,7 @@ describe("a chat's row in the sidebar", () => {
 		await calls(at.done);
 		assert.equal(await browser.evaluate(colourOf(signOf(at.done), "::after")), red);
 		assert.equal(await browser.evaluate(ROAMS_SIGN(at.done)), false);
+		assert.equal(await browser.evaluate(HAS_KIDS(at.place)), true);
 
 		await pressFold(at.place);
 
@@ -408,6 +409,7 @@ const HAS_CREATURE = (id: string) =>
 /** How many children its creature has: each is 8 squares of 2 pixels, with 2 between it and the next. */
 const KIDS = (id: string) =>
 	`(() => { const { backgroundImage, backgroundSize } = getComputedStyle(${rowOf(id)}.parentElement, "::after"); return backgroundImage === "none" ? 0 : Math.round((parseFloat(backgroundSize) / 2 + 2) / 10); })()`;
+const HAS_KIDS = (id: string) => `getComputedStyle(${rowOf(id)}.parentElement, "::after").backgroundImage !== "none"`;
 /** Its creature is there and faint. */
 const IS_ASLEEP = (id: string) =>
 	`decodeURIComponent(getComputedStyle(${rowOf(id)}?.parentElement ?? document.body, "::before").backgroundImage).includes('opacity=".5"')`;

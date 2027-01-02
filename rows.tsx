@@ -6,7 +6,7 @@ import type { EpochMs, SessionId } from "@earendil-works/pi-roam/v1";
 import { useLinks, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { ReactNode } from "react";
-import type { Doing, Looks } from "./creature.ts";
+import type { ChatLooks, Doing } from "./creature.ts";
 import { CreaturePicture } from "./creature-picture.tsx";
 import { goAlongTo } from "./follow.ts";
 import styles from "./list.module.css";
@@ -14,10 +14,10 @@ import { messages } from "./messages.ts";
 import type { Thread } from "./threads.ts";
 
 /** What stands before a name. `calls`: it is the reader's turn; `broken`: and something went wrong; `doing`: its chat is at work at
- * that, drawn as its workspace's creature, whose `looks` they are. */
+ * that, drawn as its workspace's creature. */
 export type Mark =
 	| { readonly kind: "calls" | "broken" }
-	| { readonly kind: "working"; readonly looks: Looks; readonly doing: Doing }
+	| { readonly kind: "working"; readonly chat: ChatLooks; readonly doing: Doing }
 	/** Its place in the order of the work. */
 	| { readonly kind: "place"; readonly place: number };
 
@@ -68,7 +68,7 @@ export function Row({
 				{mark?.kind === "calls" ? <b>!</b> : null}
 				{mark?.kind === "broken" ? <b data-broken="">!</b> : null}
 				{mark?.kind === "place" ? <i>{mark.place}</i> : null}
-				{mark?.kind === "working" ? <CreaturePicture doing={mark.doing} looks={mark.looks} /> : null}
+				{mark?.kind === "working" ? <CreaturePicture chat={mark.chat} doing={mark.doing} /> : null}
 			</span>
 			<span className={styles.words}>
 				<span className={styles.name}>{name}</span>

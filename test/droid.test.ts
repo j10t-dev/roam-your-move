@@ -38,7 +38,7 @@ it("GIVEN a workspace's main chat and a thread WHEN another plugin draws their d
 			.join(" && "),
 	);
 
-	const own = bodyUrl(workspaceLooks(at.place, "Workshop"), false);
+	const own = bodyUrl(workspaceLooks(at.place, "Workshop"), "awake");
 	for (const picture of [drawn(at.coordinator, "any"), drawn(at.coordinator, "main"), drawn(at.open, "any")])
 		assert.equal(await browser.evaluate(picture), own);
 	// Who is the main chat is known by now: that one has its picture.

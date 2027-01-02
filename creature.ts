@@ -3,11 +3,11 @@
 // (writing), a light runs over them (reading), sparks fly (running) or two small rings stand there (helpers).
 
 import type { SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { BODIES, type Body, DESIGNS } from "./creature-bodies.ts";
+import { BODIES, type Body, type Changes, DESIGNS, type Varied } from "./creature-bodies.ts";
 import { COLOURS, type Paint } from "./creature-paint.ts";
 import { type Cell, cellsOf, dotPaths } from "./dots.ts";
 import { filmUrl, kept, type Rgb, rgbOf, Sheet } from "./film.ts";
-import { BOB_TICKS, dotAt, FILM_TICKS, isDown, isShut, partAt } from "./moves.ts";
+import { BOB_TICKS, dotAt, FILM_TICKS, isDown, isShut, looksAhead, partAt } from "./moves.ts";
 
 /** What a chat at work is doing. */
 export const DOINGS = ["writing", "reading", "running", "helpers"] as const;
@@ -21,35 +21,74 @@ export const CREATURE_SIZE = { width: 40, height: 28 } as const;
 
 /** Who a creature is: its body and colours. */
 export type Looks = { readonly body: Body; readonly paint: Paint };
+/** A chat in the workspace that `looks` are of. */
+export type ChatLooks = { readonly looks: Looks; readonly session: SessionId };
 
 /**
- * The picture of a chat of the workspace that `looks` are of, at work at `doing`: its workspace's creature, doing that.
- * As an address. `moves`: with its movements.
+ * The picture of `chat` at work at `doing`: its workspace's creature, doing that, with what it has of its own. As an address.
+ * `moves`: with its movements.
  */
-export function childUrl(looks: Looks, doing: Doing, moves: boolean): string {
-	const key = `${keyOfLooks(looks)} ${doing}`;
+export function childUrl({ looks, session }: ChatLooks, doing: Doing, moves: boolean): string {
+	const { body } = looks;
+	const own = { ...looks, body: { ...body, rows: changed(body.rows, variedOf(body, session).large) } };
+	// Those alike begin at different moments, as what moves in step looks lifeless.
+	const turn = Math.floor(randomOf(session) / body.varied.length) % TURNS;
+	const key = `${keyOfLooks(own)} ${doing}`;
 	return moves
-		? kept(`child ${key}`, () => childFilm(looks, doing))
-		: kept(`child still ${key}`, () => `data:image/svg+xml,${encodeURIComponent(childSvg(looks, doing))}`);
+		? kept(`child ${key} ${turn}`, () => childFilm(own, doing, turn))
+		: `data:image/svg+xml,${encodeURIComponent(childSvg(own, doing))}`;
+}
+const TURNS = 4;
+
+/** What the droid of `session` has of its own, in the list and in the sidebar alike. */
+export function variedOf({ varied }: Body, session: SessionId): Varied {
+	return varied[randomOf(session) % varied.length]!;
+}
+
+/** `rows` with `changes`. */
+export const changed = (rows: readonly string[], changes: Changes): readonly string[] =>
+	rows.map((row, y) => changes[y] ?? row);
+
+/**
+ * A workspace's creature that waits for something above it, as an address: it looks up there, and at the reader now and
+ * then. As large as `BODY_SIZE`. `moves`: with its movements.
+ */
+export function waitingUrl(looks: Looks, moves: boolean): string {
+	return moves ? kept(`waits ${keyOfLooks(looks)}`, () => waitingFilm(looks)) : bodyUrl(looks, "waiting");
 }
 
 /** A body's width and height in CSS pixels, with nothing round it. */
 export const BODY_SIZE = { width: 24, height: 22 } as const;
+/** The first of its rows in a chat's picture, where it stands one row above the foot. */
+const BODY_TOP = CREATURE_CELLS.tall - 1 - BODY_SIZE.height / 2;
 
-/** The picture of a workspace's creature, as an address: still, with nothing round it, and `asleep` or not. */
-export function bodyUrl(looks: Looks, asleep: boolean): string {
+/** The picture of a workspace's creature, as an address: still, with nothing round it. */
+export function bodyUrl(looks: Looks, how: "awake" | "asleep" | "waiting"): string {
 	const [wide, tall] = [BODY_SIZE.width / 2, BODY_SIZE.height / 2];
-	// It stands one row above the foot of a chat's picture.
-	const room = `0 ${CREATURE_CELLS.tall - 1 - tall} ${wide} ${tall}`;
-	return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${room}" width="${wide * 6}" height="${tall * 6}" shape-rendering="crispEdges"><g${asleep ? ' opacity=".5"' : ""}>${figureOf(looks, asleep ? "asleep" : "awake").figure}</g></svg>`)}`;
+	const room = `0 ${BODY_TOP} ${wide} ${tall}`;
+	return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${room}" width="${wide * 6}" height="${tall * 6}" shape-rendering="crispEdges"><g${how === "asleep" ? ' opacity=".5"' : ""}>${figureOf(looks, how).figure}</g></svg>`)}`;
 }
 
 /** How much wider, to its left and its right, and higher the picture of a droid with dots is, in CSS pixels. */
 export const DOTS_ROOM = { left: 8, right: 4, above: 12 } as const;
 
+/** What a droid is drawn in. `grey`, `greyDeep` and `red` are for one that has failed. */
+export const coloursOf = ({ main, deep, face, light }: Paint) =>
+	({ m: main, d: deep, s: face, light, grey: "#a9a9b1", greyDeep: "#74747c", red: "#f0544c" }) as const;
+export type Ink = keyof ReturnType<typeof coloursOf>;
+/** The numbers of these colours on a film's sheet. */
+export const INKS = { m: 1, d: 2, s: 3, light: 4, grey: 5, greyDeep: 6, red: 7 } as const satisfies Record<Ink, number>;
 /** The colours of a film of `paint`, by these numbers. */
-export const INKS = { m: 1, d: 2, s: 3, light: 4 } as const;
-export const inksOf = (paint: Paint): readonly Rgb[] => [paint.main, paint.deep, paint.face, paint.light].map(rgbOf);
+export function inksOf(paint: Paint): readonly Rgb[] {
+	const colours = coloursOf(paint);
+	return (Object.keys(INKS) as Ink[]).map((ink) => rgbOf(colours[ink]));
+}
+/** What the letters of a body's rows are drawn in. */
+export const LETTERS = { m: "m", d: "d", s: "s", l: "light", g: "grey", G: "greyDeep" } as const satisfies Record<
+	string,
+	Ink
+>;
+export type Letter = keyof typeof LETTERS;
 
 /**
  * The same droid at work, as a film: it uses its own part and blinks (`moves.ts`), and two dots jump about it. `child`: the
@@ -113,27 +152,30 @@ export function randomOf(id: SessionId | WorkspaceId): number {
 }
 
 /** The creature itself, and the cells it takes up. */
-function figureOf({ body, paint }: Looks, how: Doing | "awake" | "asleep") {
+function figureOf({ body, paint }: Looks, how: Doing | "awake" | "asleep" | "waiting") {
 	const { rows, eyes, fold } = body;
 	const sinks = how === "asleep";
-	const atWork = how !== "asleep" && how !== "awake";
+	const atWork = how !== "asleep" && how !== "awake" && how !== "waiting";
 	const shown = sinks ? rows.filter((_, y) => y !== fold && y !== fold + 1) : rows;
 	const top = CREATURE_CELLS.tall - 1 - shown.length;
 	/** How far row `y` of the body is pushed right: it leans into its work, and its feet stay. */
 	const shift = (y: number) => (atWork && y < shown.length - 4 ? 1 : 0);
 	const cells = shown.flatMap((row, y) =>
-		[...row].flatMap((part, x) => (part === "." ? [] : [{ x: x + shift(y), y: top + y, part }])),
+		[...row].flatMap((part, x) =>
+			part === "." ? [] : [{ x: x + shift(y), y: top + y, ink: LETTERS[part as Letter] }],
+		),
 	);
 	const roomToLook = rows[eyes.y]![eyes.x + 6] === "s" ? 1 : 0;
 	const eyeX = eyes.x + shift(0) + (atWork ? roomToLook : 0);
-	const eyeY = top + eyes.y - (sinks && fold < eyes.y ? 2 : 0);
+	// One that waits looks up.
+	const eyeY = top + eyes.y - (sinks && fold < eyes.y ? 2 : 0) - (how === "waiting" ? 1 : 0);
 	// Shut, only an eye's lower row is left.
 	const look = [eyeX, eyeX + 4].map((left) => ({ x: left, y: sinks ? eyeY + 1 : eyeY, wide: 2, tall: sinks ? 1 : 2 }));
-	const ofPart = (part: string) => squares(cells.filter((cell) => cell.part === part));
+	const colours = coloursOf(paint);
 	const figure = [
-		shape(ofPart("m"), paint.main),
-		shape(ofPart("d"), paint.deep),
-		shape(ofPart("s"), paint.face),
+		...(["m", "d", "s", "light"] as const).map((ink) =>
+			shape(squares(cells.filter((cell) => cell.ink === ink)), colours[ink]),
+		),
 		shape(look.map(({ x, y, wide, tall }) => box(x, y, wide, tall)).join(""), paint.light),
 	].join("");
 	return { figure, cells, look };
@@ -149,14 +191,16 @@ export function childSvg(looks: Looks, doing: Doing): string {
 	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${wide} ${tall}" width="${wide * 6}" height="${tall * 6}" shape-rendering="crispEdges">${figure}${marks.join("")}</svg>`;
 }
 
-/** See `childUrl`: at work, as a film. Its colours are a droid's, and its main one once more, faint. */
-function childFilm(looks: Looks, doing: Doing): string {
+/** See `childUrl`: at work, as a film that begins at `turn`. Its colours are a droid's, and its main one once more, faint. */
+function childFilm(looks: Looks, doing: Doing, turn: number): string {
 	const { cells, look } = figureOf(looks, doing);
 	const marks = MARKS[doing](cells);
 	const { wide, tall } = CREATURE_CELLS;
-	const faint = 5;
-	const colours = [...inksOf(looks.paint), [...rgbOf(looks.paint.main), 90] as const];
-	return filmUrl(BOB_TICKS * ROUND_TICKS[doing], colours, (tick) => {
+	const own = inksOf(looks.paint);
+	const faint = own.length + 1;
+	const long = BOB_TICKS * ROUND_TICKS[doing];
+	return filmUrl(long, [...own, [...rgbOf(looks.paint.main), 90]], (step) => {
+		const tick = (step + turn * 11) % long;
 		const sheet = new Sheet(wide, tall);
 		const down = isDown(0, tick) ? 1 : 0;
 		// Behind it: it bobs, and they would cover its feet.
@@ -164,8 +208,21 @@ function childFilm(looks: Looks, doing: Doing): string {
 			const light = glow(tick % ROUND_TICKS[doing]);
 			if (light > 0) for (const { x, y } of own) sheet.fill(x, y, 1, 1, light === 1 ? INKS.m : faint);
 		}
-		for (const { x, y, part } of cells) sheet.fill(x, y + down, 1, 1, INKS[part as keyof typeof INKS]);
+		for (const { x, y, ink } of cells) sheet.fill(x, y + down, 1, 1, INKS[ink]);
 		for (const eye of look) sheet.fill(eye.x, eye.y + down, eye.wide, eye.tall, INKS.light);
+		return sheet;
+	});
+}
+
+/** See `waitingUrl`. */
+function waitingFilm(looks: Looks): string {
+	const [up, ahead] = [figureOf(looks, "waiting"), figureOf(looks, "awake")];
+	return filmUrl(FILM_TICKS, inksOf(looks.paint), (tick) => {
+		const sheet = new Sheet(BODY_SIZE.width / 2, BODY_SIZE.height / 2);
+		for (const { x, y, ink } of up.cells) sheet.fill(x, y - BODY_TOP, 1, 1, INKS[ink]);
+		const { look } = looksAhead(tick) ? ahead : up;
+		const lid = isShut(0, tick) ? 1 : 0;
+		for (const { x, y, wide, tall } of look) sheet.fill(x, y - BODY_TOP + lid, wide, tall - lid, INKS.light);
 		return sheet;
 	});
 }

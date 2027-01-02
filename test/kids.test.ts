@@ -16,12 +16,12 @@ const drawn = (kids: ReturnType<typeof kidsOf>) => decodeURIComponent(kids!.pict
 
 describe("the children of a workspace's creature", () => {
 	it("GIVEN no thread at work WHEN asked for THEN there are none", () => {
-		assert.equal(kidsOf(PARENT, { asking: [], atWork: [] }), undefined);
+		assert.equal(kidsOf(PARENT, { asking: [], failed: [], atWork: [] }), undefined);
 	});
 
 	it("GIVEN fifty threads at work WHEN drawn THEN a few stand there and the rest are a number, in no more room", () => {
-		const few = kidsOf(PARENT, { asking: [], atWork: threads(MOST_KIDS) })!;
-		const many = kidsOf(PARENT, { asking: [], atWork: threads(50) })!;
+		const few = kidsOf(PARENT, { asking: [], failed: [], atWork: threads(MOST_KIDS) })!;
+		const many = kidsOf(PARENT, { asking: [], failed: [], atWork: threads(50) })!;
 
 		assert.deepEqual([few.more, many.more], [0, 51 - MOST_KIDS]);
 		assert.ok(many.width < few.width);
@@ -31,7 +31,7 @@ describe("the children of a workspace's creature", () => {
 	it("GIVEN a droid that fills its box and one that doesn't WHEN their children stand beside them THEN only the first has a square more between them", () => {
 		const looks = (word: string): Looks => DESIGNS.find((design) => design.word === word)!;
 		const [crane, printer, drop, mailbox] = ["workshop", "printing", "blood", "mail"].map(
-			(word) => kidsOf(looks(word), { asking: [], atWork: threads(4) })!,
+			(word) => kidsOf(looks(word), { asking: [], failed: [], atWork: threads(4) })!,
 		);
 
 		assert.deepEqual([crane!.away, printer!.away, drop!.away, mailbox!.away], [2, 4, 2, 2]);
@@ -43,14 +43,14 @@ describe("the children of a workspace's creature", () => {
 		const some = threads(3);
 
 		assert.equal(
-			drawn(kidsOf(PARENT, { asking: [], atWork: some })),
-			drawn(kidsOf(PARENT, { asking: [], atWork: [...some].reverse() })),
+			drawn(kidsOf(PARENT, { asking: [], failed: [], atWork: some })),
+			drawn(kidsOf(PARENT, { asking: [], failed: [], atWork: [...some].reverse() })),
 		);
 	});
 
 	it("GIVEN any body WHEN its children are drawn THEN every cell is in the picture, and not all look the same", () => {
 		for (const body of EVERY_BODY) {
-			const picture = drawn(kidsOf({ body, paint: PARENT.paint }, { asking: [], atWork: threads(4) }));
+			const picture = drawn(kidsOf({ body, paint: PARENT.paint }, { asking: [], failed: [], atWork: threads(4) }));
 			for (const [, x, y] of picture.matchAll(/M(\d+) (\d+)/g))
 				assert.ok(Number(x) < 8 && Number(y) < 7, body.small.rows.join("\n"));
 			const kids = picture
@@ -66,8 +66,8 @@ describe("the children of a workspace's creature", () => {
 			for (const body of EVERY_BODY) {
 				const looks = { body, paint: PARENT.paint };
 				const [thread] = threads(1);
-				const [asks] = squaresOf(kidsOf(looks, { asking: [thread!], atWork: [] }));
-				const [works] = squaresOf(kidsOf(looks, { asking: [], atWork: [thread!] }));
+				const [asks] = squaresOf(kidsOf(looks, { asking: [thread!], failed: [], atWork: [] }));
+				const [works] = squaresOf(kidsOf(looks, { asking: [], failed: [], atWork: [thread!] }));
 				const name = body.small.rows.join("\n");
 
 				assert.deepEqual([isLit(works!), isLit(asks!)], [false, true], name);
@@ -86,16 +86,62 @@ describe("the children of a workspace's creature", () => {
 		it("GIVEN more threads than fit WHEN the last of them asks THEN it stands first, and only those at work are left out", () => {
 			const all = threads(7);
 
-			const kids = kidsOf(PARENT, { asking: [all[6]!], atWork: all.slice(0, 6) })!;
+			const kids = kidsOf(PARENT, { asking: [all[6]!], failed: [], atWork: all.slice(0, 6) })!;
 
 			assert.deepEqual(squaresOf(kids).map(isLit), [true, false, false]);
 			assert.equal(kids.more, 4);
 		});
 
+		it("GIVEN four threads that ask WHEN nothing may move THEN each holds its arm up, and none is caught waving", () => {
+			const droids = squaresOf(kidsOf(PARENT, { asking: threads(4), failed: [], atWork: [] }));
+
+			assert.deepEqual(droids.slice(1), [droids[0], droids[0], droids[0]]);
+		});
+
 		it("GIVEN a thread that asks while it works WHEN drawn THEN it is there once, and asks", () => {
 			const [thread] = threads(1);
 
-			const kids = kidsOf(PARENT, { asking: [thread!], atWork: [thread!] })!;
+			const kids = kidsOf(PARENT, { asking: [thread!], failed: [], atWork: [thread!] })!;
+
+			assert.deepEqual([squaresOf(kids).map(isLit), kids.more], [[true], 0]);
+		});
+	});
+
+	describe("threads that failed", () => {
+		it("GIVEN any body WHEN its thread failed THEN it has one eye left, none of its face is lit, and all of it is in the picture, unlike one at work", () => {
+			for (const body of EVERY_BODY) {
+				const looks = { body, paint: PARENT.paint };
+				const [thread] = threads(1);
+				const [failed] = squaresOf(kidsOf(looks, { asking: [], failed: [thread!], atWork: [] }));
+				const [works] = squaresOf(kidsOf(looks, { asking: [], failed: [], atWork: [thread!] }));
+				const name = body.small.rows.join("\n");
+
+				const eyes = [...failed!].filter(([at, fill]) => at.endsWith(".5") || fill === PARENT.paint.light);
+				assert.equal(eyes.length, 1, name);
+				assert.notDeepEqual([...failed!.keys()], [...works!.keys()], name);
+				for (const at of failed!.keys()) {
+					const [x, y] = at.split(",").map(Number);
+					assert.ok(x! >= 0 && x! < 12 && y! >= 0 && y! < 7, name);
+				}
+			}
+		});
+
+		it("GIVEN one that asks, one that failed and others at work WHEN drawn THEN they stand in this order, and only those at work are left out", () => {
+			const all = threads(7);
+
+			const kids = kidsOf(PARENT, { asking: [all[6]!], failed: [all[5]!], atWork: all.slice(0, 5) })!;
+
+			const grey = (squares: ReadonlyMap<string, string>) =>
+				[...squares.values()].every((fill) => fill !== PARENT.paint.main);
+			assert.deepEqual(squaresOf(kids).map(isLit), [true, false, false]);
+			assert.deepEqual(squaresOf(kids).map(grey), [false, true, false]);
+			assert.equal(kids.more, 4);
+		});
+
+		it("GIVEN a thread that failed and asks WHEN drawn THEN it is there once, and asks", () => {
+			const [thread] = threads(1);
+
+			const kids = kidsOf(PARENT, { asking: [thread!], failed: [thread!], atWork: [] })!;
 
 			assert.deepEqual([squaresOf(kids).map(isLit), kids.more], [[true], 0]);
 		});

@@ -6,7 +6,7 @@ import { ErrorLine, useAction, useMessages, useWorkspace } from "@earendil-works
 import { Fragment, type ReactNode, useState } from "react";
 import { AS_ONE_MS, type AskedAbout, type Coming, needOf, type Trouble, waitingFor } from "./board.ts";
 import type { Work } from "./contract.ts";
-import { BODY_SIZE, bodyUrl } from "./creature.ts";
+import { WaitingPicture } from "./creature-picture.tsx";
 import { WorkspaceDroid } from "./droid.tsx";
 import type { Part } from "./every-part.tsx";
 import styles from "./list.module.css";
@@ -26,7 +26,7 @@ type Where = { readonly where: string | undefined };
 
 /**
  * What stands under a row of the work `of`: whom it is made for, where that is one other workspace, with its droid awake;
- * then what waits for it, with the sleeping droid of the workspace both are from.
+ * then what waits for it, with the droid of the workspace both are from, which looks up at the row.
  */
 export function UnderRow({ of, part }: { readonly of: Work | undefined; readonly part: Part }) {
 	const { t } = useMessages(messages);
@@ -39,7 +39,7 @@ export function UnderRow({ of, part }: { readonly of: Work | undefined; readonly
 			{waitingFor(of, work).map(({ id, title }) => (
 				<div className={styles.under} data-your-move-waits={id} key={id}>
 					<span aria-hidden="true">↳</span>
-					<img alt="" src={bodyUrl(looks, true)} {...BODY_SIZE} />
+					<WaitingPicture looks={looks} />
 					<span>{t("waits", title)}</span>
 				</div>
 			))}
@@ -195,7 +195,7 @@ export function useDoing() {
 		const { line = "", count } = said === undefined ? {} : progressOf(said.line);
 		const roams = stand?.line === undefined ? t("working") : words.line(stand.line);
 		return {
-			mark: { kind: "working", looks, doing: stand?.doing ?? "running" } as const,
+			mark: { kind: "working", chat: { looks, session }, doing: stand?.doing ?? "running" } as const,
 			said: isShort(line) ? line : "",
 			all: line,
 			roams,

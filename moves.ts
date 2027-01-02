@@ -59,3 +59,30 @@ const WAVES_AT = [20, 24, 55, 59] as const;
 export function isWaved(turn: number, tick: number): boolean {
 	return WAVES_AT.some((at) => [0, 1].includes((tick - at - turn * 5 + FILM_TICKS) % FILM_TICKS));
 }
+
+/** When one that waits turns its eyes from what it waits for to the reader, and for how many steps. */
+const LOOKS_AHEAD = { at: [26, 53], long: 7 } as const;
+
+/** Whether a droid that waits looks at the reader at step `tick`; else it looks up. */
+export function looksAhead(tick: number): boolean {
+	return LOOKS_AHEAD.at.some((at) => tick >= at && tick < at + LOOKS_AHEAD.long);
+}
+
+/** The steps at which the eye of one that failed is out: it flickers, and then holds. */
+const OUT_AT = [4, 6, 7, 39] as const;
+
+/** Whether the one eye of droid `turn`, which has failed, is lit at step `tick`. */
+export function isEyeLit(turn: number, tick: number): boolean {
+	return !OUT_AT.some((at) => (at + turn * 13) % FILM_TICKS === tick);
+}
+
+/** Two puffs of smoke, a new one every five steps, each a square higher every three, to the picture's top. */
+const PUFF_TICKS = 10;
+
+/** The smoke that rises from `from` at step `tick`, the oldest one faint. */
+export function smokeAt(from: Cell, tick: number): readonly (Cell & { readonly isFaint: boolean })[] {
+	return [0, 5].flatMap((late) => {
+		const up = Math.floor(((tick + late) % PUFF_TICKS) / 3);
+		return up > from.y ? [] : [{ x: from.x + (up % 2), y: from.y - up, isFaint: up === from.y }];
+	});
+}

@@ -67,8 +67,10 @@ thread is at it.
   workspace a child stands at its side for each thread at work. Above four it is three and a number. While threads work, two dots
   jump about it and one under each child, they blink, and it uses a part of its own, such as a crane its hook. Folded, nothing moves.
 - **The child of a thread that asks you** stays, its face lit and its arm up, for as long as the thread has its yellow "!" for a
-  question. It stands before those at work, and waves now and then. The workspace sleeps on if nothing else works. Only a
-  workspace with this list has these.
+  question. It stands first, and waves now and then.
+- **The child of a thread that failed** stays too, for as long as its red "!" does, and is broken as its machine breaks: a crane
+  sinks and smokes, a printer drowns in spaghetti, a mailbox has come off its post, a drop has burst. It stands before those at
+  work. The workspace sleeps on if nothing works. Only a workspace with this list has these two.
 - **Workspace names are headings,** white and bold. All names are the same step apart; only after one with children is it longer.
 - **A workspace and its main chat,** which Coordinator makes, are one row. Press it to open the chat; the arrow beside the
   name folds the threads. The chat's own sign or time stands at the row's end.
@@ -76,12 +78,15 @@ thread is at it.
   question, one that failed, then one that may be stuck. In the row's menu (⋯, a right click or Shift+F10) this is **Open what
   needs you**. **Open Coordinator's overview** is there too, and nowhere else in the sidebar.
 
-In the list only a thread at work has a creature: its workspace's, and the squares round it say what it does. Nothing moves
-if your system asks for less motion.
+In the list only a thread at work has a creature: its workspace's, and the squares round it say what it does. Each thread's has
+a small thing of its own, such as what hangs on a crane's hook, and the same one in the sidebar. It comes from the thread's id,
+so two of many may have the same. Work that waits for the work in a row stands under it with a creature that looks up. Nothing
+moves if your system asks for less motion.
 
 **A creature of its own** for a workspace is a drawing in text, in `creature-bodies.ts` (`DESIGNS`): an entry with a word of
-the workspace's name, its colours, 12 by 11 squares for it and 8 by 7 for its child. It may have a part that moves (`part`), and its child an arm of its own to raise (`asks`). Ask an agent for one: a machine that is
-what the workspace does. A workspace without one gets a machine by its id.
+the workspace's name, its colours, 12 by 11 squares for it and 8 by 7 for its child, and three or four small things its threads' droids can have of their own
+(`varied`). It may have a part that moves (`part`), and its child an arm of its own to raise (`asks`) and a way of its own to
+break (`broken`). Ask an agent for one: a machine that is what the workspace does. A workspace without one gets a machine by its id.
 
 ## How it works
 

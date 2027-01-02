@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { bodyUrl, childSvg, childUrl, DOINGS, type Looks, looksOf, workspaceLooks } from "../creature.ts";
+import type { SessionId, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { bodyUrl, childSvg, childUrl, DOINGS, type Looks, looksOf, waitingUrl, workspaceLooks } from "../creature.ts";
 import { BODIES, DESIGNS } from "../creature-bodies.ts";
 import { COLOURS } from "../creature-paint.ts";
 import { rgbOf } from "../film.ts";
 
+const SESSION = "01a2d237-1111-733b-8f3e-713dca000001" as SessionId;
 const place = (end: number) => `01a2d237-fd7c-733b-8f3e-713dca${end.toString(16).padStart(6, "0")}` as WorkspaceId;
 
 describe("a workspace's creature", () => {
@@ -31,7 +32,7 @@ describe("a workspace's creature", () => {
 		const all: readonly Looks[] = [...DESIGNS, ...BODIES.map((body) => ({ body, paint: COLOURS[0]! }))];
 
 		for (const looks of all) {
-			const pictures = [false, true].map((asleep) => decodeURIComponent(bodyUrl(looks, asleep)));
+			const pictures = (["awake", "asleep"] as const).map((how) => decodeURIComponent(bodyUrl(looks, how)));
 			for (const drawn of pictures) {
 				const [left, top, wide, tall] = /viewBox="([\d ]+)"/.exec(drawn)![1]!.split(" ").map(Number);
 				const corners = [...drawn.matchAll(/M(\d+) (\d+)/g)].map(([, x, y]) => ({ x: Number(x), y: Number(y) }));
@@ -59,14 +60,48 @@ describe("a workspace's creature", () => {
 		}
 	});
 
+	it("GIVEN a workspace's chats WHEN at work THEN each has a small thing of its own in the same colours, and keeps it", () => {
+		const chats = Array.from({ length: 40 }, (_, n) => place(n * 7_919) as unknown as SessionId);
+		for (const looks of [...DESIGNS, ...BODIES.map((body) => ({ body, paint: COLOURS[0]! }))]) {
+			const drawn = (session: SessionId) => decodeURIComponent(childUrl({ looks, session }, "writing", false));
+			const pictures = chats.map(drawn);
+
+			assert.deepEqual(pictures, chats.map(drawn));
+			assert.ok(new Set(pictures).size >= 3, looks.body.rows.join("\n"));
+			const colours = new Set(pictures.flatMap((picture) => picture.match(/fill="[^"]+"/g)));
+			assert.ok(colours.size <= 4, `${[...colours]}`);
+		}
+	});
+
+	it("GIVEN any droid WHEN it waits THEN it is awake, and its eyes are higher than when it looks at the reader", () => {
+		for (const looks of [...DESIGNS, ...BODIES.map((body) => ({ body, paint: COLOURS[0]! }))]) {
+			const [awake, waits] = [bodyUrl(looks, "awake"), waitingUrl(looks, false)].map(decodeURIComponent);
+			const eyes = (picture: string) =>
+				Number(
+					new RegExp(`M\\d+ (\\d+)[^"]*" fill="${looks.paint.light.replace(/[()%.]/g, "\\$&")}"`).exec(
+						picture,
+					)![1],
+				);
+
+			assert.doesNotMatch(waits!, /opacity/);
+			assert.equal(eyes(waits!), eyes(awake!) - 1, looks.body.rows.join("\n"));
+		}
+	});
+
 	it("GIVEN each body there is WHEN read THEN its rows are as wide as they must be", () => {
-		for (const { rows, small } of [...DESIGNS.map(({ body }) => body), ...BODIES]) {
+		for (const { rows, small, varied } of [...DESIGNS.map(({ body }) => body), ...BODIES]) {
 			assert.ok(rows.length <= 11 && rows.every((row) => row.length === 12), rows.join("\n"));
 			assert.ok(small.rows.length === 7, small.rows.join("\n"));
 			assert.ok(
-				[...small.rows, ...small.varied].every((row) => row.length === 8),
+				[...small.rows, ...varied.flatMap((own) => Object.values(own.small))].every((row) => row.length === 8),
 				small.rows.join("\n"),
 			);
+			assert.ok(
+				varied.flatMap((own) => Object.values(own.large)).every((row) => row.length === 12),
+				rows.join("\n"),
+			);
+			const broken = small.broken?.rows ?? small.rows;
+			assert.ok(broken.length === 7 && broken.every((row) => row.length === broken[0]!.length), broken.join("\n"));
 		}
 	});
 
@@ -86,7 +121,7 @@ describe("a workspace's creature", () => {
 
 	it("GIVEN a picture's address WHEN put into a style sheet between quotes THEN nothing in it ends the quotes", () => {
 		for (const looks of DESIGNS)
-			for (const url of [childUrl(looks, "writing", true), bodyUrl(looks, true)])
+			for (const url of [childUrl({ looks, session: SESSION }, "writing", true), bodyUrl(looks, "asleep")])
 				assert.ok(/^data:image\/(svg\+xml|png;base64),[^"\\\n]+$/.test(url), url.slice(0, 60));
 	});
 });
